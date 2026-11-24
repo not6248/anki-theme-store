@@ -5,7 +5,7 @@ from aqt import mw
 
 from .const import ADDON
 
-DEFAULTS = {"theme": "", "opacity": 1.0}
+DEFAULTS = {"active_theme": "", "opacity": 1.0}
 
 
 def get_cfg() -> dict:

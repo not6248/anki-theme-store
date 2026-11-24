@@ -7,10 +7,15 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
+.mypy_cache/
 
-# รูปธีมของผู้ใช้ — ไม่ commit รูปส่วนตัว (เก็บแค่โครงโฟลเดอร์)
+# Installed themes + trash — user data, never commit (structure only)
+library/*
+!library/.gitkeep
+.trash/*
+
+# Legacy flat themes dir (migrated to library/ on startup)
 themes/*
-!themes/.gitkeep
 
 # OS / editor
 .DS_Store

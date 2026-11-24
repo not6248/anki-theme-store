@@ -1,14 +1,17 @@
 # Simple Theme — entry point.
 # Anki loads this file first. It only wires modules together:
-# web exports -> CSS hook -> menu. All logic lives in sibling modules.
+# migrate legacy data -> web exports -> CSS hook -> menu.
 
 from aqt import gui_hooks, mw
 
+from . import library
 from . import menu as menu_module
 from . import styling
 from .const import ADDON, WEB_EXPORTS_PATTERN
 
-# Let Anki serve images in themes/ via /_addons/simple_theme/themes/<file>
+library.ensure_migrated()
+
+# Let Anki serve installed theme files via /_addons/simple_theme/library/...
 mw.addonManager.setWebExports(ADDON, WEB_EXPORTS_PATTERN)
 
 gui_hooks.webview_will_set_content.append(styling.inject_css)

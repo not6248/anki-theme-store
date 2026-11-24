@@ -5,11 +5,12 @@
 # typings/, while at runtime these are our fakes. cast documents exactly
 # where tests peek at fake-only internals (rows/text/pixmap).
 
+from pathlib import Path
 from typing import cast
 
 import pytest
 
-from simple_theme import actions, config_store, dialog
+from simple_theme import actions, config_store, dialog, library
 
 
 class FakeSignal:
@@ -234,14 +235,16 @@ def fake_qt(monkeypatch):
 
 
 @pytest.fixture
-def theme_dir(tmp_path, monkeypatch):
-    from simple_theme import themes
+def lib_dir(tmp_path, monkeypatch):
+    from simple_theme import library
 
-    d = tmp_path / "themes"
+    d = tmp_path / "library"
     d.mkdir()
-    (d / "b.png").write_bytes(b"x")
-    monkeypatch.setattr(themes, "THEME_DIR", d)
-    return d
+    monkeypatch.setattr(library, "LIBRARY_DIR", d)
+    src = tmp_path / "b.png"
+    src.write_bytes(b"x")
+    theme = library.create_theme_from_image(src, name="B")
+    return d, theme
 
 
 @pytest.fixture(autouse=True)
@@ -251,15 +254,21 @@ def clean_singleton():
     dialog._instance = None
 
 
-def _open(addon_mgr, theme_dir, theme="b.png", opacity=0.8):
-    config_store.set_cfg(theme=theme, opacity=opacity)
-    return dialog.show_settings()
+def _open(addon_mgr, lib_dir, active=True, opacity=0.8):
+    from simple_theme import library
+
+    _, theme = lib_dir
+    if active:
+        library.set_active_id(theme.id)
+    theme.settings["opacity"] = opacity
+    library.save_theme(theme)
+    return dialog.show_settings(), theme
 
 
-def test_show_builds_rows_and_selects_current(addon_mgr, fake_qt, theme_dir):
-    dlg = _open(addon_mgr, theme_dir)
+def test_show_builds_rows_and_selects_current(addon_mgr, fake_qt, lib_dir):
+    dlg, theme = _open(addon_mgr, lib_dir)
 
-    assert cast(FakeList, dlg.theme_list).rows == [dialog.DEFAULT_LABEL, "b"]
+    assert cast(FakeList, dlg.theme_list).rows == [dialog.DEFAULT_LABEL, "B"]
     assert dlg.theme_list.currentRow() == 1
     assert dlg.opacity_slider.value() == 80
     assert cast(FakeSpin, dlg.opacity_spin).value() == 80
@@ -267,29 +276,31 @@ def test_show_builds_rows_and_selects_current(addon_mgr, fake_qt, theme_dir):
     assert cast(FakeLabel, dlg.preview).pixmap is not None  # preview of b.png
 
 
-def test_show_with_no_theme_selects_default(addon_mgr, fake_qt, theme_dir):
-    config_store.set_cfg(theme="", opacity=1.0)
+def test_show_with_no_theme_selects_default(addon_mgr, fake_qt, lib_dir):
+    from simple_theme import library
+
+    library.set_active_id("")
     dlg = dialog.show_settings()
 
     assert dlg.theme_list.currentRow() == 0
     assert cast(FakeLabel, dlg.preview).text == dialog.DEFAULT_LABEL
 
 
-def test_row_change_applies_silently(addon_mgr, fake_qt, theme_dir, monkeypatch):
+def test_row_change_applies_silently(addon_mgr, fake_qt, lib_dir, monkeypatch):
     applied = []
-    monkeypatch.setattr(actions, "set_theme", lambda name: applied.append(name))
-    dlg = _open(addon_mgr, theme_dir)
+    monkeypatch.setattr(actions, "set_theme", lambda tid: applied.append(tid))
+    dlg, theme = _open(addon_mgr, lib_dir)
 
     dlg.theme_list.setCurrentRow(0)
     dlg.theme_list.setCurrentRow(1)
 
-    assert applied == ["", "b.png"]
+    assert applied == ["", theme.id]
 
 
-def test_slider_change_updates_opacity(addon_mgr, fake_qt, theme_dir, monkeypatch):
+def test_slider_change_updates_opacity(addon_mgr, fake_qt, lib_dir, monkeypatch):
     seen = []
     monkeypatch.setattr(actions, "set_opacity", lambda v: seen.append(v))
-    dlg = _open(addon_mgr, theme_dir)
+    dlg, _ = _open(addon_mgr, lib_dir)
 
     dlg.opacity_slider.setValue(50)
 
@@ -297,10 +308,10 @@ def test_slider_change_updates_opacity(addon_mgr, fake_qt, theme_dir, monkeypatc
     assert cast(FakeSpin, dlg.opacity_spin).value() == 50  # synced
 
 
-def test_spin_change_updates_opacity(addon_mgr, fake_qt, theme_dir, monkeypatch):
+def test_spin_change_updates_opacity(addon_mgr, fake_qt, lib_dir, monkeypatch):
     seen = []
     monkeypatch.setattr(actions, "set_opacity", lambda v: seen.append(v))
-    dlg = _open(addon_mgr, theme_dir)
+    dlg, _ = _open(addon_mgr, lib_dir)
 
     dlg.opacity_spin.setValue(25)
 
@@ -308,46 +319,56 @@ def test_spin_change_updates_opacity(addon_mgr, fake_qt, theme_dir, monkeypatch)
     assert dlg.opacity_slider.value() == 25  # synced
 
 
-def test_restore_button(addon_mgr, fake_qt, theme_dir, monkeypatch):
+def test_restore_button(addon_mgr, fake_qt, lib_dir, monkeypatch):
     called = []
     monkeypatch.setattr(actions, "restore_default", lambda: called.append(True))
-    dlg = _open(addon_mgr, theme_dir)
+    dlg, _ = _open(addon_mgr, lib_dir)
 
     dlg.btn_restore.clicked.emit()
 
     assert called == [True]
-    assert cast(FakeList, dlg.theme_list).rows == [dialog.DEFAULT_LABEL, "b"]  # refreshed
+    assert cast(FakeList, dlg.theme_list).rows == [dialog.DEFAULT_LABEL, "B"]
 
 
-def test_add_button(addon_mgr, fake_qt, theme_dir, monkeypatch):
+def test_add_button(addon_mgr, fake_qt, lib_dir, monkeypatch):
     called = []
     monkeypatch.setattr(actions, "add_theme_image", lambda: called.append(True))
-    dlg = _open(addon_mgr, theme_dir)
+    dlg, _ = _open(addon_mgr, lib_dir)
 
     dlg.btn_add.clicked.emit()
 
     assert called == [True]
 
 
-def test_singleton_reused_and_refreshed(addon_mgr, fake_qt, theme_dir):
-    first = _open(addon_mgr, theme_dir)
-    (theme_dir / "c.png").write_bytes(b"y")
+def test_singleton_reused_and_refreshed(addon_mgr, fake_qt, lib_dir, tmp_path):
+    from simple_theme import library
+
+    first, _ = _open(addon_mgr, lib_dir)
+    src = tmp_path / "c.png"
+    src.write_bytes(b"y")
+    library.create_theme_from_image(src, name="C")
 
     second = dialog.show_settings()
 
     assert second is first
-    assert cast(FakeList, second.theme_list).rows == [dialog.DEFAULT_LABEL, "b", "c"]
+    assert cast(FakeList, second.theme_list).rows == [
+        dialog.DEFAULT_LABEL,
+        "B",
+        "C",
+    ]
 
 
-def test_destroyed_clears_singleton(addon_mgr, fake_qt, theme_dir):
-    dlg = _open(addon_mgr, theme_dir)
+def test_destroyed_clears_singleton(addon_mgr, fake_qt, lib_dir):
+    dlg, _ = _open(addon_mgr, lib_dir)
     dlg.destroyed.emit()
     assert dialog._instance is None
     assert dialog.show_settings() is not dlg
 
 
-def test_delete_button_disabled_on_default_row(addon_mgr, fake_qt, theme_dir):
-    config_store.set_cfg(theme="", opacity=1.0)
+def test_delete_button_disabled_on_default_row(addon_mgr, fake_qt, lib_dir):
+    from simple_theme import library
+
+    library.set_active_id("")
     dlg = dialog.show_settings()
 
     assert dlg.btn_delete.isEnabled() is False
@@ -357,35 +378,43 @@ def test_delete_button_disabled_on_default_row(addon_mgr, fake_qt, theme_dir):
     assert dlg.btn_delete.isEnabled() is True
 
 
-def test_delete_button_confirmed_removes_file(addon_mgr, fake_qt, theme_dir, monkeypatch):
+def test_delete_button_confirmed_removes_file(
+    addon_mgr, fake_qt, lib_dir, monkeypatch
+):
     monkeypatch.setattr(actions, "askUser", lambda *a, **k: True)
-    dlg = _open(addon_mgr, theme_dir)
+    dlg, theme = _open(addon_mgr, lib_dir)
+    d, _ = lib_dir
 
     dlg.btn_delete.clicked.emit()
 
-    assert not (theme_dir / "b.png").exists()
-    assert config_store.get_cfg()["theme"] == ""  # active theme was cleared
+    assert not (d / theme.id).exists()
+    assert library.get_active_id() == ""  # active theme was cleared
     assert cast(FakeList, dlg.theme_list).rows == [dialog.DEFAULT_LABEL]
 
 
-def test_delete_button_cancelled_keeps_file(addon_mgr, fake_qt, theme_dir, monkeypatch):
+def test_delete_button_cancelled_keeps_file(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    from simple_theme import library
+
     monkeypatch.setattr(actions, "askUser", lambda *a, **k: False)
-    dlg = _open(addon_mgr, theme_dir)
+    dlg, theme = _open(addon_mgr, lib_dir)
+    d, _ = lib_dir
 
     dlg.btn_delete.clicked.emit()
 
-    assert (theme_dir / "b.png").exists()
-    assert config_store.get_cfg()["theme"] == "b.png"
+    assert (d / theme.id).exists()
+    assert library.get_active_id() == theme.id
 
 
 def test_delete_button_on_default_row_does_nothing(
-    addon_mgr, fake_qt, theme_dir, monkeypatch
+    addon_mgr, fake_qt, lib_dir, monkeypatch
 ):
     asked = []
     monkeypatch.setattr(
         actions, "askUser", lambda *a, **k: asked.append(True) or True
     )
-    config_store.set_cfg(theme="", opacity=1.0)
+    from simple_theme import library
+
+    library.set_active_id("")
     dlg = dialog.show_settings()
 
     dlg.btn_delete.clicked.emit()

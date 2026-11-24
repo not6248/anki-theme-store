@@ -41,32 +41,38 @@ ln -s "$PWD/simple_theme" ~/anki-sandbox/data/addons21/simple_theme
 
 ```
 simple_theme/
-├── __init__.py      # entry point (web exports + CSS hook + menu)
-├── dialog.py        # Settings window (Qt only, logic lives in actions.*)
-├── const.py         # ADDON id, paths, image extensions
-├── utils.py         # pure helpers (testable without Anki)
-├── config_store.py  # read/write config (only module touching Anki config)
-├── themes.py        # discovery + import of theme images
-├── styling.py       # background CSS generation + injection
-├── actions.py       # user actions (apply/restore/add/folder/settings)
-├── menu.py          # single Tools-menu entry opening the settings window
-├── manifest.json    # ชื่อ/เวอร์ชัน addon
-├── config.json      # ค่า default (theme ว่าง + opacity 1.0)
-├── config.md        # คำอธิบายหน้า config ใน Anki
-├── themes/          # รูปพื้นหลัง (ไฟล์ละ 1 ธีม, ไม่ commit รูปส่วนตัว)
-├── tests/           # pytest, ไม่ต้องลง Anki (stub aqt ใน conftest)
-├── typings/         # stub ของ aqt ให้ editor (ไม่ต้องลง Anki)
-├── README.md        # ไฟล์นี้
-├── LICENSE          # MIT
-└── .gitignore
+├── *.py             # code only — never writes outside library/ (except Anki's own config)
+│   ├── __init__.py     # entry point (migrate -> web exports -> CSS hook -> menu)
+│   ├── const.py        # ADDON id, paths, category slots
+│   ├── library.py      # Theme Store model: packages, active theme, migrate, trash
+│   ├── styling.py      # background CSS generation + injection
+│   ├── actions.py      # user actions (apply/restore/add/delete/folder/settings)
+│   ├── dialog.py       # settings window (Qt only)
+│   ├── menu.py         # single Tools-menu entry opening the settings window
+│   ├── config_store.py # read/write Anki config (active_theme id + defaults)
+│   └── utils.py        # pure helpers (clamp, unique names)
+├── library/            # USER DATA, gitignored — one folder per theme:
+│   └── <theme-id>/     #   theme.json + bg/ + gear/ + css/ + preview/
+├── themes/             # legacy v0.1 loose images, auto-migrated once
+├── .trash/             # deleted themes rest here (recoverable), gitignored
+├── tests/              # pytest, no Anki install needed (aqt stubbed in conftest)
+├── typings/            # aqt stubs for the editor (no Anki needed)
+├── manifest.json / config.json / config.md
+├── README.md / CHANGELOG.md / LICENSE
+└── .gitignore / pyrightconfig.json
 ```
+
+Storage rules: assets are referenced by **filename only** — the folder is
+fixed by the slot (`background` -> `bg/`, `gear` -> `gear/`, ...), so a
+manifest can never point outside its theme. Unknown asset/setting keys are
+preserved, never dropped. Deletes move to `.trash/` instead of unlinking.
 
 ## หลักการทำงาน
 
-1. `setWebExports("simple_theme", r"themes/.*")` ให้ Anki เสิร์ฟรูปผ่าน `/_addons/simple_theme/themes/<ชื่อไฟล์>`
+1. `setWebExports("simple_theme", r"library/.*")` ให้ Anki เสิร์ฟไฟล์ธีมผ่าน `/_addons/simple_theme/library/<id>/bg/<ไฟล์>`
 2. `gui_hooks.webview_will_set_content` ฉีด CSS `body::before { background-image: ... }` ลงทุกหน้า (Deck list / Overview / Reviewer / Congrats)
 3. ใช้ `z-index: -99` + `pointer-events: none` เลยไม่บังปุ่ม ไม่พัง layout
-4. เปลี่ยนธีม = เขียน `config.json` + `moveToState("deckBrowser")` วาดใหม่ทันที
+4. เปลี่ยนธีม = เขียน `active_theme` + `moveToState("deckBrowser")` วาดใหม่ทันที
 
 ## Dev
 

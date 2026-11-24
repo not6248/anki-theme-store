@@ -1,5 +1,5 @@
-# User-facing actions triggered from the menu.
-# Thin glue: update state (config/files) -> redraw -> notify.
+# User-facing actions triggered from the menu / settings window.
+# Thin glue: update state (library/config) -> redraw -> notify.
 
 from pathlib import Path
 
@@ -7,7 +7,7 @@ from aqt import mw
 from aqt.qt import QFileDialog
 from aqt.utils import askUser, openFolder, showInfo
 
-from . import config_store, themes
+from . import config_store, library
 from .utils import clamp_opacity
 
 
@@ -20,14 +20,33 @@ def redraw() -> None:
         pass
 
 
-def apply_theme(name: str) -> None:
-    config_store.set_cfg(theme=name)
+def apply_theme(theme_id: str) -> None:
+    theme = library.get_theme(theme_id)
+    if theme is None:
+        return
+    library.set_active_id(theme_id)
     redraw()
-    showInfo(f"Theme applied: {Path(name).stem}", parent=mw)
+    showInfo(f"Theme applied: {theme.name}", parent=mw)
+
+
+def set_theme(theme_id: str) -> None:
+    """Switch theme silently (no popup) — used for live preview."""
+    library.set_active_id(theme_id)
+    redraw()
+
+
+def set_opacity(value: float) -> None:
+    """Set the active theme's background opacity (clamped to 0.0–1.0)."""
+    theme = library.get_active()
+    if theme is None:
+        return
+    theme.settings["opacity"] = clamp_opacity(value)
+    library.save_theme(theme)
+    redraw()
 
 
 def restore_default() -> None:
-    config_store.set_cfg(theme="")
+    library.set_active_id("")
     redraw()
     showInfo("Restored default (no background)", parent=mw)
 
@@ -41,33 +60,22 @@ def add_theme_image() -> None:
     )
     if not path:
         return
-    dest = themes.import_image(Path(path))
-    apply_theme(dest.name)
+    theme = library.create_theme_from_image(
+        Path(path), opacity=config_store.get_cfg().get("opacity", 1.0)
+    )
+    apply_theme(theme.id)
 
 
-def set_theme(name: str) -> None:
-    """Switch theme silently (no popup) — used for live preview."""
-    config_store.set_cfg(theme=name)
-    redraw()
-
-
-def set_opacity(value: float) -> None:
-    """Set background opacity silently (value clamped to 0.0–1.0)."""
-    config_store.set_cfg(opacity=clamp_opacity(value))
-    redraw()
-
-
-def delete_theme(name: str) -> bool:
-    """Delete a theme image after confirmation. Returns True if deleted."""
-    if not name:
+def delete_theme(theme_id: str) -> bool:
+    """Delete a theme package after confirmation. Returns True if deleted."""
+    theme = library.get_theme(theme_id)
+    if theme is None:
         return False
-    if not askUser(f"Delete theme '{Path(name).stem}'?", parent=mw):
+    if not askUser(f"Delete theme '{theme.name}'?", parent=mw):
         return False
-    if not themes.delete_image(name):
-        showInfo(f"Could not delete {name} (file not found)", parent=mw)
+    if not library.delete_theme(theme_id):
+        showInfo(f"Could not delete {theme.name}", parent=mw)
         return False
-    if config_store.get_cfg().get("theme") == name:
-        config_store.set_cfg(theme="")
     redraw()
     return True
 
@@ -80,4 +88,4 @@ def open_settings_window():
 
 
 def open_theme_folder() -> None:
-    openFolder(str(themes.ensure_dir()))
+    openFolder(str(library.LIBRARY_DIR))

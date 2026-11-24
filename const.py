@@ -5,9 +5,14 @@ from pathlib import Path
 
 ADDON = "simple_theme"
 ADDON_DIR = Path(__file__).parent
-THEME_DIR = ADDON_DIR / "themes"
+
+# v0.2+ layout: one folder per theme (Theme Store model).
+LIBRARY_DIR = ADDON_DIR / "library"
+
+# Legacy v0.1 layout: loose images directly in themes/ (migrated on startup).
+LEGACY_THEME_DIR = ADDON_DIR / "themes"
 
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg")
 
-# Regex handed to setWebExports so Anki serves theme images.
-WEB_EXPORTS_PATTERN = r"themes/.*"
+# Regex handed to setWebExports so Anki serves installed theme files.
+WEB_EXPORTS_PATTERN = r"library/.*"

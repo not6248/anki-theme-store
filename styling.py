@@ -3,18 +3,16 @@
 
 from urllib.parse import quote
 
-from . import config_store, themes
+from . import library
 from .const import ADDON
-from .utils import clamp_opacity
 
 
 def build_css() -> str:
-    name = themes.current_theme()
-    if not name:
+    theme = library.get_active()
+    if theme is None:
         return ""
 
-    opacity = clamp_opacity(config_store.get_cfg().get("opacity", 1.0))
-    url = f"/_addons/{ADDON}/themes/{quote(name)}"
+    url = f"/_addons/{ADDON}/library/{quote(theme.id)}/{quote(theme.background_rel)}"
     return f"""
     body::before {{
         content: "";
@@ -25,7 +23,7 @@ def build_css() -> str:
         background-position: center;
         background-repeat: no-repeat;
         background-attachment: fixed;
-        opacity: {opacity};
+        opacity: {theme.opacity};
         z-index: -99;
         pointer-events: none;
     }}

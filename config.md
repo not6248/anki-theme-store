@@ -4,7 +4,8 @@ Edit via **Tools → Add-ons → Simple Theme → Config** (or edit `config.json
 
 | key | value | meaning |
 | --- | --- | --- |
-| `theme` | image filename, e.g. `"Milkyway.png"` | active theme (`""` = default, no background) |
-| `opacity` | `0.0 – 1.0` | background image opacity (1 = fully opaque) |
+| `active_theme` | theme id, e.g. `"sunset"` | installed theme in use (`""` = default, no background) |
+| `opacity` | `0.0 – 1.0` | default opacity for newly added themes |
 
-Image files live in the add-on's `themes/` folder.
+Per-theme settings (including opacity) live in each theme's own
+`library/<id>/theme.json`, so every theme remembers its own look.

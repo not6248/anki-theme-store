@@ -15,8 +15,8 @@ from aqt.qt import (
     Qt,
 )
 
-from . import actions, config_store, themes
-from .const import THEME_DIR
+from . import actions, library
+from .library import Theme
 
 TITLE = "Simple Theme Settings"
 DEFAULT_LABEL = "Default (no background)"
@@ -32,7 +32,7 @@ class SettingsDialog(QDialog):
         super().__init__(parent or mw)
         self.setWindowTitle(TITLE)
         self.resize(620, 420)
-        self._files: list = []
+        self._themes: list[Theme] = []
 
         root = QHBoxLayout()
         self.setLayout(root)
@@ -92,25 +92,25 @@ class SettingsDialog(QDialog):
     # -- state ---------------------------------------------------------
 
     def refresh(self) -> None:
-        """Rebuild the list from disk and sync widgets with the config."""
-        self._files = themes.theme_files()
-        active = themes.current_theme()
+        """Rebuild the list from the library and sync widgets with config."""
+        self._themes = library.list_themes()
+        active = library.get_active_id()
 
         self.theme_list.blockSignals(True)
         self.theme_list.clear()
         self.theme_list.addItem(DEFAULT_LABEL)
-        for path in self._files:
-            self.theme_list.addItem(path.stem)
+        for theme in self._themes:
+            self.theme_list.addItem(theme.name)
         try:
-            selected = [p.name for p in self._files].index(active) + 1
+            selected = [t.id for t in self._themes].index(active) + 1
         except ValueError:
             selected = 0
         self.theme_list.setCurrentRow(selected)
         self.theme_list.blockSignals(False)
 
-        self._sync_opacity_widgets(
-            int(config_store.get_cfg().get("opacity", 1.0) * 100)
-        )
+        current = library.get_active()
+        opacity = current.opacity if current else 1.0
+        self._sync_opacity_widgets(int(opacity * 100))
         self.btn_delete.setEnabled(selected > 0)
         self._update_preview()
 
@@ -120,7 +120,7 @@ class SettingsDialog(QDialog):
         if row <= 0:
             actions.set_theme("")
         else:
-            actions.set_theme(self._files[row - 1].name)
+            actions.set_theme(self._themes[row - 1].id)
         self.btn_delete.setEnabled(row > 0)
         self._update_preview()
 
@@ -150,7 +150,7 @@ class SettingsDialog(QDialog):
         row = self.theme_list.currentRow()
         if row <= 0:
             return
-        if actions.delete_theme(self._files[row - 1].name):
+        if actions.delete_theme(self._themes[row - 1].id):
             self.refresh()
 
     def _on_restore(self) -> None:
@@ -162,7 +162,7 @@ class SettingsDialog(QDialog):
         if row <= 0:
             self.preview.setText(DEFAULT_LABEL)
             return
-        pixmap = QPixmap(str(THEME_DIR / self._files[row - 1].name))
+        pixmap = QPixmap(str(self._themes[row - 1].background_path))
         if pixmap.isNull():
             self.preview.setText("(cannot load image)")
             return

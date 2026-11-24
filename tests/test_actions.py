@@ -1,28 +1,63 @@
 # Action tests — state change -> redraw -> notify, with UI stubbed.
+# Theme packages are real (in tmp), Anki parts are stubbed.
 
 from pathlib import Path
 
-from simple_theme import actions, config_store
+import pytest
+
+from simple_theme import actions, config_store, library
 from simple_theme.const import ADDON
 
 
+def _opacity(theme_id):
+    loaded = library.get_theme(theme_id)
+    assert loaded is not None
+    return loaded.opacity
+
+
+@pytest.fixture
+def lib_dir(tmp_path, monkeypatch):
+    d = tmp_path / "library"
+    d.mkdir()
+    monkeypatch.setattr(library, "LIBRARY_DIR", d)
+    return d
+
+
+def _make_theme(lib_dir, filename="a.png", name="A", opacity=1.0):
+    src = lib_dir.parent / filename
+    src.write_bytes(b"img")
+    return library.create_theme_from_image(src, name=name, opacity=opacity)
+
+
 def test_apply_theme_writes_config_redraws_and_notifies(
-    addon_mgr, monkeypatch
+    addon_mgr, lib_dir, monkeypatch
 ):
+    theme = _make_theme(lib_dir, "Milkyway.png", name="Milkyway")
     redrawn = []
     noticed = []
     monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
     monkeypatch.setattr(actions, "showInfo", lambda msg, parent=None: noticed.append(msg))
 
-    actions.apply_theme("Milkyway.png")
+    actions.apply_theme(theme.id)
 
-    assert addon_mgr.getConfig(ADDON)["theme"] == "Milkyway.png"
+    assert addon_mgr.getConfig(ADDON)["active_theme"] == theme.id
     assert redrawn == [True]
     assert noticed == ["Theme applied: Milkyway"]
 
 
-def test_restore_default_clears_theme(addon_mgr, monkeypatch):
-    config_store.set_cfg(theme="a.png")
+def test_apply_theme_unknown_id_does_nothing(addon_mgr, lib_dir, monkeypatch):
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    actions.apply_theme("nope")
+
+    assert config_store.get_cfg()["active_theme"] == ""
+    assert redrawn == []
+
+
+def test_restore_default_clears_theme(addon_mgr, lib_dir, monkeypatch):
+    theme = _make_theme(lib_dir)
+    config_store.set_cfg(active_theme=theme.id)
     redrawn = []
     noticed = []
     monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
@@ -30,77 +65,86 @@ def test_restore_default_clears_theme(addon_mgr, monkeypatch):
 
     actions.restore_default()
 
-    assert addon_mgr.getConfig(ADDON)["theme"] == ""
+    assert addon_mgr.getConfig(ADDON)["active_theme"] == ""
     assert redrawn == [True]
     assert noticed == ["Restored default (no background)"]
 
 
-def test_add_theme_image_cancel_does_nothing(addon_mgr, monkeypatch):
+def test_add_theme_image_cancel_does_nothing(addon_mgr, lib_dir, monkeypatch):
     monkeypatch.setattr(
         actions.QFileDialog, "getOpenFileName", lambda *a, **k: ("", "")
-    )
-    imported = []
-    monkeypatch.setattr(
-        actions.themes, "import_image", lambda p: imported.append(p) or Path("x")
     )
 
     actions.add_theme_image()
 
-    assert imported == []
-    assert config_store.get_cfg()["theme"] == ""
+    assert library.list_themes() == []
+    assert config_store.get_cfg()["active_theme"] == ""
 
 
-def test_add_theme_image_imports_and_applies(addon_mgr, monkeypatch, tmp_path):
+def test_add_theme_image_imports_and_applies(addon_mgr, lib_dir, monkeypatch, tmp_path):
     src = tmp_path / "sunset.jpg"
     src.write_bytes(b"img")
     monkeypatch.setattr(
         actions.QFileDialog, "getOpenFileName", lambda *a, **k: (str(src), "")
     )
-    dest_dir = tmp_path / "themes"
-    monkeypatch.setattr(actions.themes, "THEME_DIR", dest_dir)
     redrawn = []
     monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
     monkeypatch.setattr(actions, "showInfo", lambda *a, **k: None)
 
     actions.add_theme_image()
 
-    assert (dest_dir / "sunset.jpg").read_bytes() == b"img"
-    assert addon_mgr.getConfig(ADDON)["theme"] == "sunset.jpg"
+    themes = library.list_themes()
+    assert len(themes) == 1
+    assert (themes[0].dir / "bg" / "sunset.jpg").read_bytes() == b"img"
+    assert addon_mgr.getConfig(ADDON)["active_theme"] == themes[0].id
     assert redrawn == [True]
 
 
-def test_open_theme_folder_opens_ensure_dir(addon_mgr, monkeypatch, tmp_path):
+def test_open_theme_folder_opens_library(addon_mgr, lib_dir, monkeypatch):
     opened = []
-    monkeypatch.setattr(actions.themes, "ensure_dir", lambda: tmp_path)
     monkeypatch.setattr(actions, "openFolder", lambda p: opened.append(p))
 
     actions.open_theme_folder()
 
-    assert opened == [str(tmp_path)]
+    assert opened == [str(lib_dir)]
 
 
-def test_set_theme_is_silent(addon_mgr, monkeypatch):
+def test_set_theme_is_silent(addon_mgr, lib_dir, monkeypatch):
+    theme = _make_theme(lib_dir)
     redrawn = []
     noticed = []
     monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
     monkeypatch.setattr(actions, "showInfo", lambda *a, **k: noticed.append(a))
 
-    actions.set_theme("a.png")
+    actions.set_theme(theme.id)
 
-    assert addon_mgr.getConfig(ADDON)["theme"] == "a.png"
+    assert addon_mgr.getConfig(ADDON)["active_theme"] == theme.id
     assert redrawn == [True]
     assert noticed == []
 
 
-def test_set_opacity_clamps_and_saves(addon_mgr, monkeypatch):
+def test_set_opacity_clamps_and_saves(addon_mgr, lib_dir, monkeypatch):
+    theme = _make_theme(lib_dir, opacity=1.0)
+    library.set_active_id(theme.id)
     monkeypatch.setattr(actions, "redraw", lambda: None)
 
     actions.set_opacity(5)
-    assert addon_mgr.getConfig(ADDON)["opacity"] == 1.0
+    assert _opacity(theme.id) == 1.0
     actions.set_opacity(-1)
-    assert addon_mgr.getConfig(ADDON)["opacity"] == 0.0
+    assert _opacity(theme.id) == 0.0
     actions.set_opacity(0.25)
-    assert addon_mgr.getConfig(ADDON)["opacity"] == 0.25
+    assert _opacity(theme.id) == 0.25
+
+
+def test_set_opacity_without_active_theme_does_nothing(
+    addon_mgr, lib_dir, monkeypatch
+):
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    actions.set_opacity(0.5)
+
+    assert redrawn == []
 
 
 def test_open_settings_window_delegates_to_dialog(addon_mgr, monkeypatch):
@@ -114,48 +158,54 @@ def test_open_settings_window_delegates_to_dialog(addon_mgr, monkeypatch):
     assert shown == [True]
 
 
-def test_delete_theme_confirmed_removes_active(addon_mgr, monkeypatch, tmp_path):
+def test_delete_theme_confirmed_removes_active(addon_mgr, lib_dir, monkeypatch):
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    library.set_active_id(theme.id)
     monkeypatch.setattr(actions, "askUser", lambda *a, **k: True)
-    monkeypatch.setattr(actions.themes, "THEME_DIR", tmp_path)
-    (tmp_path / "a.png").write_bytes(b"x")
-    config_store.set_cfg(theme="a.png")
 
-    assert actions.delete_theme("a.png") is True
+    assert actions.delete_theme(theme.id) is True
 
-    assert not (tmp_path / "a.png").exists()
-    assert config_store.get_cfg()["theme"] == ""
+    assert not (lib_dir / theme.id).exists()
+    assert config_store.get_cfg()["active_theme"] == ""
 
 
-def test_delete_theme_keeps_config_of_other_theme(
-    addon_mgr, monkeypatch, tmp_path
-):
+def test_delete_theme_keeps_other_active(addon_mgr, lib_dir, monkeypatch):
+    a = _make_theme(lib_dir, "a.png", name="A")
+    b = _make_theme(lib_dir, "b.png", name="B")
+    library.set_active_id(b.id)
     monkeypatch.setattr(actions, "askUser", lambda *a, **k: True)
-    monkeypatch.setattr(actions.themes, "THEME_DIR", tmp_path)
-    (tmp_path / "a.png").write_bytes(b"x")
-    (tmp_path / "b.png").write_bytes(b"y")
-    config_store.set_cfg(theme="b.png")
 
-    assert actions.delete_theme("a.png") is True
+    assert actions.delete_theme(a.id) is True
 
-    assert not (tmp_path / "a.png").exists()
-    assert config_store.get_cfg()["theme"] == "b.png"  # untouched
+    assert not (lib_dir / a.id).exists()
+    assert config_store.get_cfg()["active_theme"] == b.id  # untouched
 
 
-def test_delete_theme_cancelled_or_empty(addon_mgr, monkeypatch, tmp_path):
+def test_delete_theme_cancelled_or_empty(addon_mgr, lib_dir, monkeypatch):
+    theme = _make_theme(lib_dir, "a.png", name="A")
     monkeypatch.setattr(actions, "askUser", lambda *a, **k: False)
-    monkeypatch.setattr(actions.themes, "THEME_DIR", tmp_path)
-    (tmp_path / "a.png").write_bytes(b"x")
 
-    assert actions.delete_theme("a.png") is False
+    assert actions.delete_theme(theme.id) is False
     assert actions.delete_theme("") is False
-    assert (tmp_path / "a.png").exists()
+    assert (lib_dir / theme.id).exists()
 
 
-def test_delete_theme_missing_file_notifies(addon_mgr, monkeypatch, tmp_path):
-    monkeypatch.setattr(actions, "askUser", lambda *a, **k: True)
-    monkeypatch.setattr(actions.themes, "THEME_DIR", tmp_path)
+def test_delete_theme_unknown_id_is_silent(addon_mgr, lib_dir, monkeypatch):
     noticed = []
     monkeypatch.setattr(actions, "showInfo", lambda *a, **k: noticed.append(a))
 
-    assert actions.delete_theme("ghost.png") is False
+    assert actions.delete_theme("ghost") is False
+    assert noticed == []  # nothing to confirm, nothing to report
+
+
+def test_delete_theme_failure_notifies(addon_mgr, lib_dir, monkeypatch):
+    from simple_theme import library as library_mod
+
+    theme = _make_theme(lib_dir)
+    monkeypatch.setattr(actions, "askUser", lambda *a, **k: True)
+    monkeypatch.setattr(library_mod, "delete_theme", lambda tid: False)
+    noticed = []
+    monkeypatch.setattr(actions, "showInfo", lambda *a, **k: noticed.append(a))
+
+    assert actions.delete_theme(theme.id) is False
     assert len(noticed) == 1

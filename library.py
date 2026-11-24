@@ -1,0 +1,278 @@
+# Theme library — the Theme Store model.
+#
+# Layout (one folder per theme, assets split by category):
+#   library/<theme-id>/
+#     theme.json        <- id/name/version/author + assets + settings
+#     bg/             <- background images (day.jpg, night.jpg, ...)
+#     gear/           <- gear icons (future)
+#     css/            <- custom stylesheets (future)
+#     preview/        <- cover shown in pickers (future)
+#
+# Rules: code never writes outside library/ (except Anki's own config);
+# unknown asset/setting keys are preserved, never dropped; deletes go
+# to .trash/ first so they are recoverable.
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+
+from . import config_store
+from .const import IMAGE_EXTS, LEGACY_THEME_DIR, LIBRARY_DIR
+from .utils import clamp_opacity, unique_dest_name
+
+THEME_JSON = "theme.json"
+
+
+def _trash_dir() -> Path:
+    return LIBRARY_DIR.parent / ".trash"
+
+# Slot -> category folder. A slot stores a FILENAME only (no paths):
+# the folder is fixed by the slot, so manifests can't point anywhere else.
+# New asset kinds add a new slot here; old versions ignore unknown slots.
+SLOT_DIRS = {
+    "background": "bg",
+    "background_night": "bg",
+    "gear": "gear",
+    "css": "css",
+    "cover": "preview",
+}
+CATEGORY_BG = SLOT_DIRS["background"]
+DEFAULT_SETTINGS = {"opacity": 1.0}
+
+
+@dataclass
+class Theme:
+    """One installed theme package."""
+
+    id: str
+    name: str
+    dir: Path
+    assets: dict = field(default_factory=dict)
+    settings: dict = field(default_factory=dict)
+
+    @property
+    def background_rel(self) -> str:
+        """Category-relative location, e.g. 'bg/day.jpg' (for URLs)."""
+        return f"{SLOT_DIRS['background']}/{self.assets.get('background', '')}"
+
+    def asset_path(self, slot: str) -> Path | None:
+        """Resolve a slot to a file, or None if missing/invalid.
+
+        Only bare filenames are accepted — no subpaths, no escapes.
+        Unknown slots return None (forward compatibility).
+        """
+        category = SLOT_DIRS.get(slot)
+        filename = self.assets.get(slot, "")
+        if not category or not filename or Path(filename).name != filename:
+            return None
+        path = self.dir / category / filename
+        return path if path.is_file() else None
+
+    @property
+    def background_path(self) -> Path:
+        # Validated at load (_read_theme rejects bad/missing backgrounds),
+        # so this always points at a real file for listed themes.
+        return self.dir / CATEGORY_BG / str(self.assets.get("background", ""))
+
+    @property
+    def opacity(self) -> float:
+        return clamp_opacity(self.settings.get("opacity", 1.0))
+
+
+def slugify(name: str) -> str:
+    slug = re.sub(r"[^a-z0-9-_]+", "-", name.lower()).strip("-")
+    return slug or "theme"
+
+
+def _unique_id(base: str) -> str:
+    candidate = base
+    i = 2
+    while (LIBRARY_DIR / candidate).exists():
+        candidate = f"{base}-{i}"
+        i += 1
+    return candidate
+
+
+def _safe_filename(value: str) -> str | None:
+    """Accept bare filenames only — no subpaths, no absolute paths, no '..'."""
+    if not value or Path(value).name != value:
+        return None
+    return value
+
+
+def _read_theme(folder: Path) -> Theme | None:
+    manifest = folder / THEME_JSON
+    if not manifest.is_file():
+        return None
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return None
+    assets = data.get("assets", {})
+    if not isinstance(assets, dict):
+        return None
+    background = _safe_filename(str(assets.get("background", "")))
+    if background is None or not (folder / CATEGORY_BG / background).is_file():
+        return None
+    settings = data.get("settings", {})
+    return Theme(
+        id=data.get("id", folder.name),
+        name=data.get("name", folder.name),
+        dir=folder,
+        assets=assets,
+        settings=settings if isinstance(settings, dict) else {},
+    )
+
+
+def save_theme(theme: Theme) -> None:
+    theme.dir.mkdir(parents=True, exist_ok=True)
+    data = {
+        "id": theme.id,
+        "name": theme.name,
+        "version": "1.0",
+        "format_version": 1,
+        "assets": theme.assets,
+        "settings": theme.settings,
+    }
+    (theme.dir / THEME_JSON).write_text(
+        json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+
+
+def list_themes() -> list[Theme]:
+    if not LIBRARY_DIR.is_dir():
+        return []
+    themes = []
+    for folder in sorted(LIBRARY_DIR.iterdir(), key=lambda p: p.name.lower()):
+        if folder.is_dir() and not folder.name.startswith("."):
+            theme = _read_theme(folder)
+            if theme is not None:
+                themes.append(theme)
+    return sorted(themes, key=lambda t: t.name.lower())
+
+
+def get_theme(theme_id: str) -> Theme | None:
+    if not theme_id:
+        return None
+    return _read_theme(LIBRARY_DIR / theme_id)
+
+
+def get_active_id() -> str:
+    return (config_store.get_cfg().get("active_theme") or "").strip()
+
+
+def set_active_id(theme_id: str) -> None:
+    config_store.set_cfg(active_theme=theme_id)
+
+
+def get_active() -> Theme | None:
+    return get_theme(get_active_id())
+
+
+def create_theme_from_image(
+    src: Path, name: str | None = None, opacity: float = 1.0
+) -> Theme:
+    """Copy an outside image in as a new theme package (asset -> bg/)."""
+    LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
+    stem = Path(name).stem if name else src.stem
+    theme_id = _unique_id(slugify(stem))
+    folder = LIBRARY_DIR / theme_id
+    bg_dir = folder / CATEGORY_BG
+    bg_dir.mkdir(parents=True, exist_ok=True)
+    dest = bg_dir / unique_dest_name(bg_dir, src.name)
+    dest.write_bytes(src.read_bytes())
+    theme = Theme(
+        id=theme_id,
+        name=stem,
+        dir=folder,
+        assets={"background": dest.name},
+        settings={"opacity": clamp_opacity(opacity)},
+    )
+    save_theme(theme)
+    return theme
+
+
+def delete_theme(theme_id: str) -> bool:
+    """Move a theme package to .trash/ (recoverable). Clears active select."""
+    folder = LIBRARY_DIR / theme_id
+    if not theme_id or not folder.is_dir():
+        return False
+    trash = _trash_dir()
+    trash.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    target = trash / f"{theme_id}-{stamp}"
+    i = 2
+    while target.exists():
+        target = trash / f"{theme_id}-{stamp}-{i}"
+        i += 1
+    shutil.move(str(folder), str(target))
+    if get_active_id() == theme_id:
+        set_active_id("")
+    return True
+
+
+def empty_trash() -> int:
+    """Permanently remove trashed themes. Returns the count removed."""
+    trash = _trash_dir()
+    if not trash.is_dir():
+        return 0
+    removed = 0
+    for child in trash.iterdir():
+        if child.is_dir():
+            shutil.rmtree(child)
+            removed += 1
+        else:
+            child.unlink()
+            removed += 1
+    return removed
+
+
+def migrate_legacy() -> list[str]:
+    """Convert v0.1 flat themes/*.image files into library packages.
+
+    Idempotent: images already migrated (matched by filename) are skipped.
+    Returns the ids of newly created themes.
+    """
+    if not LEGACY_THEME_DIR.is_dir():
+        return []
+    images = sorted(
+        (
+            p
+            for p in LEGACY_THEME_DIR.iterdir()
+            if p.is_file()
+            and p.suffix.lower() in IMAGE_EXTS
+            and not p.name.startswith(".")
+        ),
+        key=lambda p: p.name.lower(),
+    )
+    if not images:
+        return []
+    LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
+    known_files = set()
+    for theme in list_themes():
+        known_files.add(Path(theme.background_rel).name)
+    legacy_opacity = config_store.get_cfg().get("opacity", 1.0)
+    legacy_active = (config_store.get_cfg().get("theme") or "").strip()
+    created: list[str] = []
+    for src in images:
+        if src.name in known_files:
+            continue
+        theme = create_theme_from_image(src, opacity=legacy_opacity)
+        known_files.add(src.name)
+        created.append(theme.id)
+        if src.name == legacy_active:
+            set_active_id(theme.id)
+    return created
+
+
+def ensure_migrated() -> None:
+    """Run once at startup; safe to call every time."""
+    try:
+        migrate_legacy()
+    except OSError:
+        pass
