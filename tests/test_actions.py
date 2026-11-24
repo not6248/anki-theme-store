@@ -198,6 +198,83 @@ def test_delete_theme_unknown_id_is_silent(addon_mgr, lib_dir, monkeypatch):
     assert noticed == []  # nothing to confirm, nothing to report
 
 
+def test_export_theme_cancel_or_unknown(addon_mgr, lib_dir, monkeypatch, tmp_path):
+    theme = _make_theme(lib_dir)
+    monkeypatch.setattr(
+        actions.QFileDialog, "getSaveFileName", lambda *a, **k: ("", "")
+    )
+    assert actions.export_theme_file(theme.id) is None  # cancelled
+
+    noticed = []
+    monkeypatch.setattr(actions, "showInfo", lambda *a, **k: noticed.append(a))
+    assert actions.export_theme_file("ghost") is None  # unknown id
+    assert len(noticed) == 1
+
+
+def test_export_theme_writes_bundle(addon_mgr, lib_dir, monkeypatch, tmp_path):
+    import zipfile
+
+    theme = _make_theme(lib_dir, "sunset.jpg", name="Sunset")
+    dest = tmp_path / "share" / "sunset.simpletheme"
+    monkeypatch.setattr(
+        actions.QFileDialog, "getSaveFileName", lambda *a, **k: (str(dest), "")
+    )
+    noticed = []
+    monkeypatch.setattr(actions, "showInfo", lambda *a, **k: noticed.append(a))
+
+    out = actions.export_theme_file(theme.id)
+
+    assert out == dest and dest.is_file()
+    with zipfile.ZipFile(dest) as zf:
+        assert "manifest.json" in zf.namelist()
+    assert len(noticed) == 1
+
+
+def test_import_theme_cancel(addon_mgr, lib_dir, monkeypatch):
+    monkeypatch.setattr(
+        actions.QFileDialog, "getOpenFileName", lambda *a, **k: ("", "")
+    )
+    assert actions.import_theme_file() is None
+
+
+def test_import_theme_failure_notifies(addon_mgr, lib_dir, monkeypatch, tmp_path):
+    bad = tmp_path / "bad.simpletheme"
+    bad.write_bytes(b"nope")
+    monkeypatch.setattr(
+        actions.QFileDialog, "getOpenFileName", lambda *a, **k: (str(bad), "")
+    )
+    noticed = []
+    monkeypatch.setattr(
+        actions, "showInfo", lambda msg, parent=None: noticed.append(msg)
+    )
+
+    assert actions.import_theme_file() is None
+    assert any("Import failed" in msg for msg in noticed)
+
+
+def test_import_theme_success_activates_first(
+    addon_mgr, lib_dir, monkeypatch, tmp_path
+):
+    from simple_theme import bundle as bundle_mod
+
+    theme = _make_theme(lib_dir, "sunset.jpg", name="Sunset")
+    pack = bundle_mod.export_theme(theme.id, tmp_path / "s.simpletheme")
+    library.delete_theme(theme.id)
+    monkeypatch.setattr(
+        actions.QFileDialog, "getOpenFileName", lambda *a, **k: (str(pack), "")
+    )
+    noticed = []
+    monkeypatch.setattr(
+        actions, "showInfo", lambda msg, parent=None: noticed.append(msg)
+    )
+
+    report = actions.import_theme_file()
+
+    assert report is not None and len(report.imported) == 1
+    assert config_store.get_cfg()["active_theme"] == report.imported[0]
+    assert any("Installed" in msg for msg in noticed)
+
+
 def test_delete_theme_failure_notifies(addon_mgr, lib_dir, monkeypatch):
     from simple_theme import library as library_mod
 

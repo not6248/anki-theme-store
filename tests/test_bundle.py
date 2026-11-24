@@ -1,0 +1,247 @@
+# Bundle tests — export/import round-trips and all the ways
+# a foreign bundle can be weird. Library lives in tmp.
+
+import json
+import zipfile
+
+import pytest
+
+from simple_theme import bundle, library
+
+
+@pytest.fixture
+def lib_dir(tmp_path, monkeypatch):
+    d = tmp_path / "library"
+    d.mkdir()
+    monkeypatch.setattr(library, "LIBRARY_DIR", d)
+    return d
+
+
+def _make_theme(tmp_path, name="Sunset", filename="sunset.jpg", content=b"img-bytes"):
+    src = tmp_path / filename
+    src.write_bytes(content)
+    return library.create_theme_from_image(src, name=name, opacity=0.7)
+
+
+def _rewrite_manifest(zip_path, mutate):
+    """Return a new zip with manifest.json transformed by mutate()."""
+    with zipfile.ZipFile(zip_path) as zf:
+        items = {i.filename: zf.read(i.filename) for i in zf.infolist()}
+    manifest = json.loads(items["manifest.json"].decode("utf-8"))
+    mutate(manifest)
+    items["manifest.json"] = json.dumps(manifest).encode("utf-8")
+    out = zip_path.with_name(zip_path.stem + "-mod.simpletheme")
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name, blob in items.items():
+            zf.writestr(name, blob)
+    return out
+
+
+def _replace_file(zip_path, name, blob):
+    with zipfile.ZipFile(zip_path) as zf:
+        items = {i.filename: zf.read(i.filename) for i in zf.infolist()}
+    items[name] = blob
+    out = zip_path.with_name(zip_path.stem + "-mod.simpletheme")
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+        for filename, data in items.items():
+            zf.writestr(filename, data)
+    return out
+
+
+def test_round_trip_preserves_everything(tmp_path, lib_dir, addon_mgr):
+    theme = _make_theme(tmp_path)
+    bundle_path = tmp_path / "out.simpletheme"
+
+    dest = bundle.export_theme(theme.id, bundle_path)
+    assert dest == bundle_path and dest.is_file()
+
+    with zipfile.ZipFile(dest) as zf:
+        names = set(zf.namelist())
+    assert "manifest.json" in names
+    assert "bg/sunset.jpg" in names
+    assert "theme.json" not in names  # manifest replaces it
+
+    # Wipe the library completely, then import back.
+    library.delete_theme(theme.id)
+    library.empty_trash()
+    assert library.list_themes() == []
+    report = bundle.import_bundle(dest)
+
+    assert report.skipped == [] and report.warnings == []
+    assert len(report.imported) == 1
+    restored = library.get_theme(report.imported[0])
+    assert restored is not None
+    assert restored.name == "Sunset"
+    assert restored.background_path.read_bytes() == b"img-bytes"
+    assert restored.opacity == 0.7
+
+
+def test_export_adds_suffix_and_rejects_unknown(tmp_path, lib_dir):
+    theme = _make_theme(tmp_path)
+    dest = bundle.export_theme(theme.id, tmp_path / "pack")
+    assert dest.suffix == bundle.BUNDLE_EXT
+    with pytest.raises(bundle.BundleError):
+        bundle.export_theme("ghost", tmp_path / "x.simpletheme")
+
+
+def test_import_rejects_garbage(tmp_path, lib_dir):
+    bad = tmp_path / "bad.simpletheme"
+    bad.write_bytes(b"not a zip")
+    with pytest.raises(bundle.BundleError):
+        bundle.import_bundle(bad)
+
+    empty = tmp_path / "empty.simpletheme"
+    with zipfile.ZipFile(empty, "w") as zf:
+        zf.writestr("bg/x.png", b"x")
+    with pytest.raises(bundle.BundleError):
+        bundle.import_bundle(empty)  # no manifest
+
+    wrong = tmp_path / "wrong.simpletheme"
+    with zipfile.ZipFile(wrong, "w") as zf:
+        zf.writestr("manifest.json", json.dumps({"format": "nope"}))
+    with pytest.raises(bundle.BundleError):
+        bundle.import_bundle(wrong)
+
+
+def test_import_newer_version_warns_but_keeps_working(
+    tmp_path, lib_dir, addon_mgr, monkeypatch
+):
+    theme = _make_theme(tmp_path)
+    pack = bundle.export_theme(theme.id, tmp_path / "new.simpletheme")
+
+    def bump(manifest):
+        manifest["format_version"] = 99
+        manifest["themes"][0]["settings"]["future_flag"] = True
+        manifest["themes"][0]["assets"]["hologram"] = "holo.png"
+
+    newer = _rewrite_manifest(pack, bump)
+    library.delete_theme(theme.id)
+    library.empty_trash()
+    report = bundle.import_bundle(newer)
+
+    assert len(report.imported) == 1
+    assert any("v99" in w for w in report.warnings)
+    # unknown keys are stored (round-trip safe) but reported as unused
+    assert any("settings.future_flag" in i for i in report.ignored)
+    assert any("assets.hologram" in i for i in report.ignored)
+    restored = library.get_theme(report.imported[0])
+    assert restored is not None
+    assert restored.settings.get("future_flag") is True
+
+
+def test_import_missing_file_skips_theme(tmp_path, lib_dir):
+    theme = _make_theme(tmp_path)
+    pack = bundle.export_theme(theme.id, tmp_path / "p.simpletheme")
+
+    def drop_bg(manifest):
+        manifest["themes"][0]["files"] = {}
+
+    broken = _rewrite_manifest(pack, drop_bg)  # files map emptied
+    report = bundle.import_bundle(broken)
+
+    assert report.imported == []
+    assert len(report.skipped) == 1
+
+
+def test_import_checksum_mismatch_skips_theme(tmp_path, lib_dir):
+    theme = _make_theme(tmp_path)
+    pack = bundle.export_theme(theme.id, tmp_path / "p.simpletheme")
+    tampered = _replace_file(pack, "bg/sunset.jpg", b"tampered-bytes")
+
+    report = bundle.import_bundle(tampered)
+
+    assert report.imported == []
+    assert any("checksum" in reason for _, reason in report.skipped)
+
+
+def test_import_rejects_path_traversal(tmp_path, lib_dir):
+    evil = tmp_path / "evil.simpletheme"
+    payload = b"evil"
+    manifest = {
+        "format": bundle.FORMAT,
+        "format_version": 1,
+        "themes": [
+            {
+                "id": "evil",
+                "name": "evil",
+                "assets": {"background": "x.png"},
+                "settings": {},
+                "files": {"../evil.png": bundle._sha256_bytes(payload)},
+            }
+        ],
+    }
+    with zipfile.ZipFile(evil, "w") as zf:
+        zf.writestr("manifest.json", json.dumps(manifest))
+        zf.writestr("../evil.png", payload)
+
+    report = bundle.import_bundle(evil)
+
+    assert report.imported == []
+    assert not (tmp_path / "evil.png").exists()  # nothing escaped
+    assert any("unsafe" in reason for _, reason in report.skipped)
+
+
+def test_import_duplicate_content_skips(tmp_path, lib_dir):
+    theme = _make_theme(tmp_path)
+    pack = bundle.export_theme(theme.id, tmp_path / "p.simpletheme")
+
+    first = bundle.import_bundle(pack)  # same id + same bytes
+    assert first.skipped and not first.imported  # already installed
+
+
+def test_import_same_id_new_content_gets_fresh_id(tmp_path, lib_dir):
+    theme = _make_theme(tmp_path)
+    pack = bundle.export_theme(theme.id, tmp_path / "p.simpletheme")
+    tampered = _replace_file(pack, "bg/sunset.jpg", b"different-bytes")
+    # fix the checksum so the new content is accepted
+    import hashlib
+
+    def fix_sha(manifest):
+        manifest["themes"][0]["files"]["bg/sunset.jpg"] = hashlib.sha256(
+            b"different-bytes"
+        ).hexdigest()
+
+    fixed = _rewrite_manifest(tampered, fix_sha)
+    report = bundle.import_bundle(fixed)
+
+    assert len(report.imported) == 1
+    assert report.imported[0] != theme.id
+    fresh = library.get_theme(report.imported[0])
+    assert fresh is not None
+    assert fresh.background_path.read_bytes() == (b"different-bytes")
+
+
+def test_migration_chain_runs_in_order(tmp_path, lib_dir, monkeypatch):
+    theme = _make_theme(tmp_path)
+    pack = bundle.export_theme(theme.id, tmp_path / "p.simpletheme")
+    calls = []
+    monkeypatch.setattr(
+        bundle,
+        "MIGRATIONS",
+        {
+            0: lambda d: calls.append("v0")
+            or {**d, "settings": {**d["settings"], "migrated": True}}
+        },
+    )
+
+    def backdate(manifest):
+        manifest["format_version"] = 0
+
+    old = _rewrite_manifest(pack, backdate)
+    library.delete_theme(theme.id)
+    library.empty_trash()
+    report = bundle.import_bundle(old)
+
+    assert calls == ["v0"]
+    assert len(report.imported) == 1
+    migrated = library.get_theme(report.imported[0])
+    assert migrated is not None
+    assert "migrated" in migrated.settings
+
+
+def test_guards_reject_oversized_bundles(tmp_path, lib_dir, monkeypatch):
+    theme = _make_theme(tmp_path)
+    pack = bundle.export_theme(theme.id, tmp_path / "p.simpletheme")
+    monkeypatch.setattr(bundle, "MAX_FILES", 1)  # manifest + bg = 2 files
+    with pytest.raises(bundle.BundleError):
+        bundle.import_bundle(pack)

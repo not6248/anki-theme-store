@@ -1,0 +1,285 @@
+# Theme bundles — export/import a theme as one `.simpletheme` file (a zip).
+#
+# Bundle layout:
+#   <name>.simpletheme
+#     manifest.json          <- format marker + per-theme data + checksums
+#     <asset paths...>       <- e.g. bg/day.jpg, gear/gear.png
+#
+# Compatibility rules:
+# - Readers ignore unknown fields (new bundles open in old add-ons).
+# - MIGRATIONS upgrades old theme dicts step by step; gaps import best-effort.
+# - Unknown settings/asset keys are PRESERVED in theme.json but reported as
+#   ignored ("stored but not used by this version").
+# - Imports are non-destructive: same id + same content -> skipped as
+#   duplicate; otherwise installed under a fresh unique id.
+
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import tempfile
+import zipfile
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+from . import library
+from .const import ADDON
+
+FORMAT = "simple-theme-bundle"
+FORMAT_VERSION = 1
+BUNDLE_EXT = ".simpletheme"
+MANIFEST_NAME = "manifest.json"
+
+# Zip-bomb guards.
+MAX_TOTAL_BYTES = 200 * 1024 * 1024
+MAX_FILES = 500
+
+# Slots/settings this version understands. Anything else is preserved in
+# theme.json but reported as ignored.
+KNOWN_SETTINGS = {"opacity"}
+KNOWN_SLOTS = set(library.SLOT_DIRS)
+
+
+class BundleError(Exception):
+    """Fatal bundle problem (not a zip, no manifest, failed guards)."""
+
+
+@dataclass
+class ImportReport:
+    imported: list[str] = field(default_factory=list)  # new theme ids
+    skipped: list[tuple[str, str]] = field(default_factory=list)  # (label, reason)
+    ignored: list[str] = field(default_factory=list)  # stored but unused keys
+    warnings: list[str] = field(default_factory=list)
+
+
+MIGRATIONS: dict[int, Callable[[dict], dict]] = {}
+
+
+def _addon_version() -> str:
+    try:
+        data = json.loads((Path(__file__).parent / "manifest.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        return "?"
+    return str(data.get("version", "?"))
+
+
+def _sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _utcnow() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _migrate_theme_data(data: dict, from_version: int) -> tuple[dict, list[str]]:
+    notes: list[str] = []
+    version = from_version
+    while version < FORMAT_VERSION:
+        step = MIGRATIONS.get(version)
+        if step is None:
+            notes.append(
+                f"No migration v{version}->v{version + 1}; imported best-effort"
+            )
+            break
+        data = step(data)
+        version += 1
+    return data, notes
+
+
+def export_theme(theme_id: str, dest: Path) -> Path:
+    """Pack one installed theme into a .simpletheme bundle."""
+    theme = library.get_theme(theme_id)
+    if theme is None:
+        raise BundleError(f"Unknown theme: {theme_id!r}")
+    if dest.suffix != BUNDLE_EXT:
+        dest = dest.with_suffix(BUNDLE_EXT)
+
+    files: dict[str, str] = {}
+    with tempfile.TemporaryDirectory(prefix="stheme-export-") as tmp:
+        staging = Path(tmp)
+        for path in sorted(theme.dir.rglob("*")):
+            if not path.is_file() or path.name == library.THEME_JSON:
+                continue
+            rel = path.relative_to(theme.dir).as_posix()
+            if any(part.startswith(".") for part in Path(rel).parts):
+                continue  # skip hidden files
+            target = staging / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            data = path.read_bytes()
+            target.write_bytes(data)
+            files[rel] = _sha256_bytes(data)
+        manifest = {
+            "format": FORMAT,
+            "format_version": FORMAT_VERSION,
+            "created_by": f"simple-theme {_addon_version()}",
+            "created_at": _utcnow(),
+            "themes": [
+                {
+                    "id": theme.id,
+                    "name": theme.name,
+                    "assets": theme.assets,
+                    "settings": theme.settings,
+                    "files": files,
+                }
+            ],
+        }
+        (staging / MANIFEST_NAME).write_text(
+            json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as zf:
+            for path in sorted(staging.rglob("*")):
+                if path.is_file():
+                    zf.write(path, path.relative_to(staging).as_posix())
+    return dest
+
+
+def _read_manifest(zf: zipfile.ZipFile) -> dict:
+    try:
+        raw = zf.read(MANIFEST_NAME)
+    except KeyError:
+        raise BundleError("Bundle has no manifest.json")
+    try:
+        manifest = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise BundleError(f"Bundle manifest is not valid JSON: {exc}")
+    if not isinstance(manifest, dict) or manifest.get("format") != FORMAT:
+        raise BundleError("Not a simple-theme bundle")
+    return manifest
+
+
+def import_bundle(zip_path: Path) -> ImportReport:
+    """Install themes from a bundle. Never overwrites installed themes."""
+    report = ImportReport()
+    try:
+        zf = zipfile.ZipFile(zip_path)
+    except (zipfile.BadZipFile, OSError) as exc:
+        raise BundleError(f"Cannot open bundle: {exc}")
+    with zf:
+        infos = zf.infolist()
+        if len(infos) > MAX_FILES:
+            raise BundleError(f"Bundle has too many files ({len(infos)})")
+        if sum(i.file_size for i in infos) > MAX_TOTAL_BYTES:
+            raise BundleError("Bundle is too large")
+        manifest = _read_manifest(zf)
+        try:
+            bundle_version = int(manifest.get("format_version", 1))
+        except (TypeError, ValueError):
+            raise BundleError("Bundle has an invalid format_version")
+        if bundle_version > FORMAT_VERSION:
+            report.warnings.append(
+                f"Bundle is format v{bundle_version} (this add-on reads "
+                f"v{FORMAT_VERSION}); unknown fields will be kept but ignored"
+            )
+        entries = manifest.get("themes", [])
+        if not isinstance(entries, list):
+            raise BundleError("Bundle manifest 'themes' is not a list")
+        payloads = {i.filename: zf.read(i.filename) for i in infos if not i.is_dir()}
+        for entry in entries:
+            _import_entry(entry, bundle_version, payloads, report)
+    if report.imported:
+        pass
+    return report
+
+
+def _import_entry(
+    entry: Any, bundle_version: int, payloads: dict[str, bytes], report: ImportReport
+) -> None:
+    if not isinstance(entry, dict):
+        report.skipped.append(("(invalid entry)", "not an object"))
+        return
+    label = str(entry.get("name") or entry.get("id") or "(unnamed)")
+    data, notes = _migrate_theme_data(dict(entry), bundle_version)
+    report.warnings.extend(f"{label}: {note}" for note in notes)
+
+    raw_id = str(data.get("id") or data.get("name") or "theme")
+    wanted_id = library.slugify(raw_id)
+    assets = data.get("assets", {})
+    settings = data.get("settings", {})
+    if not isinstance(assets, dict) or not isinstance(settings, dict):
+        report.skipped.append((label, "assets/settings are not objects"))
+        return
+    files = data.get("files", {})
+    if not isinstance(files, dict) or not files:
+        report.skipped.append((label, "no files listed"))
+        return
+
+    # Collect + verify payload bytes first; touch nothing on disk until valid.
+    staged: dict[str, bytes] = {}
+    for rel, expected_sha in files.items():
+        if not _safe_rel(rel):
+            report.skipped.append((label, f"unsafe path rejected: {rel}"))
+            return
+        blob = payloads.get(rel)
+        if blob is None:
+            report.skipped.append((label, f"missing file: {rel}"))
+            return
+        if _sha256_bytes(blob) != expected_sha:
+            report.skipped.append((label, f"checksum mismatch: {rel}"))
+            return
+        staged[rel] = blob
+
+    background = assets.get("background")
+    if not isinstance(background, str):
+        report.skipped.append((label, "no background slot"))
+        return
+    bg_rel = f"{library.CATEGORY_BG}/{background}"
+    if bg_rel not in staged:
+        report.skipped.append((label, "background file not in bundle"))
+        return
+
+    # Duplicate? Same id + identical background bytes -> skip quietly-ish.
+    existing = library.get_theme(wanted_id)
+    if existing is not None:
+        same = False
+        try:
+            same = (
+                _sha256_bytes(existing.background_path.read_bytes())
+                == _sha256_bytes(staged[bg_rel])
+            )
+        except OSError:
+            same = False
+        if same:
+            report.skipped.append((label, "already installed"))
+            return
+        wanted_id = library._unique_id(wanted_id)
+
+    folder = library.LIBRARY_DIR / wanted_id
+    folder.mkdir(parents=True, exist_ok=True)
+    try:
+        for rel, blob in staged.items():
+            target = folder / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(blob)
+    except OSError as exc:
+        shutil.rmtree(folder, ignore_errors=True)
+        report.skipped.append((label, f"cannot write files: {exc}"))
+        return
+
+    theme = library.Theme(
+        id=wanted_id,
+        name=str(data.get("name") or wanted_id),
+        dir=folder,
+        assets=assets,
+        settings=settings,
+    )
+    library.save_theme(theme)
+    report.imported.append(wanted_id)
+
+    for key in settings:
+        if key not in KNOWN_SETTINGS:
+            report.ignored.append(f"settings.{key} (theme {wanted_id})")
+    for slot in assets:
+        if slot not in KNOWN_SLOTS:
+            report.ignored.append(f"assets.{slot} (theme {wanted_id})")
+
+
+def _safe_rel(rel: str) -> bool:
+    """Bundle paths must be plain relative paths with no escapes."""
+    if not rel or Path(rel).is_absolute():
+        return False
+    parts = Path(rel).parts
+    return bool(parts) and ".." not in parts and not rel.startswith("/")

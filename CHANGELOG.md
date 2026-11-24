@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 — import / export bundles
+
+- Share a theme as one `.simpletheme` file (zip: manifest + assets)
+- Export selected theme / import with a result summary; imported theme activates immediately
+- Non-destructive import: identical content skips as duplicate, new content installs under a fresh id
+- Forward compat: unknown fields preserved + reported; newer bundles import best-effort with warnings
+- Safety: sha256 per file, zip-bomb guards, path-traversal rejection
+- `bundle.py` fully covered by `tests/test_bundle.py`
+
 ## 0.2.0 — Theme Store model
 
 - Themes are now **packages**: `library/<id>/` with `theme.json` + categorized

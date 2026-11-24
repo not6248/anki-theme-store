@@ -23,6 +23,10 @@ class QFileDialog:
     def getOpenFileName(
         parent: Any, caption: str, directory: str, filter: str
     ) -> tuple[str, str]: ...
+    @staticmethod
+    def getSaveFileName(
+        parent: Any, caption: str, directory: str, filter: str
+    ) -> tuple[str, str]: ...
 
 
 class QMenu:

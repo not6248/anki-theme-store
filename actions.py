@@ -7,6 +7,7 @@ from aqt import mw
 from aqt.qt import QFileDialog
 from aqt.utils import askUser, openFolder, showInfo
 
+from . import bundle as bundle_mod
 from . import config_store, library
 from .utils import clamp_opacity
 
@@ -85,6 +86,65 @@ def open_settings_window():
     from . import dialog as _dialog
 
     return _dialog.show_settings()
+
+
+def export_theme_file(theme_id: str):
+    """Export one installed theme to a .simpletheme bundle (asks where)."""
+    theme = library.get_theme(theme_id)
+    if theme is None:
+        showInfo("Select a theme first", parent=mw)
+        return None
+    path, _ = QFileDialog.getSaveFileName(
+        mw,
+        "Export theme",
+        str(Path.home() / f"{theme.id}{bundle_mod.BUNDLE_EXT}"),
+        f"Simple Theme (*{bundle_mod.BUNDLE_EXT})",
+    )
+    if not path:
+        return None
+    try:
+        dest = bundle_mod.export_theme(theme_id, Path(path))
+    except bundle_mod.BundleError as exc:
+        showInfo(f"Export failed: {exc}", parent=mw)
+        return None
+    showInfo(f"Exported theme '{theme.name}'", parent=mw)
+    return dest
+
+
+def import_theme_file():
+    """Import a .simpletheme bundle (asks which file), then show a summary."""
+    path, _ = QFileDialog.getOpenFileName(
+        mw,
+        "Import theme",
+        str(Path.home()),
+        f"Simple Theme (*{bundle_mod.BUNDLE_EXT})",
+    )
+    if not path:
+        return None
+    try:
+        report = bundle_mod.import_bundle(Path(path))
+    except bundle_mod.BundleError as exc:
+        showInfo(f"Import failed: {exc}", parent=mw)
+        return None
+    if report.imported:
+        # Activate the first imported theme so the user sees it right away.
+        set_theme(report.imported[0])
+    showInfo(_format_report(report), parent=mw)
+    return report
+
+
+def _format_report(report) -> str:
+    lines = []
+    for theme_id in report.imported:
+        theme = library.get_theme(theme_id)
+        lines.append(f"Installed: {theme.name if theme else theme_id}")
+    for label, reason in report.skipped:
+        lines.append(f"Skipped {label}: {reason}")
+    for item in report.ignored:
+        lines.append(f"Not used by this version (kept): {item}")
+    for warning in report.warnings:
+        lines.append(f"Note: {warning}")
+    return "\n".join(lines) or "Nothing to import"
 
 
 def open_theme_folder() -> None:

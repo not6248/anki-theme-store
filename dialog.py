@@ -78,12 +78,21 @@ class SettingsDialog(QDialog):
         ):
             buttons.addWidget(button)
 
+        share_row = QHBoxLayout()
+        right.addLayout(share_row)
+        self.btn_export = QPushButton("Export...")
+        self.btn_import = QPushButton("Import...")
+        for button in (self.btn_export, self.btn_import):
+            share_row.addWidget(button)
+
         self.theme_list.currentRowChanged.connect(self._on_row_changed)
         self.opacity_slider.valueChanged.connect(self._on_slider_changed)
         self.opacity_spin.valueChanged.connect(self._on_spin_changed)
         self.btn_add.clicked.connect(self._on_add)
         self.btn_delete.clicked.connect(self._on_delete)
         self.btn_restore.clicked.connect(self._on_restore)
+        self.btn_export.clicked.connect(self._on_export)
+        self.btn_import.clicked.connect(self._on_import)
         self.btn_folder.clicked.connect(actions.open_theme_folder)
         self.btn_close.clicked.connect(self.accept)
 
@@ -156,6 +165,18 @@ class SettingsDialog(QDialog):
     def _on_restore(self) -> None:
         actions.restore_default()
         self.refresh()
+
+    def _on_export(self) -> None:
+        row = self.theme_list.currentRow()
+        if row <= 0:
+            actions.export_theme_file("")
+            return
+        if actions.export_theme_file(self._themes[row - 1].id) is not None:
+            self.refresh()
+
+    def _on_import(self) -> None:
+        if actions.import_theme_file() is not None:
+            self.refresh()
 
     def _update_preview(self) -> None:
         row = self.theme_list.currentRow()

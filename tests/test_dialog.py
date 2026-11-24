@@ -340,6 +340,58 @@ def test_add_button(addon_mgr, fake_qt, lib_dir, monkeypatch):
     assert called == [True]
 
 
+def test_export_button_exports_selected(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    called = []
+    monkeypatch.setattr(
+        actions, "export_theme_file", lambda tid: called.append(tid) or Path("x")
+    )
+    dlg, theme = _open(addon_mgr, lib_dir)
+
+    dlg.btn_export.clicked.emit()
+
+    assert called == [theme.id]
+
+
+def test_export_button_with_default_row_warns(
+    addon_mgr, fake_qt, lib_dir, monkeypatch
+):
+    from simple_theme import library
+
+    called = []
+    monkeypatch.setattr(
+        actions, "export_theme_file", lambda tid: called.append(tid)
+    )
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+
+    dlg.btn_export.clicked.emit()
+
+    assert called == [""]  # dialog passes "", action shows "select first"
+
+
+def test_import_button_refreshes_after_import(
+    addon_mgr, fake_qt, lib_dir, monkeypatch, tmp_path
+):
+    from simple_theme import bundle as bundle_mod
+    from simple_theme import library
+
+    monkeypatch.setattr(
+        actions, "import_theme_file", lambda: bundle_mod.ImportReport()
+    )
+    dlg, _ = _open(addon_mgr, lib_dir)
+    src = tmp_path / "new.png"
+    src.write_bytes(b"n")
+    library.create_theme_from_image(src, name="New")
+
+    dlg.btn_import.clicked.emit()
+
+    assert cast(FakeList, dlg.theme_list).rows == [
+        dialog.DEFAULT_LABEL,
+        "B",
+        "New",
+    ]
+
+
 def test_singleton_reused_and_refreshed(addon_mgr, fake_qt, lib_dir, tmp_path):
     from simple_theme import library
 

@@ -71,6 +71,11 @@ setattr(
     "getOpenFileName",
     MagicMock(name="getOpenFileName", return_value=("", "")),
 )
+setattr(
+    aqt_qt.QFileDialog,
+    "getSaveFileName",
+    MagicMock(name="getSaveFileName", return_value=("", "")),
+)
 setattr(aqt_utils, "openFolder", MagicMock(name="openFolder"))
 setattr(aqt_utils, "showInfo", MagicMock(name="showInfo"))
 setattr(aqt_utils, "askUser", MagicMock(name="askUser", return_value=True))
