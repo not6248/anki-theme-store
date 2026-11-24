@@ -8,6 +8,7 @@ from aqt.qt import QFileDialog
 from aqt.utils import openFolder, showInfo
 
 from . import config_store, themes
+from .utils import clamp_opacity
 
 
 def redraw() -> None:
@@ -42,6 +43,25 @@ def add_theme_image() -> None:
         return
     dest = themes.import_image(Path(path))
     apply_theme(dest.name)
+
+
+def set_theme(name: str) -> None:
+    """Switch theme silently (no popup) — used for live preview."""
+    config_store.set_cfg(theme=name)
+    redraw()
+
+
+def set_opacity(value: float) -> None:
+    """Set background opacity silently (value clamped to 0.0–1.0)."""
+    config_store.set_cfg(opacity=clamp_opacity(value))
+    redraw()
+
+
+def open_settings_window():
+    """Open the standalone settings window (lazy import: dialog uses us)."""
+    from . import dialog as _dialog
+
+    return _dialog.show_settings()
 
 
 def open_theme_folder() -> None:

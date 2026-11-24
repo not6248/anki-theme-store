@@ -28,6 +28,7 @@ class Toolbar:
 
 class MenuBar:
     def addMenu(self, title: str) -> qt.QMenu: ...
+    def addAction(self, action: qt.QAction) -> None: ...
 
 
 class MainWindowForm:

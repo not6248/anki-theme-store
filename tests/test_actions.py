@@ -77,3 +77,38 @@ def test_open_theme_folder_opens_ensure_dir(addon_mgr, monkeypatch, tmp_path):
     actions.open_theme_folder()
 
     assert opened == [str(tmp_path)]
+
+
+def test_set_theme_is_silent(addon_mgr, monkeypatch):
+    redrawn = []
+    noticed = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+    monkeypatch.setattr(actions, "showInfo", lambda *a, **k: noticed.append(a))
+
+    actions.set_theme("a.png")
+
+    assert addon_mgr.getConfig(ADDON)["theme"] == "a.png"
+    assert redrawn == [True]
+    assert noticed == []
+
+
+def test_set_opacity_clamps_and_saves(addon_mgr, monkeypatch):
+    monkeypatch.setattr(actions, "redraw", lambda: None)
+
+    actions.set_opacity(5)
+    assert addon_mgr.getConfig(ADDON)["opacity"] == 1.0
+    actions.set_opacity(-1)
+    assert addon_mgr.getConfig(ADDON)["opacity"] == 0.0
+    actions.set_opacity(0.25)
+    assert addon_mgr.getConfig(ADDON)["opacity"] == 0.25
+
+
+def test_open_settings_window_delegates_to_dialog(addon_mgr, monkeypatch):
+    from simple_theme import dialog as dialog_mod
+
+    shown = []
+    monkeypatch.setattr(dialog_mod, "show_settings", lambda: shown.append(True))
+
+    actions.open_settings_window()
+
+    assert shown == [True]

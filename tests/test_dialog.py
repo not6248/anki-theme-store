@@ -1,0 +1,287 @@
+# Settings-window tests — Qt widgets are faked, logic is real.
+# dialog.* names are monkeypatched with fakes; aqt stays stubbed.
+#
+# NOTE: cast() below is deliberate — pyright sees the real Qt types from
+# typings/, while at runtime these are our fakes. cast documents exactly
+# where tests peek at fake-only internals (rows/text/pixmap).
+
+from typing import cast
+
+import pytest
+
+from simple_theme import actions, config_store, dialog
+
+
+class FakeSignal:
+    def __init__(self):
+        self._cbs = []
+
+    def connect(self, cb):
+        self._cbs.append(cb)
+
+    def emit(self, *args):
+        for cb in list(self._cbs):
+            cb(*args)
+
+
+class FakeDialogBase:
+    def __init__(self, parent=None):
+        self.parent = parent
+        self.destroyed = FakeSignal()
+        self.title = ""
+        self.shown = False
+
+    def setWindowTitle(self, title):
+        self.title = title
+
+    def setLayout(self, layout):
+        self.layout = layout
+
+    def resize(self, w, h):
+        self.size = (w, h)
+
+    def show(self):
+        self.shown = True
+
+    def raise_(self):
+        pass
+
+    def activateWindow(self):
+        pass
+
+    def accept(self):
+        self.accepted = True
+
+
+class FakeLayout:
+    def __init__(self, parent=None):
+        self.children = []
+
+    def addWidget(self, widget):
+        self.children.append(widget)
+
+    def addLayout(self, layout):
+        self.children.append(layout)
+
+
+class FakeList:
+    def __init__(self, parent=None):
+        self.rows = []
+        self._row = -1
+        self._blocked = False
+        self.currentRowChanged = FakeSignal()
+
+    def clear(self):
+        self.rows.clear()
+
+    def addItem(self, text):
+        self.rows.append(text)
+
+    def blockSignals(self, block):
+        self._blocked = block
+        return True
+
+    def setCurrentRow(self, row):
+        self._row = row
+        if not self._blocked:
+            self.currentRowChanged.emit(row)
+
+    def currentRow(self):
+        return self._row
+
+
+class FakeLabel:
+    def __init__(self, text="", parent=None):
+        self.text = text
+        self.pixmap = None
+
+    def setText(self, text):
+        self.text = text
+
+    def setPixmap(self, pixmap):
+        self.pixmap = pixmap
+
+    def setMinimumSize(self, w, h):
+        self.min_size = (w, h)
+
+
+class FakeSlider:
+    def __init__(self, parent=None):
+        self._value = 0
+        self._blocked = False
+        self.valueChanged = FakeSignal()
+
+    def setRange(self, lo, hi):
+        self.range = (lo, hi)
+
+    def setValue(self, value):
+        self._value = value
+        if not self._blocked:
+            self.valueChanged.emit(value)
+
+    def value(self):
+        return self._value
+
+    def blockSignals(self, block):
+        self._blocked = block
+        return True
+
+
+class FakeButton:
+    def __init__(self, text="", parent=None):
+        self.text = text
+        self.clicked = FakeSignal()
+
+
+class FakePixmap:
+    def __init__(self, path=""):
+        self.path = path
+
+    def isNull(self):
+        return False
+
+    def scaled(self, w, h, aspect, mode):
+        self.scaled_args = (w, h, aspect, mode)
+        return self
+
+
+class FakeAspect:
+    KeepAspectRatio = "keep"
+
+
+class FakeTransform:
+    SmoothTransformation = "smooth"
+
+
+class FakeQt:
+    AspectRatioMode = FakeAspect
+    TransformationMode = FakeTransform
+
+
+@pytest.fixture
+def fake_qt(monkeypatch):
+    """Swap the stubbed Qt classes for fakes, then reload dialog so the
+    SettingsDialog base class binds to the fakes (subclassing binds the
+    base at class-creation time — patching the name later has no effect)."""
+    import importlib
+    import sys
+
+    import simple_theme.dialog as dlg_mod
+
+    stub_qt = sys.modules["aqt.qt"]
+    fakes = {
+        "QDialog": FakeDialogBase,
+        "QVBoxLayout": FakeLayout,
+        "QHBoxLayout": FakeLayout,
+        "QLabel": FakeLabel,
+        "QListWidget": FakeList,
+        "QSlider": FakeSlider,
+        "QPushButton": FakeButton,
+        "QPixmap": FakePixmap,
+        "Qt": FakeQt,
+    }
+    for name, fake in fakes.items():
+        monkeypatch.setattr(stub_qt, name, fake, raising=False)
+    importlib.reload(dlg_mod)
+    return dlg_mod
+
+
+@pytest.fixture
+def theme_dir(tmp_path, monkeypatch):
+    from simple_theme import themes
+
+    d = tmp_path / "themes"
+    d.mkdir()
+    (d / "b.png").write_bytes(b"x")
+    monkeypatch.setattr(themes, "THEME_DIR", d)
+    return d
+
+
+@pytest.fixture(autouse=True)
+def clean_singleton():
+    dialog._instance = None
+    yield
+    dialog._instance = None
+
+
+def _open(addon_mgr, theme_dir, theme="b.png", opacity=0.8):
+    config_store.set_cfg(theme=theme, opacity=opacity)
+    return dialog.show_settings()
+
+
+def test_show_builds_rows_and_selects_current(addon_mgr, fake_qt, theme_dir):
+    dlg = _open(addon_mgr, theme_dir)
+
+    assert cast(FakeList, dlg.theme_list).rows == [dialog.DEFAULT_LABEL, "b"]
+    assert dlg.theme_list.currentRow() == 1
+    assert dlg.opacity_slider.value() == 80
+    assert cast(FakeLabel, dlg.opacity_value).text == "80%"
+    assert cast(FakeLabel, dlg.preview).pixmap is not None  # preview of b.png
+
+
+def test_show_with_no_theme_selects_default(addon_mgr, fake_qt, theme_dir):
+    config_store.set_cfg(theme="", opacity=1.0)
+    dlg = dialog.show_settings()
+
+    assert dlg.theme_list.currentRow() == 0
+    assert cast(FakeLabel, dlg.preview).text == dialog.DEFAULT_LABEL
+
+
+def test_row_change_applies_silently(addon_mgr, fake_qt, theme_dir, monkeypatch):
+    applied = []
+    monkeypatch.setattr(actions, "set_theme", lambda name: applied.append(name))
+    dlg = _open(addon_mgr, theme_dir)
+
+    dlg.theme_list.setCurrentRow(0)
+    dlg.theme_list.setCurrentRow(1)
+
+    assert applied == ["", "b.png"]
+
+
+def test_slider_change_updates_opacity(addon_mgr, fake_qt, theme_dir, monkeypatch):
+    seen = []
+    monkeypatch.setattr(actions, "set_opacity", lambda v: seen.append(v))
+    dlg = _open(addon_mgr, theme_dir)
+
+    dlg.opacity_slider.setValue(50)
+
+    assert seen == [0.5]
+    assert cast(FakeLabel, dlg.opacity_value).text == "50%"
+
+
+def test_restore_button(addon_mgr, fake_qt, theme_dir, monkeypatch):
+    called = []
+    monkeypatch.setattr(actions, "restore_default", lambda: called.append(True))
+    dlg = _open(addon_mgr, theme_dir)
+
+    dlg.btn_restore.clicked.emit()
+
+    assert called == [True]
+    assert cast(FakeList, dlg.theme_list).rows == [dialog.DEFAULT_LABEL, "b"]  # refreshed
+
+
+def test_add_button(addon_mgr, fake_qt, theme_dir, monkeypatch):
+    called = []
+    monkeypatch.setattr(actions, "add_theme_image", lambda: called.append(True))
+    dlg = _open(addon_mgr, theme_dir)
+
+    dlg.btn_add.clicked.emit()
+
+    assert called == [True]
+
+
+def test_singleton_reused_and_refreshed(addon_mgr, fake_qt, theme_dir):
+    first = _open(addon_mgr, theme_dir)
+    (theme_dir / "c.png").write_bytes(b"y")
+
+    second = dialog.show_settings()
+
+    assert second is first
+    assert cast(FakeList, second.theme_list).rows == [dialog.DEFAULT_LABEL, "b", "c"]
+
+
+def test_destroyed_clears_singleton(addon_mgr, fake_qt, theme_dir):
+    dlg = _open(addon_mgr, theme_dir)
+    dlg.destroyed.emit()
+    assert dialog._instance is None
+    assert dialog.show_settings() is not dlg

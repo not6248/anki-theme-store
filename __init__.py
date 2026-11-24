@@ -13,4 +13,4 @@ mw.addonManager.setWebExports(ADDON, WEB_EXPORTS_PATTERN)
 
 gui_hooks.webview_will_set_content.append(styling.inject_css)
 
-menu_module.build_menu()
+menu_module.build_action()

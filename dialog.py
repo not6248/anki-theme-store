@@ -1,0 +1,164 @@
+# Settings window — Qt only, no business logic.
+# State changes go through actions.* (tested), this module only wires widgets.
+
+from aqt import mw
+from aqt.qt import (
+    QDialog,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QPushButton,
+    QSlider,
+    QVBoxLayout,
+    QPixmap,
+    Qt,
+)
+
+from . import actions, config_store, themes
+from .const import THEME_DIR
+
+TITLE = "Simple Theme Settings"
+DEFAULT_LABEL = "Default (no background)"
+PREVIEW_W, PREVIEW_H = 420, 260
+
+_instance: "SettingsDialog | None" = None
+
+
+class SettingsDialog(QDialog):
+    """Standalone settings window: pick a theme, preview it, tune opacity."""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent or mw)
+        self.setWindowTitle(TITLE)
+        self.resize(620, 420)
+        self._files: list = []
+
+        root = QHBoxLayout()
+        self.setLayout(root)
+
+        left = QVBoxLayout()
+        root.addLayout(left)
+        left.addWidget(QLabel("Themes"))
+        self.theme_list = QListWidget()
+        left.addWidget(self.theme_list)
+
+        right = QVBoxLayout()
+        root.addLayout(right)
+        right.addWidget(QLabel("Preview"))
+        self.preview = QLabel()
+        self.preview.setMinimumSize(PREVIEW_W, PREVIEW_H)
+        right.addWidget(self.preview)
+
+        right.addWidget(QLabel("Opacity"))
+        self.opacity_slider = QSlider()
+        self.opacity_slider.setRange(0, 100)
+        right.addWidget(self.opacity_slider)
+        self.opacity_value = QLabel("100%")
+        right.addWidget(self.opacity_value)
+
+        buttons = QHBoxLayout()
+        right.addLayout(buttons)
+        self.btn_add = QPushButton("Add Image...")
+        self.btn_restore = QPushButton("Restore Default")
+        self.btn_folder = QPushButton("Open Folder")
+        self.btn_close = QPushButton("Close")
+        for button in (
+            self.btn_add,
+            self.btn_restore,
+            self.btn_folder,
+            self.btn_close,
+        ):
+            buttons.addWidget(button)
+
+        self.theme_list.currentRowChanged.connect(self._on_row_changed)
+        self.opacity_slider.valueChanged.connect(self._on_opacity_changed)
+        self.btn_add.clicked.connect(self._on_add)
+        self.btn_restore.clicked.connect(self._on_restore)
+        self.btn_folder.clicked.connect(actions.open_theme_folder)
+        self.btn_close.clicked.connect(self.accept)
+
+        self.refresh()
+
+    # -- state ---------------------------------------------------------
+
+    def refresh(self) -> None:
+        """Rebuild the list from disk and sync widgets with the config."""
+        self._files = themes.theme_files()
+        active = themes.current_theme()
+
+        self.theme_list.blockSignals(True)
+        self.theme_list.clear()
+        self.theme_list.addItem(DEFAULT_LABEL)
+        for path in self._files:
+            self.theme_list.addItem(path.stem)
+        try:
+            selected = [p.name for p in self._files].index(active) + 1
+        except ValueError:
+            selected = 0
+        self.theme_list.setCurrentRow(selected)
+        self.theme_list.blockSignals(False)
+
+        self.opacity_slider.blockSignals(True)
+        self.opacity_slider.setValue(int(config_store.get_cfg().get("opacity", 1.0) * 100))
+        self.opacity_slider.blockSignals(False)
+        self.opacity_value.setText(f"{self.opacity_slider.value()}%")
+
+        self._update_preview()
+
+    # -- widget callbacks -----------------------------------------------
+
+    def _on_row_changed(self, row: int) -> None:
+        if row <= 0:
+            actions.set_theme("")
+        else:
+            actions.set_theme(self._files[row - 1].name)
+        self._update_preview()
+
+    def _on_opacity_changed(self, value: int) -> None:
+        actions.set_opacity(value / 100)
+        self.opacity_value.setText(f"{value}%")
+
+    def _on_add(self) -> None:
+        actions.add_theme_image()
+        self.refresh()
+
+    def _on_restore(self) -> None:
+        actions.restore_default()
+        self.refresh()
+
+    def _update_preview(self) -> None:
+        row = self.theme_list.currentRow()
+        if row <= 0:
+            self.preview.setText(DEFAULT_LABEL)
+            return
+        pixmap = QPixmap(str(THEME_DIR / self._files[row - 1].name))
+        if pixmap.isNull():
+            self.preview.setText("(cannot load image)")
+            return
+        self.preview.setPixmap(
+            pixmap.scaled(
+                PREVIEW_W,
+                PREVIEW_H,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+        )
+
+
+def _on_destroyed() -> None:
+    global _instance
+    _instance = None
+
+
+def show_settings() -> SettingsDialog:
+    """Open the settings window (single instance, refreshed on reopen)."""
+    global _instance
+    if _instance is None:
+        _instance = SettingsDialog()
+        _instance.destroyed.connect(_on_destroyed)
+    else:
+        _instance.refresh()
+    _instance.show()
+    _instance.raise_()
+    _instance.activateWindow()
+    return _instance

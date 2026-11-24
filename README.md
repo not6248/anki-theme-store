@@ -17,14 +17,11 @@ ln -s "$PWD/simple_theme" ~/anki-sandbox/data/addons21/simple_theme
 
 ## วิธีใช้
 
-`Tools > Simple Theme` :
+`Tools > Simple Theme...` เปิดหน้าต่าง Settings แยกทันที (ไม่มีเมนูย่อยแล้ว):
 
-| เมนู | ทำอะไร |
-| --- | --- |
-| เพิ่มรูปธีม… | เลือกรูปจากเครื่อง → ก็อปเข้า `themes/` แล้วใช้ทันที |
-| ชื่อธีม (ติ๊กถูก = ใช้อยู่) | คลิกเพื่อสลับธีม |
-| คืนค่าเริ่มต้น (Restore default) | ล้างพื้นหลัง กลับเป็น Anki ปกติ |
-| เปิดโฟลเดอร์ธีม | เปิด `themes/` เพื่อจัดการไฟล์เอง |
+- คลิกรายชื่อเพื่อสลับธีม (มี preview ให้ดูก่อน)
+- ลากสไลด์ Opacity ปรับความทึม เห็นผลทันที
+- ปุ่ม `Add Image...` / `Restore Default` / `Open Folder` / `Close`
 
 ตั้งค่าละเอียด (ความทึบ) ที่ `Tools > Add-ons > Simple Theme > Config`:
 
@@ -44,11 +41,21 @@ ln -s "$PWD/simple_theme" ~/anki-sandbox/data/addons21/simple_theme
 
 ```
 simple_theme/
-├── __init__.py      # โค้ดหลัก (เมนู + ฉีด CSS + อ่าน config)
+├── __init__.py      # entry point (web exports + CSS hook + menu)
+├── dialog.py        # Settings window (Qt only, logic lives in actions.*)
+├── const.py         # ADDON id, paths, image extensions
+├── utils.py         # pure helpers (testable without Anki)
+├── config_store.py  # read/write config (only module touching Anki config)
+├── themes.py        # discovery + import of theme images
+├── styling.py       # background CSS generation + injection
+├── actions.py       # user actions (apply/restore/add/folder/settings)
+├── menu.py          # single Tools-menu entry opening the settings window
 ├── manifest.json    # ชื่อ/เวอร์ชัน addon
 ├── config.json      # ค่า default (theme ว่าง + opacity 1.0)
 ├── config.md        # คำอธิบายหน้า config ใน Anki
 ├── themes/          # รูปพื้นหลัง (ไฟล์ละ 1 ธีม, ไม่ commit รูปส่วนตัว)
+├── tests/           # pytest, ไม่ต้องลง Anki (stub aqt ใน conftest)
+├── typings/         # stub ของ aqt ให้ editor (ไม่ต้องลง Anki)
 ├── README.md        # ไฟล์นี้
 ├── LICENSE          # MIT
 └── .gitignore
