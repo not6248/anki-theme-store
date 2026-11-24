@@ -1,6 +1,6 @@
 {
-  "package": "simple_theme",
-  "name": "Simple Theme",
-  "version": "0.3.0",
+  "package": "theme_store",
+  "name": "Theme Store",
+  "version": "0.3.1",
   "min_point_version": 50
 }

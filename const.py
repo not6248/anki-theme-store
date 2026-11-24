@@ -1,9 +1,9 @@
-# Shared constants for the Simple Theme add-on.
+# Shared constants for the Theme Store add-on.
 # Keep only values here — no Anki imports, no side effects.
 
 from pathlib import Path
 
-ADDON = "simple_theme"
+ADDON = "theme_store"
 ADDON_DIR = Path(__file__).parent
 
 # v0.2+ layout: one folder per theme (Theme Store model).

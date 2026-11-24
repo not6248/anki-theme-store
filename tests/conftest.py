@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-PKG_DIR = Path(__file__).resolve().parent.parent  # .../simple_theme/
+PKG_DIR = Path(__file__).resolve().parent.parent  # .../theme_store/
 ADDONS_DIR = PKG_DIR.parent  # .../addons21/
 for _p in (str(ADDONS_DIR), str(PKG_DIR)):
     if _p not in sys.path:
@@ -41,7 +41,7 @@ def _make_mw():
     return mw
 
 
-# Install stub modules before any `simple_theme.*` import runs.
+# Install stub modules before any `theme_store.*` import runs.
 aqt = types.ModuleType("aqt")
 aqt_qt = types.ModuleType("aqt.qt")
 aqt_utils = types.ModuleType("aqt.utils")

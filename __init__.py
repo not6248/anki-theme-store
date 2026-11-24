@@ -1,4 +1,4 @@
-# Simple Theme — entry point.
+# Theme Store — entry point.
 # Anki loads this file first. It only wires modules together:
 # migrate legacy data -> web exports -> CSS hook -> menu.
 
@@ -11,7 +11,7 @@ from .const import ADDON, WEB_EXPORTS_PATTERN
 
 library.ensure_migrated()
 
-# Let Anki serve installed theme files via /_addons/simple_theme/library/...
+# Let Anki serve installed theme files via /_addons/theme_store/library/...
 mw.addonManager.setWebExports(ADDON, WEB_EXPORTS_PATTERN)
 
 gui_hooks.webview_will_set_content.append(styling.inject_css)

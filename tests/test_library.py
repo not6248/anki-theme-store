@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from simple_theme import config_store, library
+from theme_store import config_store, library
 
 
 @pytest.fixture

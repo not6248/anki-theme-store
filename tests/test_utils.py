@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from simple_theme.utils import clamp_opacity, is_image_file, unique_dest_name
+from theme_store.utils import clamp_opacity, is_image_file, unique_dest_name
 
 
 @pytest.mark.parametrize(

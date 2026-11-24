@@ -7,7 +7,7 @@
   // intentionally no source to resolve. Silence only that warning — genuine
   // missing imports are still reported.
   "reportMissingModuleSource": "none",
-  // Tests import the add-on as `simple_theme`, which resolves from this
+  // Tests import the add-on as `theme_store`, which resolves from this
   // folder's parent (the addons21 dir in the sandbox, or ~ for a clone).
   "extraPaths": [".."]
 }

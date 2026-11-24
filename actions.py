@@ -89,7 +89,7 @@ def open_settings_window():
 
 
 def export_theme_file(theme_id: str):
-    """Export one installed theme to a .simpletheme bundle (asks where)."""
+    """Export one installed theme to a .atheme bundle (asks where)."""
     theme = library.get_theme(theme_id)
     if theme is None:
         showInfo("Select a theme first", parent=mw)
@@ -98,7 +98,7 @@ def export_theme_file(theme_id: str):
         mw,
         "Export theme",
         str(Path.home() / f"{theme.id}{bundle_mod.BUNDLE_EXT}"),
-        f"Simple Theme (*{bundle_mod.BUNDLE_EXT})",
+        f"Theme Store (*{bundle_mod.BUNDLE_EXT})",
     )
     if not path:
         return None
@@ -112,12 +112,12 @@ def export_theme_file(theme_id: str):
 
 
 def import_theme_file():
-    """Import a .simpletheme bundle (asks which file), then show a summary."""
+    """Import a .atheme bundle (asks which file), then show a summary."""
     path, _ = QFileDialog.getOpenFileName(
         mw,
         "Import theme",
         str(Path.home()),
-        f"Simple Theme (*{bundle_mod.BUNDLE_EXT})",
+        f"Theme Store (*{bundle_mod.BUNDLE_EXT})",
     )
     if not path:
         return None

@@ -1,7 +1,7 @@
 # Config store tests — read/write through the (fake) Anki AddonManager.
 
-from simple_theme import config_store
-from simple_theme.const import ADDON
+from theme_store import config_store
+from theme_store.const import ADDON
 
 
 def test_get_cfg_returns_defaults_when_empty(addon_mgr):

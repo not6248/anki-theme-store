@@ -18,7 +18,7 @@ from aqt.qt import (
 from . import actions, library
 from .library import Theme
 
-TITLE = "Simple Theme Settings"
+TITLE = "Theme Store Settings"
 DEFAULT_LABEL = "Default (no background)"
 PREVIEW_W, PREVIEW_H = 420, 260
 

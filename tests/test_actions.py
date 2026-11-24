@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from simple_theme import actions, config_store, library
-from simple_theme.const import ADDON
+from theme_store import actions, config_store, library
+from theme_store.const import ADDON
 
 
 def _opacity(theme_id):
@@ -139,7 +139,7 @@ def test_set_opacity_without_active_theme_does_nothing(
 
 
 def test_open_settings_window_delegates_to_dialog(addon_mgr, monkeypatch):
-    from simple_theme import dialog as dialog_mod
+    from theme_store import dialog as dialog_mod
 
     shown = []
     monkeypatch.setattr(dialog_mod, "show_settings", lambda: shown.append(True))
@@ -215,7 +215,7 @@ def test_export_theme_writes_bundle(addon_mgr, lib_dir, monkeypatch, tmp_path):
     import zipfile
 
     theme = _make_theme(lib_dir, "sunset.jpg", name="Sunset")
-    dest = tmp_path / "share" / "sunset.simpletheme"
+    dest = tmp_path / "share" / "sunset.atheme"
     monkeypatch.setattr(
         actions.QFileDialog, "getSaveFileName", lambda *a, **k: (str(dest), "")
     )
@@ -238,7 +238,7 @@ def test_import_theme_cancel(addon_mgr, lib_dir, monkeypatch):
 
 
 def test_import_theme_failure_notifies(addon_mgr, lib_dir, monkeypatch, tmp_path):
-    bad = tmp_path / "bad.simpletheme"
+    bad = tmp_path / "bad.atheme"
     bad.write_bytes(b"nope")
     monkeypatch.setattr(
         actions.QFileDialog, "getOpenFileName", lambda *a, **k: (str(bad), "")
@@ -255,10 +255,10 @@ def test_import_theme_failure_notifies(addon_mgr, lib_dir, monkeypatch, tmp_path
 def test_import_theme_success_activates_first(
     addon_mgr, lib_dir, monkeypatch, tmp_path
 ):
-    from simple_theme import bundle as bundle_mod
+    from theme_store import bundle as bundle_mod
 
     theme = _make_theme(lib_dir, "sunset.jpg", name="Sunset")
-    pack = bundle_mod.export_theme(theme.id, tmp_path / "s.simpletheme")
+    pack = bundle_mod.export_theme(theme.id, tmp_path / "s.atheme")
     library.delete_theme(theme.id)
     monkeypatch.setattr(
         actions.QFileDialog, "getOpenFileName", lambda *a, **k: (str(pack), "")
@@ -276,7 +276,7 @@ def test_import_theme_success_activates_first(
 
 
 def test_delete_theme_failure_notifies(addon_mgr, lib_dir, monkeypatch):
-    from simple_theme import library as library_mod
+    from theme_store import library as library_mod
 
     theme = _make_theme(lib_dir)
     monkeypatch.setattr(actions, "askUser", lambda *a, **k: True)

@@ -10,7 +10,7 @@ from typing import cast
 
 import pytest
 
-from simple_theme import actions, config_store, dialog, library
+from theme_store import actions, config_store, dialog, library
 
 
 class FakeSignal:
@@ -213,7 +213,7 @@ def fake_qt(monkeypatch):
     import importlib
     import sys
 
-    import simple_theme.dialog as dlg_mod
+    import theme_store.dialog as dlg_mod
 
     stub_qt = sys.modules["aqt.qt"]
     fakes = {
@@ -236,7 +236,7 @@ def fake_qt(monkeypatch):
 
 @pytest.fixture
 def lib_dir(tmp_path, monkeypatch):
-    from simple_theme import library
+    from theme_store import library
 
     d = tmp_path / "library"
     d.mkdir()
@@ -255,7 +255,7 @@ def clean_singleton():
 
 
 def _open(addon_mgr, lib_dir, active=True, opacity=0.8):
-    from simple_theme import library
+    from theme_store import library
 
     _, theme = lib_dir
     if active:
@@ -277,7 +277,7 @@ def test_show_builds_rows_and_selects_current(addon_mgr, fake_qt, lib_dir):
 
 
 def test_show_with_no_theme_selects_default(addon_mgr, fake_qt, lib_dir):
-    from simple_theme import library
+    from theme_store import library
 
     library.set_active_id("")
     dlg = dialog.show_settings()
@@ -355,7 +355,7 @@ def test_export_button_exports_selected(addon_mgr, fake_qt, lib_dir, monkeypatch
 def test_export_button_with_default_row_warns(
     addon_mgr, fake_qt, lib_dir, monkeypatch
 ):
-    from simple_theme import library
+    from theme_store import library
 
     called = []
     monkeypatch.setattr(
@@ -372,8 +372,8 @@ def test_export_button_with_default_row_warns(
 def test_import_button_refreshes_after_import(
     addon_mgr, fake_qt, lib_dir, monkeypatch, tmp_path
 ):
-    from simple_theme import bundle as bundle_mod
-    from simple_theme import library
+    from theme_store import bundle as bundle_mod
+    from theme_store import library
 
     monkeypatch.setattr(
         actions, "import_theme_file", lambda: bundle_mod.ImportReport()
@@ -393,7 +393,7 @@ def test_import_button_refreshes_after_import(
 
 
 def test_singleton_reused_and_refreshed(addon_mgr, fake_qt, lib_dir, tmp_path):
-    from simple_theme import library
+    from theme_store import library
 
     first, _ = _open(addon_mgr, lib_dir)
     src = tmp_path / "c.png"
@@ -418,7 +418,7 @@ def test_destroyed_clears_singleton(addon_mgr, fake_qt, lib_dir):
 
 
 def test_delete_button_disabled_on_default_row(addon_mgr, fake_qt, lib_dir):
-    from simple_theme import library
+    from theme_store import library
 
     library.set_active_id("")
     dlg = dialog.show_settings()
@@ -445,7 +445,7 @@ def test_delete_button_confirmed_removes_file(
 
 
 def test_delete_button_cancelled_keeps_file(addon_mgr, fake_qt, lib_dir, monkeypatch):
-    from simple_theme import library
+    from theme_store import library
 
     monkeypatch.setattr(actions, "askUser", lambda *a, **k: False)
     dlg, theme = _open(addon_mgr, lib_dir)
@@ -464,7 +464,7 @@ def test_delete_button_on_default_row_does_nothing(
     monkeypatch.setattr(
         actions, "askUser", lambda *a, **k: asked.append(True) or True
     )
-    from simple_theme import library
+    from theme_store import library
 
     library.set_active_id("")
     dlg = dialog.show_settings()

@@ -1,4 +1,4 @@
-# Simple Theme
+# Theme Store
 
 ระบบธีมพื้นหลังสำหรับ Anki — เลือกรูปพื้นหลังจากเมนู เพิ่มรูปใหม่ได้ เปลี่ยนใจก็ Restore กลับค่าเริ่มต้นได้ในคลิกเดียว
 
@@ -8,32 +8,32 @@
 
 ```bash
 # โคลนแล้วลิงก์เข้า sandbox
-git clone <repo-url> simple_theme
-ln -s "$PWD/simple_theme" ~/anki-sandbox/data/addons21/simple_theme
-# หรือ copy ทั้งโฟลเดอร์ไปวางที่ ~/anki-sandbox/data/addons21/simple_theme
+git clone <repo-url> theme_store
+ln -s "$PWD/theme_store" ~/anki-sandbox/data/addons21/theme_store
+# หรือ copy ทั้งโฟลเดอร์ไปวางที่ ~/anki-sandbox/data/addons21/theme_store
 ```
 
 แล้วรีสตาร์ท Anki (`~/anki-sandbox/run.sh`)
 
 ## วิธีใช้
 
-`Tools > Simple Theme...` เปิดหน้าต่าง Settings แยกทันที (ไม่มีเมนูย่อยแล้ว):
+`Tools > Theme Store...` เปิดหน้าต่าง Settings แยกทันที (ไม่มีเมนูย่อยแล้ว):
 
 - คลิกรายชื่อเพื่อสลับธีม (มี preview ให้ดูก่อน)
 - Opacity: ช่องกรอกตัวเลขซ้าย + สไลด์แนวนอนขวา ซิงก์กันสองทาง เห็นผลทันที
 - ปุ่ม `Add Image...` / `Delete` (ถามยืนยันก่อนลบ) / `Restore Default` / `Open Folder` / `Close`
-- ปุ่ม `Export...` / `Import...` แถวล่าง — แชร์ theme เป็นไฟล์ `.simpletheme` (ดูหัวข้อ Import / Export)
+- ปุ่ม `Export...` / `Import...` แถวล่าง — แชร์ theme เป็นไฟล์ `.atheme` (ดูหัวข้อ Import / Export)
 
-## Import / Export (ไฟล์ `.simpletheme`)
+## Import / Export (ไฟล์ `.atheme`)
 
 ไฟล์ก้อนเดียวจบ: `theme.json` + รูป/asset ทั้งหมดของ theme นั้น
 
-- **Export** — เลือก theme ในลิสต์แล้วกด `Export...` เลือกที่เซฟ (default `~/<theme-id>.simpletheme`)
+- **Export** — เลือก theme ในลิสต์แล้วกด `Export...` เลือกที่เซฟ (default `~/<theme-id>.atheme`)
 - **Import** — กด `Import...` เลือกไฟล์ คน import ได้ของครบเหมือนต้นฉบับ
 - นำเข้าแล้ว**เปิดใช้ theme นั้นให้ทันที** พร้อมกล่องสรุปว่าได้อะไรมาบ้าง
 - กติกา: ไม่เขียนทับของเดิม (ซ้ำแบบไฟล์เหมือนกัน = ข้าม, เนื้อต่าง = ลงเป็นตัวใหม่), ไฟล์เสีย/พาธอันตรายโดนข้ามเป็นรายตัวไม่ล้มทั้งก้อน, ของจากเวอร์ชันใหม่กว่าอ่านเท่าที่เข้าใจแล้วรายงานส่วนที่ข้าม
 
-ตั้งค่าละเอียด (ความทึบ) ที่ `Tools > Add-ons > Simple Theme > Config`:
+ตั้งค่าละเอียด (ความทึบ) ที่ `Tools > Add-ons > Theme Store > Config`:
 
 ```json
 {
@@ -50,7 +50,7 @@ ln -s "$PWD/simple_theme" ~/anki-sandbox/data/addons21/simple_theme
 ## โครงสร้าง
 
 ```
-simple_theme/
+theme_store/
 ├── *.py             # code only — never writes outside library/ (except Anki's own config)
 │   ├── __init__.py     # entry point (migrate -> web exports -> CSS hook -> menu)
 │   ├── const.py        # ADDON id, paths, category slots
@@ -79,7 +79,7 @@ preserved, never dropped. Deletes move to `.trash/` instead of unlinking.
 
 ## หลักการทำงาน
 
-1. `setWebExports("simple_theme", r"library/.*")` ให้ Anki เสิร์ฟไฟล์ธีมผ่าน `/_addons/simple_theme/library/<id>/bg/<ไฟล์>`
+1. `setWebExports("theme_store", r"library/.*")` ให้ Anki เสิร์ฟไฟล์ธีมผ่าน `/_addons/theme_store/library/<id>/bg/<ไฟล์>`
 2. `gui_hooks.webview_will_set_content` ฉีด CSS `body::before { background-image: ... }` ลงทุกหน้า (Deck list / Overview / Reviewer / Congrats)
 3. ใช้ `z-index: -99` + `pointer-events: none` เลยไม่บังปุ่ม ไม่พัง layout
 4. เปลี่ยนธีม = เขียน `active_theme` + `moveToState("deckBrowser")` วาดใหม่ทันที

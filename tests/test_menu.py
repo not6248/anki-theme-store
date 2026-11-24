@@ -1,4 +1,4 @@
-# Menu tests — Tools > Simple Theme is a single action that opens
+# Menu tests — Tools > Theme Store is a single action that opens
 # the settings window directly (no submenu).
 #
 # NOTE: cast(Any, ...) marks the exact spots where the runtime object is
@@ -6,8 +6,8 @@
 
 from typing import Any, cast
 
-from simple_theme import actions
-from simple_theme import menu as menu_module
+from theme_store import actions
+from theme_store import menu as menu_module
 
 
 def test_build_action_registers_single_entry(monkeypatch, addon_mgr):
@@ -20,7 +20,7 @@ def test_build_action_registers_single_entry(monkeypatch, addon_mgr):
 
     add_action.assert_called_once_with(action)
     # action label shown in the Tools menu
-    assert qt_action.call_args[0][0] == "Simple Theme..."
+    assert qt_action.call_args[0][0] == "Theme Store..."
 
 
 def test_action_opens_settings_window(monkeypatch, addon_mgr):

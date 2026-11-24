@@ -1,8 +1,16 @@
 # Changelog
 
+## 0.3.1 — renamed to Theme Store
+
+- Package id `simple_theme` -> `theme_store`, display name -> "Theme Store"
+- Bundle extension `.simpletheme` -> `.atheme` (still a zip inside)
+- Bundle format id -> `theme-store-bundle` (v1, no migration needed)
+- Note: Anki keys addon config by folder name, so the active theme
+  resets once after this rename — just pick your theme again
+
 ## 0.3.0 — import / export bundles
 
-- Share a theme as one `.simpletheme` file (zip: manifest + assets)
+- Share a theme as one `.atheme` file (zip: manifest + assets)
 - Export selected theme / import with a result summary; imported theme activates immediately
 - Non-destructive import: identical content skips as duplicate, new content installs under a fresh id
 - Forward compat: unknown fields preserved + reported; newer bundles import best-effort with warnings
@@ -24,5 +32,5 @@
 
 - Simple theme system: set background image, restore default
 - Standalone settings window (live preview + opacity slider)
-- Direct `Tools > Simple Theme...` menu entry (no submenu)
+- Direct `Tools > Theme Store...` menu entry (no submenu)
 - pytest suite (aqt stubbed) + pyright-clean via vendored stubs

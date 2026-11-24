@@ -1,6 +1,6 @@
-# Simple Theme — config reference
+# Theme Store — config reference
 
-Edit via **Tools → Add-ons → Simple Theme → Config** (or edit `config.json` directly).
+Edit via **Tools → Add-ons → Theme Store → Config** (or edit `config.json` directly).
 
 | key | value | meaning |
 | --- | --- | --- |

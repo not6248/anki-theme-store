@@ -1,7 +1,7 @@
-# Theme bundles — export/import a theme as one `.simpletheme` file (a zip).
+# Theme bundles — export/import a theme as one `.atheme` file (a zip).
 #
 # Bundle layout:
-#   <name>.simpletheme
+#   <name>.atheme
 #     manifest.json          <- format marker + per-theme data + checksums
 #     <asset paths...>       <- e.g. bg/day.jpg, gear/gear.png
 #
@@ -28,9 +28,9 @@ from typing import Any, Callable
 from . import library
 from .const import ADDON
 
-FORMAT = "simple-theme-bundle"
+FORMAT = "theme-store-bundle"
 FORMAT_VERSION = 1
-BUNDLE_EXT = ".simpletheme"
+BUNDLE_EXT = ".atheme"
 MANIFEST_NAME = "manifest.json"
 
 # Zip-bomb guards.
@@ -90,7 +90,7 @@ def _migrate_theme_data(data: dict, from_version: int) -> tuple[dict, list[str]]
 
 
 def export_theme(theme_id: str, dest: Path) -> Path:
-    """Pack one installed theme into a .simpletheme bundle."""
+    """Pack one installed theme into a .atheme bundle."""
     theme = library.get_theme(theme_id)
     if theme is None:
         raise BundleError(f"Unknown theme: {theme_id!r}")
@@ -114,7 +114,7 @@ def export_theme(theme_id: str, dest: Path) -> Path:
         manifest = {
             "format": FORMAT,
             "format_version": FORMAT_VERSION,
-            "created_by": f"simple-theme {_addon_version()}",
+            "created_by": f"theme-store {_addon_version()}",
             "created_at": _utcnow(),
             "themes": [
                 {
@@ -147,7 +147,7 @@ def _read_manifest(zf: zipfile.ZipFile) -> dict:
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise BundleError(f"Bundle manifest is not valid JSON: {exc}")
     if not isinstance(manifest, dict) or manifest.get("format") != FORMAT:
-        raise BundleError("Not a simple-theme bundle")
+        raise BundleError("Not a theme-store bundle")
     return manifest
 
 
