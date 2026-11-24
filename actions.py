@@ -36,14 +36,60 @@ def set_theme(theme_id: str) -> None:
     redraw()
 
 
-def set_opacity(value: float) -> None:
-    """Set the active theme's background opacity (clamped to 0.0–1.0)."""
-    theme = library.get_active()
+def set_opacity(theme_id: str, value: float) -> None:
+    """Set a theme's background opacity. Redraws only if it is active."""
+    theme = library.get_theme(theme_id)
     if theme is None:
         return
     theme.settings["opacity"] = clamp_opacity(value)
     library.save_theme(theme)
+    if library.get_active_id() == theme_id:
+        redraw()
+
+
+def set_css_enabled(theme_id: str, enabled: bool) -> None:
+    """Turn a theme's custom CSS on/off (redraws so pages pick it up)."""
+    if library.get_theme(theme_id) is None:
+        return
+    library.set_css_enabled(theme_id, enabled)
     redraw()
+
+
+def delete_css_file(theme_id: str, filename: str) -> bool:
+    """Delete a custom CSS file after confirmation. Returns True if deleted."""
+    theme = library.get_theme(theme_id)
+    if theme is None:
+        return False
+    if not askUser(f"Delete custom CSS '{filename}'?", parent=mw):
+        return False
+    if not library.remove_css_file(theme_id, filename):
+        showInfo(f"Could not delete {filename} (file not found)", parent=mw)
+        return False
+    redraw()
+    return True
+
+
+def open_css_folder(theme_id: str) -> None:
+    """Open the theme's css/ folder in the file manager."""
+    folder = library.css_dir(theme_id)
+    if folder is None:
+        showInfo("Select a theme first", parent=mw)
+        return
+    openFolder(str(folder))
+
+
+def reset_css_file(theme_id: str, filename: str) -> bool:
+    """Reset one custom CSS file to the starter template, after confirmation."""
+    theme = library.get_theme(theme_id)
+    if theme is None:
+        return False
+    if not askUser(f"Reset '{filename}' to the starter template?", parent=mw):
+        return False
+    if not library.reset_css_file(theme_id, filename):
+        showInfo(f"Could not reset {filename} (file not found)", parent=mw)
+        return False
+    redraw()
+    return True
 
 
 def restore_default() -> None:
@@ -52,19 +98,42 @@ def restore_default() -> None:
     showInfo("Restored default (no background)", parent=mw)
 
 
-def add_theme_image() -> None:
+def add_theme():
+    """Create a new (empty) theme after asking for its name.
+
+    The theme is NOT activated — the user adds a background inside it
+    and applies it explicitly with the Apply button.
+    """
+    name, ok = getText(
+        "Theme name:", parent=mw, default="My Theme", title="New Theme"
+    )
+    if not ok:
+        return None
+    name = (name or "").strip() or "Untitled Theme"
+    return library.create_theme(
+        name, opacity=config_store.get_cfg().get("opacity", 1.0)
+    )
+
+
+def set_theme_background(theme_id: str):
+    """Pick an image file and set it as the theme's background."""
+    theme = library.get_theme(theme_id)
+    if theme is None:
+        return None
     path, _ = QFileDialog.getOpenFileName(
         mw,
-        "Select a theme image",
+        "Select a background image",
         str(Path.home()),
         "Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.svg)",
     )
     if not path:
-        return
-    theme = library.create_theme_from_image(
-        Path(path), opacity=config_store.get_cfg().get("opacity", 1.0)
-    )
-    apply_theme(theme.id)
+        return None
+    updated = library.set_background(theme_id, Path(path))
+    if updated is None:
+        return None
+    if library.get_active_id() == theme_id:
+        redraw()
+    return updated
 
 
 def delete_theme(theme_id: str) -> bool:
@@ -82,11 +151,11 @@ def delete_theme(theme_id: str) -> bool:
 
 
 def rename_theme(theme_id: str):
-    """Rename a theme (display name only) after asking for the new name."""
+    """Rename the theme (display name only) after asking for the new name."""
     theme = library.get_theme(theme_id)
     if theme is None:
         return None
-    name, ok = getText(parent=mw, prompt="Theme name:", default=theme.name,
+    name, ok = getText("Theme name:", parent=mw, default=theme.name,
                        title="Rename Theme")
     if not ok:
         return None

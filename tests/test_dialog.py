@@ -53,6 +53,12 @@ class FakeDialogBase:
     def accept(self):
         self.accepted = True
 
+    def reject(self):
+        self.accepted = False
+
+    def exec(self):
+        return 1
+
 
 class FakeLayout:
     def __init__(self, parent=None):
@@ -71,6 +77,7 @@ class FakeList:
         self._row = -1
         self._blocked = False
         self.currentRowChanged = FakeSignal()
+        self.itemDoubleClicked = FakeSignal()
 
     def clear(self):
         self.rows.clear()
@@ -133,6 +140,61 @@ class FakeSlider:
     def blockSignals(self, block):
         self._blocked = block
         return True
+
+
+class FakeStack:
+    def __init__(self, parent=None):
+        self.widgets = []
+        self._index = 0
+
+    def addWidget(self, widget):
+        self.widgets.append(widget)
+        return len(self.widgets) - 1
+
+    def setCurrentIndex(self, index):
+        self._index = index
+
+    def currentIndex(self):
+        return self._index
+
+
+class FakeTabs:
+    def __init__(self, parent=None):
+        self.tabs = []
+
+    def addTab(self, widget, title):
+        self.tabs.append((widget, title))
+
+
+class FakeCheck:
+    def __init__(self, text="", parent=None):
+        self.text = text
+        self._checked = False
+        self._blocked = False
+        self.toggled = FakeSignal()
+
+    def isChecked(self):
+        return self._checked
+
+    def setChecked(self, checked):
+        self._checked = bool(checked)
+        if not self._blocked:
+            self.toggled.emit(self._checked)
+
+    def blockSignals(self, block):
+        self._blocked = block
+        return True
+
+
+class FakeText:
+    def __init__(self, parent=None):
+        self._text = ""
+
+    def setPlainText(self, text):
+        self._text = text
+
+    def toPlainText(self):
+        return self._text
 
 
 class FakeSpin:
@@ -225,6 +287,10 @@ def fake_qt(monkeypatch):
         "QSlider": FakeSlider,
         "QSpinBox": FakeSpin,
         "QPushButton": FakeButton,
+        "QStackedWidget": FakeStack,
+        "QTabWidget": FakeTabs,
+        "QCheckBox": FakeCheck,
+        "QPlainTextEdit": FakeText,
         "QPixmap": FakePixmap,
         "Qt": FakeQt,
     }
@@ -265,57 +331,143 @@ def _open(addon_mgr, lib_dir, active=True, opacity=0.8):
     return dialog.show_settings(), theme
 
 
-def test_show_builds_rows_and_selects_current(addon_mgr, fake_qt, lib_dir):
+def _rows(dlg):
+    return cast(FakeList, dlg.theme_list).rows
+
+
+def test_starts_on_detail_when_active(addon_mgr, fake_qt, lib_dir):
     dlg, theme = _open(addon_mgr, lib_dir)
 
-    assert cast(FakeList, dlg.theme_list).rows == [dialog.DEFAULT_LABEL, "B"]
-    assert dlg.theme_list.currentRow() == 1
+    assert dlg.pages.currentIndex() == 1
+    assert cast(FakeLabel, dlg.detail_name).text == "B"
+    assert _rows(dlg) == [dialog.DEFAULT_LABEL, "● B"]
     assert dlg.opacity_slider.value() == 80
     assert cast(FakeSpin, dlg.opacity_spin).value() == 80
     assert dlg.opacity_slider.orientation() == "horizontal"
-    assert cast(FakeLabel, dlg.preview).pixmap is not None  # preview of b.png
+    assert cast(FakeLabel, dlg.preview).pixmap is not None
 
 
-def test_show_with_no_theme_selects_default(addon_mgr, fake_qt, lib_dir):
+def test_starts_on_library_when_no_active(addon_mgr, fake_qt, lib_dir):
     from theme_store import library
 
     library.set_active_id("")
     dlg = dialog.show_settings()
 
+    assert dlg.pages.currentIndex() == 0
     assert dlg.theme_list.currentRow() == 0
-    assert cast(FakeLabel, dlg.preview).text == dialog.DEFAULT_LABEL
 
 
-def test_row_change_applies_silently(addon_mgr, fake_qt, lib_dir, monkeypatch):
+def test_click_row_opens_detail_without_applying(
+    addon_mgr, fake_qt, lib_dir, monkeypatch
+):
+    from theme_store import library
+
     applied = []
     monkeypatch.setattr(actions, "set_theme", lambda tid: applied.append(tid))
-    dlg, theme = _open(addon_mgr, lib_dir)
+    monkeypatch.setattr(actions, "apply_theme", lambda tid: applied.append(tid))
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+    assert dlg.pages.currentIndex() == 0
 
     dlg.theme_list.setCurrentRow(0)
+    assert applied == []  # selecting Default: nothing happens
+    assert dlg.pages.currentIndex() == 0
+
+    dlg.theme_list.setCurrentRow(1)
+    assert applied == []  # selecting a theme: still nothing
+    assert dlg.pages.currentIndex() == 0  # stays on the list
+    assert dlg.btn_delete.isEnabled() is True
+    assert dlg.btn_customize.isEnabled() is True
+    assert dlg.btn_export.isEnabled() is True
+
+
+def test_back_returns_to_library(addon_mgr, fake_qt, lib_dir):
+    dlg, _ = _open(addon_mgr, lib_dir)
+    assert dlg.pages.currentIndex() == 1
+
+    dlg.btn_back.clicked.emit()
+
+    assert dlg.pages.currentIndex() == 0
+
+
+def test_customize_button_opens_detail(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    from theme_store import library
+
+    applied = []
+    monkeypatch.setattr(actions, "set_theme", lambda tid: applied.append(tid))
+    library.set_active_id("")
+    dlg = dialog.show_settings()
     dlg.theme_list.setCurrentRow(1)
 
-    assert applied == ["", theme.id]
+    dlg.btn_customize.clicked.emit()
+
+    assert applied == []  # customize only views
+    assert dlg.pages.currentIndex() == 1
+    assert cast(FakeLabel, dlg.detail_status).text == "○ Preview"
+
+
+def test_double_click_opens_detail_without_applying(addon_mgr, fake_qt, lib_dir):
+    from theme_store import library
+
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+    dlg.theme_list.blockSignals(True)
+    dlg.theme_list.setCurrentRow(1)
+    dlg.theme_list.blockSignals(False)
+
+    cast(FakeList, dlg.theme_list).itemDoubleClicked.emit()
+
+    assert dlg.pages.currentIndex() == 1
+    assert cast(FakeLabel, dlg.detail_name).text == "B"
+    assert cast(FakeLabel, dlg.detail_status).text == "○ Preview"
+    assert library.get_active_id() == ""
+
+
+def test_apply_button_activates_viewed_theme(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    from theme_store import library
+
+    monkeypatch.setattr(actions, "redraw", lambda: None)
+    monkeypatch.setattr(actions, "showInfo", lambda *a, **k: None)
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+    dlg.theme_list.setCurrentRow(1)
+    cast(FakeList, dlg.theme_list).itemDoubleClicked.emit()  # open detail
+    assert cast(FakeLabel, dlg.detail_status).text == "○ Preview"
+    assert dlg.btn_apply.isEnabled() is True
+
+    dlg.btn_apply.clicked.emit()
+
+    assert library.get_active_id() == dlg._themes[0].id
+    assert cast(FakeLabel, dlg.detail_status).text == "● Active"
+    assert dlg.btn_apply.isEnabled() is False
+
+
+def test_active_theme_shows_active_status(addon_mgr, fake_qt, lib_dir):
+    dlg, theme = _open(addon_mgr, lib_dir)
+
+    assert cast(FakeLabel, dlg.detail_status).text == "● Active"
+    assert dlg.btn_apply.isEnabled() is False
 
 
 def test_slider_change_updates_opacity(addon_mgr, fake_qt, lib_dir, monkeypatch):
     seen = []
-    monkeypatch.setattr(actions, "set_opacity", lambda v: seen.append(v))
+    monkeypatch.setattr(actions, "set_opacity", lambda tid, v: seen.append((tid, v)))
     dlg, _ = _open(addon_mgr, lib_dir)
 
     dlg.opacity_slider.setValue(50)
 
-    assert seen == [0.5]
+    assert seen == [(dlg._detail_id, 0.5)]
     assert cast(FakeSpin, dlg.opacity_spin).value() == 50  # synced
 
 
 def test_spin_change_updates_opacity(addon_mgr, fake_qt, lib_dir, monkeypatch):
     seen = []
-    monkeypatch.setattr(actions, "set_opacity", lambda v: seen.append(v))
+    monkeypatch.setattr(actions, "set_opacity", lambda tid, v: seen.append((tid, v)))
     dlg, _ = _open(addon_mgr, lib_dir)
 
     dlg.opacity_spin.setValue(25)
 
-    assert seen == [0.25]
+    assert seen == [(dlg._detail_id, 0.25)]
     assert dlg.opacity_slider.value() == 25  # synced
 
 
@@ -323,21 +475,105 @@ def test_restore_button(addon_mgr, fake_qt, lib_dir, monkeypatch):
     called = []
     monkeypatch.setattr(actions, "restore_default", lambda: called.append(True))
     dlg, _ = _open(addon_mgr, lib_dir)
+    dlg.pages.setCurrentIndex(0)
 
     dlg.btn_restore.clicked.emit()
 
     assert called == [True]
-    assert cast(FakeList, dlg.theme_list).rows == [dialog.DEFAULT_LABEL, "B"]
 
 
 def test_add_button(addon_mgr, fake_qt, lib_dir, monkeypatch):
     called = []
-    monkeypatch.setattr(actions, "add_theme_image", lambda: called.append(True))
+    monkeypatch.setattr(actions, "add_theme", lambda: called.append(True))
     dlg, _ = _open(addon_mgr, lib_dir)
+    dlg.pages.setCurrentIndex(0)
 
     dlg.btn_add.clicked.emit()
 
     assert called == [True]
+
+
+def test_add_button_creates_and_opens_detail(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    from theme_store import library
+
+    created = []
+    real_create = library.create_theme
+    monkeypatch.setattr(actions, "getText", lambda *a, **k: ("Fresh", 1))
+    monkeypatch.setattr(
+        library, "create_theme", lambda *a, **k: created.append(True) or real_create(*a, **k)
+    )
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+    dlg.pages.setCurrentIndex(0)
+
+    dlg.btn_add.clicked.emit()
+
+    assert created == [True]
+    assert dlg.pages.currentIndex() == 1  # straight into the new theme
+    assert cast(FakeLabel, dlg.detail_name).text == "Fresh"
+    assert cast(FakeLabel, dlg.detail_status).text == "○ Preview"  # not auto-applied
+
+
+def test_add_button_cancel_does_nothing(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    monkeypatch.setattr(actions, "getText", lambda *a, **k: ("", 0))
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+
+    dlg.btn_add.clicked.emit()
+
+    assert dlg.pages.currentIndex() == 0
+    assert len(library.list_themes()) == 1  # only B
+
+
+def test_set_background_button_updates_preview(addon_mgr, fake_qt, lib_dir, monkeypatch, tmp_path):
+    from theme_store import library
+
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+    dlg.theme_list.setCurrentRow(1)
+    dlg.btn_customize.clicked.emit()  # open detail (view only)
+    new = tmp_path / "ocean.jpg"
+    new.write_bytes(b"ocean")
+    monkeypatch.setattr(
+        actions.QFileDialog, "getOpenFileName", lambda *a, **k: (str(new), "")
+    )
+
+    dlg.btn_set_bg.clicked.emit()
+
+    assert dlg._detail_id and cast(FakeLabel, dlg.preview).pixmap is not None
+
+
+def test_apply_button_on_list_applies_selected(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    from theme_store import library
+
+    monkeypatch.setattr(actions, "redraw", lambda: None)
+    monkeypatch.setattr(actions, "showInfo", lambda *a, **k: None)
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+    dlg.theme_list.setCurrentRow(1)
+    assert dlg.btn_apply_list.isEnabled() is True
+
+    dlg.btn_apply_list.clicked.emit()
+
+    assert library.get_active_id() == dlg._themes[0].id
+    assert dlg.btn_apply_list.isEnabled() is False  # already active
+
+
+def test_rename_button_updates_name(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    from theme_store import library
+
+    monkeypatch.setattr(actions, "getText", lambda *a, **k: ("Renamed", 1))
+    monkeypatch.setattr(actions, "redraw", lambda: None)
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+    dlg.theme_list.setCurrentRow(1)
+    assert dlg.btn_rename.isEnabled() is True
+
+    dlg.btn_rename.clicked.emit()
+
+    renamed = library.get_theme(dlg._themes[0].id)
+    assert renamed is not None and renamed.name == "Renamed"
+    assert cast(FakeList, dlg.theme_list).rows[1] == "Renamed"
 
 
 def test_export_button_exports_selected(addon_mgr, fake_qt, lib_dir, monkeypatch):
@@ -346,27 +582,14 @@ def test_export_button_exports_selected(addon_mgr, fake_qt, lib_dir, monkeypatch
         actions, "export_theme_file", lambda tid: called.append(tid) or Path("x")
     )
     dlg, theme = _open(addon_mgr, lib_dir)
+    dlg.pages.setCurrentIndex(0)
+    dlg.theme_list.blockSignals(True)
+    dlg.theme_list.setCurrentRow(1)
+    dlg.theme_list.blockSignals(False)
 
     dlg.btn_export.clicked.emit()
 
     assert called == [theme.id]
-
-
-def test_export_button_with_default_row_warns(
-    addon_mgr, fake_qt, lib_dir, monkeypatch
-):
-    from theme_store import library
-
-    called = []
-    monkeypatch.setattr(
-        actions, "export_theme_file", lambda tid: called.append(tid)
-    )
-    library.set_active_id("")
-    dlg = dialog.show_settings()
-
-    dlg.btn_export.clicked.emit()
-
-    assert called == [""]  # dialog passes "", action shows "select first"
 
 
 def test_import_button_refreshes_after_import(
@@ -379,17 +602,14 @@ def test_import_button_refreshes_after_import(
         actions, "import_theme_file", lambda: bundle_mod.ImportReport()
     )
     dlg, _ = _open(addon_mgr, lib_dir)
+    dlg.pages.setCurrentIndex(0)
     src = tmp_path / "new.png"
     src.write_bytes(b"n")
     library.create_theme_from_image(src, name="New")
 
     dlg.btn_import.clicked.emit()
 
-    assert cast(FakeList, dlg.theme_list).rows == [
-        dialog.DEFAULT_LABEL,
-        "B",
-        "New",
-    ]
+    assert _rows(dlg) == [dialog.DEFAULT_LABEL, "● B", "New"]
 
 
 def test_singleton_reused_and_refreshed(addon_mgr, fake_qt, lib_dir, tmp_path):
@@ -403,11 +623,8 @@ def test_singleton_reused_and_refreshed(addon_mgr, fake_qt, lib_dir, tmp_path):
     second = dialog.show_settings()
 
     assert second is first
-    assert cast(FakeList, second.theme_list).rows == [
-        dialog.DEFAULT_LABEL,
-        "B",
-        "C",
-    ]
+    second.pages.setCurrentIndex(0)
+    assert _rows(second) == [dialog.DEFAULT_LABEL, "● B", "C"]
 
 
 def test_destroyed_clears_singleton(addon_mgr, fake_qt, lib_dir):
@@ -417,7 +634,7 @@ def test_destroyed_clears_singleton(addon_mgr, fake_qt, lib_dir):
     assert dialog.show_settings() is not dlg
 
 
-def test_delete_button_disabled_on_default_row(addon_mgr, fake_qt, lib_dir):
+def test_delete_button_disabled_without_active(addon_mgr, fake_qt, lib_dir):
     from theme_store import library
 
     library.set_active_id("")
@@ -425,7 +642,8 @@ def test_delete_button_disabled_on_default_row(addon_mgr, fake_qt, lib_dir):
 
     assert dlg.btn_delete.isEnabled() is False
 
-    dlg.theme_list.setCurrentRow(1)
+    library.set_active_id(dlg._themes[0].id)
+    dlg.refresh_library()
 
     assert dlg.btn_delete.isEnabled() is True
 
@@ -436,20 +654,21 @@ def test_delete_button_confirmed_removes_file(
     monkeypatch.setattr(actions, "askUser", lambda *a, **k: True)
     dlg, theme = _open(addon_mgr, lib_dir)
     d, _ = lib_dir
+    dlg.pages.setCurrentIndex(0)
 
     dlg.btn_delete.clicked.emit()
 
+    # button acts on the selected row (active theme's row here)
     assert not (d / theme.id).exists()
-    assert library.get_active_id() == ""  # active theme was cleared
-    assert cast(FakeList, dlg.theme_list).rows == [dialog.DEFAULT_LABEL]
+    assert library.get_active_id() == ""
+    assert _rows(dlg) == ["● " + dialog.DEFAULT_LABEL]
 
 
 def test_delete_button_cancelled_keeps_file(addon_mgr, fake_qt, lib_dir, monkeypatch):
-    from theme_store import library
-
     monkeypatch.setattr(actions, "askUser", lambda *a, **k: False)
     dlg, theme = _open(addon_mgr, lib_dir)
     d, _ = lib_dir
+    dlg.pages.setCurrentIndex(0)
 
     dlg.btn_delete.clicked.emit()
 
@@ -472,3 +691,172 @@ def test_delete_button_on_default_row_does_nothing(
     dlg.btn_delete.clicked.emit()
 
     assert asked == []
+
+
+# -- CSS tab -------------------------------------------------------------
+
+
+def _open_css(addon_mgr, fake_qt, lib_dir):
+    dlg, theme = _open(addon_mgr, lib_dir)
+    assert dlg.pages.currentIndex() == 1
+    return dlg, theme
+
+
+def test_css_tab_lists_all_targets(addon_mgr, fake_qt, lib_dir):
+    from theme_store.library import CSS_TARGETS
+
+    dlg, _ = _open_css(addon_mgr, fake_qt, lib_dir)
+
+    rows = cast(FakeList, dlg.css_list).rows
+    assert rows == list(CSS_TARGETS)  # no checkmarks yet
+    assert dlg.css_enable.isChecked() is True
+
+
+def test_css_edit_creates_file_and_saves(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    from theme_store import library
+
+    created = {}
+
+    class FakeEditor:
+        def __init__(self, parent, title, initial, on_save):
+            created["title"] = title
+            created["initial"] = initial
+            created["on_save"] = on_save
+
+        def exec(self):
+            created["opened"] = True
+            return 0
+
+    monkeypatch.setattr(dialog, "CssEditorDialog", FakeEditor)
+    dlg, theme = _open_css(addon_mgr, fake_qt, lib_dir)
+    dlg.css_list.setCurrentRow(3)  # reviewer
+
+    dlg.btn_css_edit.clicked.emit()
+
+    assert created["title"] == "reviewer.css"
+    assert "reviewer" in created["initial"]  # starter template
+    created["on_save"]("body { color: red; }")
+    assert (theme.dir / "css" / "reviewer.css").read_text() == "body { color: red; }"
+    stored = library.get_theme(theme.id)
+    assert stored is not None
+    assert "reviewer.css" in stored.assets["css"]
+    assert cast(FakeList, dlg.css_list).rows[3] == "reviewer \u2713"
+
+
+def test_css_edit_opens_existing_content(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    from theme_store import library
+
+    created = {}
+
+    class FakeEditor:
+        def __init__(self, parent, title, initial, on_save):
+            created["initial"] = initial
+
+        def exec(self):
+            return 0
+
+    monkeypatch.setattr(dialog, "CssEditorDialog", FakeEditor)
+    dlg, theme = _open_css(addon_mgr, fake_qt, lib_dir)
+    library.add_css_file(theme.id, "toolbar")
+    (theme.dir / "css" / "toolbar.css").write_text("old")
+    dlg.refresh_css_list()
+    dlg.css_list.setCurrentRow(5)  # toolbar
+
+    dlg.btn_css_edit.clicked.emit()
+
+    assert created["initial"] == "old"
+
+
+def test_css_toggle_calls_set_enabled(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    seen = []
+    monkeypatch.setattr(
+        actions, "set_css_enabled", lambda tid, val: seen.append((tid, val))
+    )
+    dlg, theme = _open_css(addon_mgr, fake_qt, lib_dir)
+
+    dlg.css_enable.setChecked(False)
+
+    assert seen == [(theme.id, False)]
+
+
+def test_css_open_folder(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    opened = []
+    monkeypatch.setattr(actions, "open_css_folder", lambda tid: opened.append(tid))
+    dlg, theme = _open_css(addon_mgr, fake_qt, lib_dir)
+
+    dlg.btn_css_folder.clicked.emit()
+
+    assert opened == [theme.id]
+
+
+def test_css_reset_rewrites_starter(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    from theme_store import library
+
+    monkeypatch.setattr(actions, "askUser", lambda *a, **k: True)
+    dlg, theme = _open_css(addon_mgr, fake_qt, lib_dir)
+    library.add_css_file(theme.id, "reviewer")
+    (theme.dir / "css" / "reviewer.css").write_text("custom!")
+    dlg.refresh_css_list()
+    dlg.css_list.setCurrentRow(3)  # reviewer
+
+    dlg.btn_css_reset.clicked.emit()
+
+    content = (theme.dir / "css" / "reviewer.css").read_text()
+    assert "reviewer" in content and "custom!" not in content
+
+
+def test_css_reset_cancelled_keeps_content(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    from theme_store import library
+
+    monkeypatch.setattr(actions, "askUser", lambda *a, **k: False)
+    dlg, theme = _open_css(addon_mgr, fake_qt, lib_dir)
+    library.add_css_file(theme.id, "reviewer")
+    (theme.dir / "css" / "reviewer.css").write_text("custom!")
+    dlg.refresh_css_list()
+    dlg.css_list.setCurrentRow(3)  # reviewer
+
+    dlg.btn_css_reset.clicked.emit()
+
+    assert (theme.dir / "css" / "reviewer.css").read_text() == "custom!"
+
+
+def test_css_reset_button_only_enabled_with_file(addon_mgr, fake_qt, lib_dir):
+    dlg, _ = _open_css(addon_mgr, fake_qt, lib_dir)
+
+    assert dlg.btn_css_reset.isEnabled() is False
+    assert dlg.btn_css_delete.isEnabled() is False
+
+    dlg.css_list.setCurrentRow(0)
+
+    assert dlg.btn_css_reset.isEnabled() is False
+    assert dlg.btn_css_delete.isEnabled() is False
+
+
+def test_css_delete_button_removes_file(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    from theme_store import library
+
+    monkeypatch.setattr(actions, "askUser", lambda *a, **k: True)
+    dlg, theme = _open_css(addon_mgr, fake_qt, lib_dir)
+    library.add_css_file(theme.id, "reviewer")
+    dlg.refresh_css_list()
+    dlg.css_list.setCurrentRow(3)  # reviewer
+
+    dlg.btn_css_delete.clicked.emit()
+
+    assert not (theme.dir / "css" / "reviewer.css").exists()
+    assert cast(FakeList, dlg.css_list).rows[3] == "reviewer"  # ✓ gone
+    assert dlg.btn_css_delete.isEnabled() is False
+
+
+def test_css_delete_button_cancelled_keeps_file(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    from theme_store import library
+
+    monkeypatch.setattr(actions, "askUser", lambda *a, **k: False)
+    dlg, theme = _open_css(addon_mgr, fake_qt, lib_dir)
+    library.add_css_file(theme.id, "reviewer")
+    dlg.refresh_css_list()
+    dlg.css_list.setCurrentRow(3)  # reviewer
+
+    dlg.btn_css_delete.clicked.emit()
+
+    assert (theme.dir / "css" / "reviewer.css").exists()

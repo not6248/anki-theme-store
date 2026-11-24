@@ -70,34 +70,96 @@ def test_restore_default_clears_theme(addon_mgr, lib_dir, monkeypatch):
     assert noticed == ["Restored default (no background)"]
 
 
-def test_add_theme_image_cancel_does_nothing(addon_mgr, lib_dir, monkeypatch):
-    monkeypatch.setattr(
-        actions.QFileDialog, "getOpenFileName", lambda *a, **k: ("", "")
-    )
+def test_add_theme_cancel_does_nothing(addon_mgr, lib_dir, monkeypatch):
+    monkeypatch.setattr(actions, "getText", lambda *a, **k: ("", 0))
 
-    actions.add_theme_image()
+    assert actions.add_theme() is None
 
     assert library.list_themes() == []
     assert config_store.get_cfg()["active_theme"] == ""
 
 
-def test_add_theme_image_imports_and_applies(addon_mgr, lib_dir, monkeypatch, tmp_path):
-    src = tmp_path / "sunset.jpg"
-    src.write_bytes(b"img")
+def test_add_theme_creates_empty_package_without_activating(
+    addon_mgr, lib_dir, monkeypatch
+):
+    monkeypatch.setattr(actions, "getText", lambda *a, **k: ("Sunset", 1))
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    theme = actions.add_theme()
+
+    assert theme is not None
+    assert theme.name == "Sunset"
+    assert theme.assets == {}  # no background yet
+    assert library.get_theme(theme.id) is not None
+    # creating does NOT activate: user applies explicitly later
+    assert config_store.get_cfg()["active_theme"] == ""
+    assert redrawn == []
+
+
+def test_add_theme_blank_name_falls_back(addon_mgr, lib_dir, monkeypatch):
+    monkeypatch.setattr(actions, "getText", lambda *a, **k: ("   ", 1))
+
+    theme = actions.add_theme()
+
+    assert theme is not None
+    assert theme.name == "Untitled Theme"
+
+
+def test_set_theme_background_copies_and_replaces(
+    addon_mgr, lib_dir, monkeypatch, tmp_path
+):
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    new = tmp_path / "ocean.jpg"
+    new.write_bytes(b"ocean")
     monkeypatch.setattr(
-        actions.QFileDialog, "getOpenFileName", lambda *a, **k: (str(src), "")
+        actions.QFileDialog, "getOpenFileName", lambda *a, **k: (str(new), "")
     )
     redrawn = []
     monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
-    monkeypatch.setattr(actions, "showInfo", lambda *a, **k: None)
 
-    actions.add_theme_image()
+    updated = actions.set_theme_background(theme.id)
 
-    themes = library.list_themes()
-    assert len(themes) == 1
-    assert (themes[0].dir / "bg" / "sunset.jpg").read_bytes() == b"img"
-    assert addon_mgr.getConfig(ADDON)["active_theme"] == themes[0].id
+    assert updated is not None
+    assert updated.background_path is not None
+    assert updated.background_path.read_bytes() == b"ocean"
+    assert updated.assets == {"background": "ocean.jpg"}
+    # old loose file cleaned up, no redraw (theme not active)
+    assert not (theme.dir / "bg" / "a.png").exists()
+    assert redrawn == []
+    stored = library.get_theme(theme.id)
+    assert stored is not None and stored.background_path is not None
+    assert stored.background_path.name == "ocean.jpg"
+
+
+def test_set_theme_background_redraws_when_active(
+    addon_mgr, lib_dir, monkeypatch, tmp_path
+):
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    library.set_active_id(theme.id)
+    new = tmp_path / "ocean.jpg"
+    new.write_bytes(b"ocean")
+    monkeypatch.setattr(
+        actions.QFileDialog, "getOpenFileName", lambda *a, **k: (str(new), "")
+    )
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    assert actions.set_theme_background(theme.id) is not None
     assert redrawn == [True]
+
+
+def test_set_theme_background_cancel_or_unknown(
+    addon_mgr, lib_dir, monkeypatch, tmp_path
+):
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    monkeypatch.setattr(
+        actions.QFileDialog, "getOpenFileName", lambda *a, **k: ("", "")
+    )
+
+    assert actions.set_theme_background(theme.id) is None
+    assert actions.set_theme_background("ghost") is None
+    assert (theme.dir / "bg" / "a.png").exists()  # untouched
 
 
 def test_set_theme_is_silent(addon_mgr, lib_dir, monkeypatch):
@@ -117,25 +179,108 @@ def test_set_theme_is_silent(addon_mgr, lib_dir, monkeypatch):
 def test_set_opacity_clamps_and_saves(addon_mgr, lib_dir, monkeypatch):
     theme = _make_theme(lib_dir, opacity=1.0)
     library.set_active_id(theme.id)
-    monkeypatch.setattr(actions, "redraw", lambda: None)
-
-    actions.set_opacity(5)
-    assert _opacity(theme.id) == 1.0
-    actions.set_opacity(-1)
-    assert _opacity(theme.id) == 0.0
-    actions.set_opacity(0.25)
-    assert _opacity(theme.id) == 0.25
-
-
-def test_set_opacity_without_active_theme_does_nothing(
-    addon_mgr, lib_dir, monkeypatch
-):
     redrawn = []
     monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
 
-    actions.set_opacity(0.5)
+    actions.set_opacity(theme.id, 5)
+    assert _opacity(theme.id) == 1.0
+    actions.set_opacity(theme.id, -1)
+    assert _opacity(theme.id) == 0.0
+    actions.set_opacity(theme.id, 0.25)
+    assert _opacity(theme.id) == 0.25
+    assert redrawn == [True, True, True]
+
+
+def test_set_opacity_inactive_theme_saves_quietly(addon_mgr, lib_dir, monkeypatch):
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    other = _make_theme(lib_dir, "b.png", name="B")
+    library.set_active_id(other.id)
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    actions.set_opacity(theme.id, 0.3)
+
+    assert _opacity(theme.id) == 0.3
+    assert redrawn == []  # not active: saved, but no redraw
+
+
+def test_set_opacity_unknown_theme_does_nothing(addon_mgr, lib_dir, monkeypatch):
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    actions.set_opacity("ghost", 0.5)
 
     assert redrawn == []
+
+
+def test_set_css_enabled_saves_and_redraws(addon_mgr, lib_dir, monkeypatch):
+    from theme_store import library
+
+    theme = _make_theme(lib_dir)
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    actions.set_css_enabled(theme.id, False)
+
+    updated = library.get_theme(theme.id)
+    assert updated is not None
+    assert updated.settings["css_enabled"] is False
+    assert redrawn == [True]
+    actions.set_css_enabled("ghost", True)  # unknown id: no crash
+    assert redrawn == [True]
+
+
+def test_open_css_folder_opens_theme_css_dir(addon_mgr, lib_dir, monkeypatch):
+    from theme_store import library
+
+    theme = _make_theme(lib_dir)
+    opened = []
+    monkeypatch.setattr(actions, "openFolder", lambda p: opened.append(p))
+
+    actions.open_css_folder(theme.id)
+
+    assert opened == [str(theme.dir / "css")]
+    assert (theme.dir / "css").is_dir()
+
+
+def test_open_css_folder_unknown_theme_notifies(addon_mgr, lib_dir, monkeypatch):
+    noticed = []
+    monkeypatch.setattr(
+        actions, "showInfo", lambda msg, parent=None: noticed.append(msg)
+    )
+
+    actions.open_css_folder("ghost")
+
+    assert len(noticed) == 1
+
+
+def test_reset_css_file_confirmed_rewrites(addon_mgr, lib_dir, monkeypatch):
+    from theme_store import library
+
+    theme = _make_theme(lib_dir)
+    library.add_css_file(theme.id, "reviewer")
+    (theme.dir / "css" / "reviewer.css").write_text("custom!")
+    monkeypatch.setattr(actions, "askUser", lambda *a, **k: True)
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    assert actions.reset_css_file(theme.id, "reviewer.css") is True
+
+    assert "custom!" not in (theme.dir / "css" / "reviewer.css").read_text()
+    assert redrawn == [True]
+
+
+def test_reset_css_file_cancelled_or_unknown(addon_mgr, lib_dir, monkeypatch):
+    from theme_store import library
+
+    theme = _make_theme(lib_dir)
+    library.add_css_file(theme.id, "reviewer")
+    (theme.dir / "css" / "reviewer.css").write_text("custom!")
+    monkeypatch.setattr(actions, "askUser", lambda *a, **k: False)
+
+    assert actions.reset_css_file(theme.id, "reviewer.css") is False
+    assert actions.reset_css_file("", "reviewer.css") is False
+    assert (theme.dir / "css" / "reviewer.css").read_text() == "custom!"
 
 
 def test_open_settings_window_delegates_to_dialog(addon_mgr, monkeypatch):
@@ -286,6 +431,33 @@ def test_delete_theme_failure_notifies(addon_mgr, lib_dir, monkeypatch):
 
     assert actions.delete_theme(theme.id) is False
     assert len(noticed) == 1
+
+
+def test_delete_css_file_confirmed_removes(addon_mgr, lib_dir, monkeypatch):
+    from theme_store import library
+
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    library.add_css_file(theme.id, "reviewer")
+    monkeypatch.setattr(actions, "askUser", lambda *a, **k: True)
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    assert actions.delete_css_file(theme.id, "reviewer.css") is True
+
+    assert not (theme.dir / "css" / "reviewer.css").exists()
+    assert redrawn == [True]
+
+
+def test_delete_css_file_cancelled_or_missing(addon_mgr, lib_dir, monkeypatch):
+    from theme_store import library
+
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    library.add_css_file(theme.id, "reviewer")
+    monkeypatch.setattr(actions, "askUser", lambda *a, **k: False)
+
+    assert actions.delete_css_file(theme.id, "reviewer.css") is False
+    assert (theme.dir / "css" / "reviewer.css").exists()
+    assert actions.delete_css_file("ghost", "reviewer.css") is False
 
 
 def test_rename_theme_via_dialog(addon_mgr, lib_dir, monkeypatch):
