@@ -148,4 +148,5 @@ def _format_report(report) -> str:
 
 
 def open_theme_folder() -> None:
+    library.LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
     openFolder(str(library.LIBRARY_DIR))

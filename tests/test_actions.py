@@ -100,15 +100,6 @@ def test_add_theme_image_imports_and_applies(addon_mgr, lib_dir, monkeypatch, tm
     assert redrawn == [True]
 
 
-def test_open_theme_folder_opens_library(addon_mgr, lib_dir, monkeypatch):
-    opened = []
-    monkeypatch.setattr(actions, "openFolder", lambda p: opened.append(p))
-
-    actions.open_theme_folder()
-
-    assert opened == [str(lib_dir)]
-
-
 def test_set_theme_is_silent(addon_mgr, lib_dir, monkeypatch):
     theme = _make_theme(lib_dir)
     redrawn = []
@@ -196,6 +187,15 @@ def test_delete_theme_unknown_id_is_silent(addon_mgr, lib_dir, monkeypatch):
 
     assert actions.delete_theme("ghost") is False
     assert noticed == []  # nothing to confirm, nothing to report
+
+
+def test_open_theme_folder_opens_library(addon_mgr, lib_dir, monkeypatch):
+    opened = []
+    monkeypatch.setattr(actions, "openFolder", lambda p: opened.append(p))
+
+    actions.open_theme_folder()
+
+    assert opened == [str(lib_dir)]
 
 
 def test_export_theme_cancel_or_unknown(addon_mgr, lib_dir, monkeypatch, tmp_path):
