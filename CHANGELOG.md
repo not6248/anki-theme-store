@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0 — custom CSS per Anki page + view-before-apply
+
+- Theme is a package: `library/<id>/` with `theme.json` + categorized
+  asset folders (`bg/`, `gear/`, `css/`, `preview/`); assets referenced
+  by filename only, unknown keys preserved (forward compat)
+- View-before-apply: clicking selects only; detail page shows
+  `● Active` / `○ Preview`; nothing applies until Apply is pressed
+- Add Theme creates an empty package (name prompt); background is
+  picked inside the detail page (old file cleaned up on replace)
+- Library list marks the active theme with `●`; Apply button on the list
+- Rename button (display name only, id stays stable); per-file CSS
+  Delete button with confirmation
+- Settings window rebuilt: outer Library page + inner detail page
+  (Background tab + CSS tab with Edit / Open Folder / Reset per file)
+- Theme CSS files (`css/*.css`) injected after matching stock Anki CSS
+  (webview, deckbrowser, overview, reviewer, reviewer-bottom,
+  toolbar, toolbar-bottom)
+
 ## 0.3.1 — renamed to Theme Store
 
 - Package id `simple_theme` -> `theme_store`, display name -> "Theme Store"
