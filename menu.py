@@ -2,12 +2,12 @@
 # list always matches the files on disk.
 
 from aqt import mw
-from aqt.qt import QAction
+from aqt.qt import QAction, QMenu
 
 from . import actions, themes
 
 
-def build_menu() -> None:
+def build_menu() -> QMenu:
     menu = mw.form.menuTools.addMenu("Simple Theme")
     menu.aboutToShow.connect(lambda: _rebuild(menu))
     return menu

@@ -52,6 +52,7 @@ aqt.gui_hooks.webview_will_set_content = MagicMock(name="webview_will_set_conten
 aqt.qt = aqt_qt
 aqt.utils = aqt_utils
 aqt_qt.QAction = MagicMock(name="QAction")
+aqt_qt.QMenu = MagicMock(name="QMenu")
 aqt_qt.QFileDialog = MagicMock(name="QFileDialog")
 aqt_qt.QFileDialog.getOpenFileName = MagicMock(
     name="getOpenFileName", return_value=("", "")
