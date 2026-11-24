@@ -15,6 +15,12 @@ class FakeWebContent:
         self.head = ""
 
 
+def _make_src(tmp_path, name="a.png", content=b"x"):
+    src = tmp_path / name
+    src.write_bytes(content)
+    return src
+
+
 @pytest.fixture
 def lib_dir(tmp_path, monkeypatch):
     d = tmp_path / "library"
@@ -87,3 +93,34 @@ def test_build_css_empty_without_background(monkeypatch, lib_dir, tmp_path):
     theme = library.create_theme("Blank")
     library.set_active_id(theme.id)
     assert styling.build_css() == ""
+
+
+def test_inject_css_appends_matching_theme_css(monkeypatch, lib_dir, tmp_path):
+    theme = library.create_theme_from_image(_make_src(tmp_path))
+    library.add_css_file(theme.id, "reviewer")
+    library.add_css_file(theme.id, "toolbar")
+    library.set_active_id(theme.id)
+
+    class FakeWeb:
+        css = ["css/reviewer.css", "other.css"]
+        head = ""
+
+    web = FakeWeb()
+    styling.inject_css(web, context=None)
+    assert any("library/" in u and "css/reviewer.css" in u for u in web.css)
+    assert not any("toolbar.css" in u for u in web.css)  # page lacks it
+
+
+def test_inject_css_skipped_when_disabled(monkeypatch, lib_dir, tmp_path):
+    theme = library.create_theme_from_image(_make_src(tmp_path))
+    library.add_css_file(theme.id, "reviewer")
+    library.set_css_enabled(theme.id, False)
+    library.set_active_id(theme.id)
+
+    class FakeWeb:
+        css = ["css/reviewer.css"]
+        head = ""
+
+    web = FakeWeb()
+    styling.inject_css(web, context=None)
+    assert web.css == ["css/reviewer.css"]

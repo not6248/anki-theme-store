@@ -30,7 +30,36 @@ def build_css() -> str:
     """
 
 
+def _stock_names(web_content) -> set[str]:
+    """Basenames (without ext) of the stock stylesheets a page loads."""
+    names = set()
+    for css in getattr(web_content, "css", []):
+        base = str(css).split("/")[-1]
+        if base.endswith(".css"):
+            names.add(base[: -len(".css")])
+    return names
+
+
+def css_urls(theme, web_content) -> list[str]:
+    """Theme CSS files matching the stock stylesheets of this page."""
+    if not library.css_enabled(theme):
+        return []
+    page = _stock_names(web_content)
+    urls = []
+    for name in library.css_files(theme):
+        if name[: -len(".css")] in page:
+            urls.append(
+                f"/_addons/{ADDON}/library/{quote(theme.id)}/css/{quote(name)}"
+            )
+    return urls
+
+
 def inject_css(web_content, context) -> None:
+    theme = library.get_active()
+    if theme is None:
+        return
+    for url in css_urls(theme, web_content):
+        web_content.css.append(url)
     css = build_css()
     if css:
         web_content.head += f"<style>{css}</style>"

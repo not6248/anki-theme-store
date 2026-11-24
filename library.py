@@ -42,7 +42,17 @@ SLOT_DIRS = {
     "cover": "preview",
 }
 CATEGORY_BG = SLOT_DIRS["background"]
-DEFAULT_SETTINGS = {"opacity": 1.0}
+CATEGORY_CSS = SLOT_DIRS["css"]
+CSS_TARGETS = (
+    "webview",
+    "deckbrowser",
+    "overview",
+    "reviewer",
+    "reviewer-bottom",
+    "toolbar",
+    "toolbar-bottom",
+)
+DEFAULT_SETTINGS = {"opacity": 1.0, "css_enabled": True}
 
 
 @dataclass
@@ -277,6 +287,114 @@ def empty_trash() -> int:
             child.unlink()
             removed += 1
     return removed
+
+
+CSS_STARTER = "/* Custom CSS for the '{target}' page — saved with this theme.\n   Anything written here loads after Anki's own stylesheet. */\n"
+
+
+def css_files(theme: Theme) -> list[str]:
+    """Custom CSS filenames declared by the theme that exist on disk."""
+    declared = theme.assets.get("css", [])
+    if not isinstance(declared, list):
+        return []
+    out = []
+    for name in declared:
+        if (
+            _safe_filename(str(name))
+            and Path(name).suffix.lower() == ".css"
+            and (theme.dir / CATEGORY_CSS / name).is_file()
+        ):
+            out.append(name)
+    return out
+
+
+def css_path(theme: Theme, filename: str) -> Path | None:
+    """Resolve a theme CSS file, or None if invalid/missing."""
+    if _safe_filename(filename) is None or Path(filename).suffix.lower() != ".css":
+        return None
+    path = theme.dir / CATEGORY_CSS / filename
+    return path if path.is_file() else None
+
+
+def css_dir(theme_id: str) -> Path | None:
+    """Ensure + return a theme's css/ folder (for Open Folder)."""
+    theme = get_theme(theme_id)
+    if theme is None:
+        return None
+    d = theme.dir / CATEGORY_CSS
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def reset_css_file(theme_id: str, filename: str) -> bool:
+    """Rewrite one custom CSS file with the starter template.
+
+    Returns False when the theme/file does not exist.
+    """
+    theme = get_theme(theme_id)
+    if theme is None or _safe_filename(filename) is None:
+        return False
+    path = theme.dir / CATEGORY_CSS / filename
+    if not path.is_file():
+        return False
+    try:
+        path.write_text(
+            CSS_STARTER.format(target=Path(filename).stem), encoding="utf-8"
+        )
+    except OSError:
+        return False
+    return True
+
+
+def add_css_file(theme_id: str, target: str) -> Path | None:
+    """Create css/<target>.css with a starter template (if missing) and
+    register it in theme.json. Returns the file path."""
+    theme = get_theme(theme_id)
+    if theme is None or target not in CSS_TARGETS:
+        return None
+    css_folder = theme.dir / CATEGORY_CSS
+    css_folder.mkdir(parents=True, exist_ok=True)
+    dest = css_folder / f"{target}.css"
+    if not dest.is_file():
+        dest.write_text(CSS_STARTER.format(target=target), encoding="utf-8")
+    declared = theme.assets.get("css", [])
+    if not isinstance(declared, list):
+        declared = []
+    if dest.name not in declared:
+        theme.assets["css"] = [*declared, dest.name]
+        save_theme(theme)
+    return dest
+
+
+def remove_css_file(theme_id: str, filename: str) -> bool:
+    """Delete a custom CSS file and unregister it. Returns True if removed."""
+    theme = get_theme(theme_id)
+    if theme is None or _safe_filename(filename) is None:
+        return False
+    path = theme.dir / CATEGORY_CSS / filename
+    if not path.is_file():
+        return False
+    try:
+        path.unlink()
+    except OSError:
+        return False
+    declared = theme.assets.get("css", [])
+    if isinstance(declared, list) and filename in declared:
+        theme.assets["css"] = [n for n in declared if n != filename]
+        save_theme(theme)
+    return True
+
+
+def css_enabled(theme: Theme) -> bool:
+    return bool(theme.settings.get("css_enabled", True))
+
+
+def set_css_enabled(theme_id: str, enabled: bool) -> None:
+    theme = get_theme(theme_id)
+    if theme is None:
+        return
+    theme.settings["css_enabled"] = bool(enabled)
+    save_theme(theme)
 
 
 def migrate_legacy() -> list[str]:

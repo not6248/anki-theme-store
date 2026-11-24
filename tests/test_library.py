@@ -169,3 +169,84 @@ def test_set_background_rejects_bad_input(lib_dir, tmp_path, addon_mgr):
     assert library.set_background("ghost", tmp_path / "x.png") is None
     theme = library.create_theme("Blank")
     assert library.set_background(theme.id, tmp_path / "missing.png") is None
+
+
+def test_css_add_registers_and_writes_starter(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme_from_image(_make_src(tmp_path))
+
+    dest = library.add_css_file(theme.id, "reviewer")
+    assert dest is not None
+
+    assert dest == theme.dir / "css" / "reviewer.css"
+    assert "reviewer" in dest.read_text()
+    stored = library.get_theme(theme.id)
+    assert stored is not None
+    assert stored.assets["css"] == ["reviewer.css"]
+    # idempotent: adding twice does not duplicate or overwrite
+    dest.write_text("mine")
+    assert library.add_css_file(theme.id, "reviewer") == dest
+    assert dest.read_text() == "mine"
+
+
+def test_css_add_rejects_bad_input(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme_from_image(_make_src(tmp_path))
+    assert library.add_css_file("ghost", "reviewer") is None
+    assert library.add_css_file(theme.id, "not-a-page") is None
+    assert library.add_css_file(theme.id, "../evil") is None
+
+
+def test_css_files_only_lists_existing(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme_from_image(_make_src(tmp_path))
+    library.add_css_file(theme.id, "reviewer")
+    theme = library.get_theme(theme.id)
+    assert theme is not None
+    assert library.css_files(theme) == ["reviewer.css"]
+    # registered but deleted on disk -> dropped
+    (theme.dir / "css" / "reviewer.css").unlink()
+    assert library.css_files(theme) == []
+
+
+def test_css_path_validation(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme_from_image(_make_src(tmp_path))
+    library.add_css_file(theme.id, "reviewer")
+    assert library.css_path(theme, "reviewer.css") == theme.dir / "css" / "reviewer.css"
+    assert library.css_path(theme, "../x.css") is None
+    assert library.css_path(theme, "x.png") is None
+    assert library.css_path(theme, "missing.css") is None
+
+
+def test_reset_css_file_rewrites_starter(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme_from_image(_make_src(tmp_path))
+    library.add_css_file(theme.id, "reviewer")
+    (theme.dir / "css" / "reviewer.css").write_text("custom!")
+
+    assert library.reset_css_file(theme.id, "reviewer.css") is True
+
+    content = (theme.dir / "css" / "reviewer.css").read_text()
+    assert "reviewer" in content and "custom!" not in content
+    assert library.reset_css_file(theme.id, "ghost.css") is False
+    assert library.reset_css_file("ghost", "reviewer.css") is False
+
+
+def test_remove_css_file_unregisters(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme_from_image(_make_src(tmp_path))
+    library.add_css_file(theme.id, "reviewer")
+    assert library.remove_css_file(theme.id, "reviewer.css") is True
+    assert not (theme.dir / "css" / "reviewer.css").exists()
+    stored = library.get_theme(theme.id)
+    assert stored is not None
+    assert stored.assets.get("css", []) == []
+    # idempotent-ish: second remove fails cleanly
+    assert library.remove_css_file(theme.id, "reviewer.css") is False
+    assert library.remove_css_file(theme.id, "../evil.css") is False
+    assert library.remove_css_file("ghost", "reviewer.css") is False
+
+
+def test_css_enabled_flag_round_trips(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme_from_image(_make_src(tmp_path))
+    assert library.css_enabled(theme) is True
+    library.set_css_enabled(theme.id, False)
+    stored = library.get_theme(theme.id)
+    assert stored is not None
+    assert library.css_enabled(stored) is False
+    assert stored.settings["css_enabled"] is False
