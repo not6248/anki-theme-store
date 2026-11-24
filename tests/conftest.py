@@ -79,6 +79,7 @@ setattr(
 setattr(aqt_utils, "openFolder", MagicMock(name="openFolder"))
 setattr(aqt_utils, "showInfo", MagicMock(name="showInfo"))
 setattr(aqt_utils, "askUser", MagicMock(name="askUser", return_value=True))
+setattr(aqt_utils, "getText", MagicMock(name="getText", return_value=("", 0)))
 
 sys.modules["aqt"] = aqt
 sys.modules["aqt.qt"] = aqt_qt
@@ -93,6 +94,7 @@ def addon_mgr():
     mgr.web_exports.clear()
     aqt_utils.openFolder.reset_mock()
     aqt_utils.showInfo.reset_mock()
+    aqt_utils.getText.reset_mock()
     aqt_qt.QFileDialog.reset_mock()
     yield mgr
     mgr._configs.clear()

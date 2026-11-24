@@ -5,7 +5,7 @@ from pathlib import Path
 
 from aqt import mw
 from aqt.qt import QFileDialog
-from aqt.utils import askUser, openFolder, showInfo
+from aqt.utils import askUser, getText, openFolder, showInfo
 
 from . import bundle as bundle_mod
 from . import config_store, library
@@ -79,6 +79,23 @@ def delete_theme(theme_id: str) -> bool:
         return False
     redraw()
     return True
+
+
+def rename_theme(theme_id: str):
+    """Rename a theme (display name only) after asking for the new name."""
+    theme = library.get_theme(theme_id)
+    if theme is None:
+        return None
+    name, ok = getText(parent=mw, prompt="Theme name:", default=theme.name,
+                       title="Rename Theme")
+    if not ok:
+        return None
+    renamed = library.rename_theme(theme_id, name)
+    if renamed is None:
+        showInfo("Name cannot be empty", parent=mw)
+        return None
+    redraw()
+    return renamed
 
 
 def open_settings_window():

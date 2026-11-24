@@ -250,3 +250,17 @@ def test_css_enabled_flag_round_trips(lib_dir, tmp_path, addon_mgr):
     assert stored is not None
     assert library.css_enabled(stored) is False
     assert stored.settings["css_enabled"] is False
+
+
+def test_rename_theme_changes_display_name_only(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme("Old Name")
+
+    renamed = library.rename_theme(theme.id, "  New Name  ")
+
+    assert renamed is not None
+    assert renamed.id == theme.id  # id stays stable
+    assert renamed.name == "New Name"
+    stored = library.get_theme(theme.id)
+    assert stored is not None and stored.name == "New Name"
+    assert library.rename_theme(theme.id, "   ") is None
+    assert library.rename_theme("ghost", "X") is None

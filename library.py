@@ -181,6 +181,17 @@ def get_theme(theme_id: str) -> Theme | None:
     return _read_theme(LIBRARY_DIR / theme_id)
 
 
+def rename_theme(theme_id: str, new_name: str) -> Theme | None:
+    """Rename a theme (display name only — the id stays stable)."""
+    theme = get_theme(theme_id)
+    name = (new_name or "").strip()
+    if theme is None or not name:
+        return None
+    theme.name = name
+    save_theme(theme)
+    return theme
+
+
 def get_active_id() -> str:
     return (config_store.get_cfg().get("active_theme") or "").strip()
 
