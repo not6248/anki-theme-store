@@ -1,10 +1,10 @@
-# Simple Theme — คู่มือ config
+# Simple Theme — config reference
 
-แก้ได้ที่ **Tools → Add-ons → Simple Theme → Config** (หรือแก้ `config.json` ตรงๆ)
+Edit via **Tools → Add-ons → Simple Theme → Config** (or edit `config.json` directly).
 
-| key | ค่า | ความหมาย |
+| key | value | meaning |
 | --- | --- | --- |
-| `theme` | ชื่อไฟล์รูป เช่น `"Milkyway.png"` | ธีมที่ใช้อยู่ (`""` = ค่าเริ่มต้น ไม่มีพื้นหลัง) |
-| `opacity` | `0.0 – 1.0` | ความทึบของรูปพื้นหลัง (1 = ชัดสุด) |
+| `theme` | image filename, e.g. `"Milkyway.png"` | active theme (`""` = default, no background) |
+| `opacity` | `0.0 – 1.0` | background image opacity (1 = fully opaque) |
 
-ไฟล์รูปเก็บในโฟลเดอร์ `themes/` ของ addon
+Image files live in the add-on's `themes/` folder.

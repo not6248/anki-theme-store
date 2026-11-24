@@ -1,0 +1,77 @@
+# Shared pytest setup: stub the `aqt` package (Anki's UI layer) so every
+# module under test imports without Anki installed. Only pure logic and
+# thin glue are unit-tested here — real Anki behavior is verified manually
+# with ~/anki-sandbox/run.sh.
+
+import sys
+import types
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pytest
+
+PKG_DIR = Path(__file__).resolve().parent.parent  # .../simple_theme/
+ADDONS_DIR = PKG_DIR.parent  # .../addons21/
+for _p in (str(ADDONS_DIR), str(PKG_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+
+class FakeAddonManager:
+    """Minimal stand-in for Anki's AddonManager (config + web exports)."""
+
+    def __init__(self):
+        self._configs: dict = {}
+        self.web_exports: dict = {}
+
+    def getConfig(self, addon):
+        cfg = self._configs.get(addon)
+        return dict(cfg) if cfg is not None else None
+
+    def writeConfig(self, addon, cfg):
+        self._configs[addon] = dict(cfg)
+
+    def setWebExports(self, addon, pattern):
+        self.web_exports[addon] = pattern
+
+
+def _make_mw():
+    mw = MagicMock(name="mw")
+    mw.addonManager = FakeAddonManager()
+    return mw
+
+
+# Install stub modules before any `simple_theme.*` import runs.
+aqt = types.ModuleType("aqt")
+aqt_qt = types.ModuleType("aqt.qt")
+aqt_utils = types.ModuleType("aqt.utils")
+
+aqt.mw = _make_mw()
+aqt.gui_hooks = MagicMock(name="gui_hooks")
+aqt.gui_hooks.webview_will_set_content = MagicMock(name="webview_will_set_content")
+aqt.qt = aqt_qt
+aqt.utils = aqt_utils
+aqt_qt.QAction = MagicMock(name="QAction")
+aqt_qt.QFileDialog = MagicMock(name="QFileDialog")
+aqt_qt.QFileDialog.getOpenFileName = MagicMock(
+    name="getOpenFileName", return_value=("", "")
+)
+aqt_utils.openFolder = MagicMock(name="openFolder")
+aqt_utils.showInfo = MagicMock(name="showInfo")
+
+sys.modules["aqt"] = aqt
+sys.modules["aqt.qt"] = aqt_qt
+sys.modules["aqt.utils"] = aqt_utils
+
+
+@pytest.fixture
+def addon_mgr():
+    """Shared fake AddonManager with clean state for each test."""
+    mgr = aqt.mw.addonManager
+    mgr._configs.clear()
+    mgr.web_exports.clear()
+    aqt_utils.openFolder.reset_mock()
+    aqt_utils.showInfo.reset_mock()
+    aqt_qt.QFileDialog.reset_mock()
+    yield mgr
+    mgr._configs.clear()

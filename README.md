@@ -64,7 +64,8 @@ simple_theme/
 ## Dev
 
 ```bash
-python3 -m py_compile __init__.py   # เช็ค syntax
+python3 -m py_compile const.py utils.py config_store.py themes.py styling.py actions.py menu.py
+python3 -m pytest tests/ -q   # unit tests, no Anki install needed (aqt is stubbed)
 ```
 
 แก้โค้ดแล้วรีสตาร์ท Anki ทุกครั้ง (Anki โหลด addon แค่ตอนเปิด)

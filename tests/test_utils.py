@@ -1,0 +1,65 @@
+# Pure helper tests — no Anki involved.
+
+from pathlib import Path
+
+import pytest
+
+from simple_theme.utils import clamp_opacity, is_image_file, unique_dest_name
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        (1.0, 1.0),
+        (0.5, 0.5),
+        (0, 0.0),
+        ("0.3", 0.3),
+        (5, 1.0),  # clamped from above
+        (-2, 0.0),  # clamped from below
+        ("bad", 1.0),  # invalid -> default
+        (None, 1.0),  # invalid -> default
+    ],
+)
+def test_clamp_opacity(value, expected):
+    assert clamp_opacity(value) == expected
+
+
+def test_clamp_opacity_custom_default():
+    assert clamp_opacity("bad", default=0.2) == 0.2
+    assert clamp_opacity(None, default=99) == 1.0  # default itself clamped
+
+
+def test_is_image_file_accepts_images(tmp_path):
+    img = tmp_path / "bg.PNG"
+    img.write_bytes(b"x")
+    assert is_image_file(img, (".png", ".jpg"))
+
+
+def test_is_image_file_rejects(tmp_path):
+    note = tmp_path / "note.txt"
+    note.write_text("hi")
+    assert not is_image_file(note, (".png", ".jpg"))
+
+    hidden = tmp_path / ".hidden.png"
+    hidden.write_bytes(b"x")
+    assert not is_image_file(hidden, (".png",))
+
+    assert not is_image_file(tmp_path / "missing.png", (".png",))  # not on disk
+    assert not is_image_file(tmp_path, (".png",))  # a directory, not a file
+
+
+def test_unique_dest_name_no_collision(tmp_path):
+    assert unique_dest_name(tmp_path, "bg.png") == "bg.png"
+
+
+def test_unique_dest_name_collision(tmp_path):
+    (tmp_path / "bg.png").write_bytes(b"x")
+    assert unique_dest_name(tmp_path, "bg.png") == "bg (2).png"
+
+    (tmp_path / "bg (2).png").write_bytes(b"x")
+    assert unique_dest_name(tmp_path, "bg.png") == "bg (3).png"
+
+
+def test_unique_dest_name_lowercases_suffix(tmp_path):
+    (tmp_path / "bg.PNG").write_bytes(b"x")
+    assert unique_dest_name(tmp_path, "bg.PNG") == "bg (2).png"
