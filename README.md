@@ -70,6 +70,13 @@ python3 -m pytest tests/ -q   # unit tests, no Anki install needed (aqt is stubb
 
 แก้โค้ดแล้วรีสตาร์ท Anki ทุกครั้ง (Anki โหลด addon แค่ตอนเปิด)
 
+### Editor setup (no Anki needed)
+
+`from aqt import ...` จะขึ้น warning ใน editor เพราะ `aqt` มีแค่ในตัว Anki
+repo นี้เลยมี stub ไว้ที่ `typings/aqt/*.pyi` + `pyrightconfig.json` —
+เปิดโฟลเดอร์นี้ใน VS Code แล้ว warning จะหายโดยไม่ต้องลง Anki
+ถ้าใช้ Anki API ตัวใหม่ที่ยังไม่มีใน stub ให้เพิ่มลง `.pyi` ก่อนใช้
+
 ## License
 
 MIT — ดู [LICENSE](LICENSE)

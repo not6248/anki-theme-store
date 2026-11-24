@@ -1,0 +1,13 @@
+{
+  // Lets Pylance/pyright resolve `aqt` from ./typings instead of an
+  // Anki install. No Anki dependency needed for editing or type checking.
+  "stubPath": "typings",
+  "typeCheckingMode": "basic",
+  // `aqt` exists only inside Anki: we vendor stubs on purpose, so there is
+  // intentionally no source to resolve. Silence only that warning — genuine
+  // missing imports are still reported.
+  "reportMissingModuleSource": "none",
+  // Tests import the add-on as `simple_theme`, which resolves from this
+  // folder's parent (the addons21 dir in the sandbox, or ~ for a clone).
+  "extraPaths": [".."]
+}

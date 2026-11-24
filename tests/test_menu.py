@@ -1,6 +1,7 @@
 # Menu tests — the Tools menu lists exactly the files on disk and each
 # entry fires with its own filename (guards the loop-closure pitfall).
 
+from collections.abc import Callable
 from pathlib import Path
 
 from simple_theme import actions, menu as menu_module, themes
@@ -14,7 +15,7 @@ class FakeAction:
         self.checked = False
         self.enabled = True
         self.triggered = self  # QAction.triggered.connect(...) support
-        self._cb = None
+        self._cb: Callable[[], None] | None = None
 
     def connect(self, cb):
         self._cb = cb
@@ -29,6 +30,7 @@ class FakeAction:
         self.enabled = v
 
     def fire(self):
+        assert self._cb is not None
         self._cb()
 
 

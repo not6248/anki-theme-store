@@ -1,5 +1,7 @@
 # CSS generation + injection tests (Anki hooks stubbed out).
 
+from typing import Any
+
 from simple_theme import config_store, styling, themes
 
 
@@ -8,7 +10,7 @@ class FakeWebContent:
         self.head = ""
 
 
-def _setup(monkeypatch, theme, opacity=1.0):
+def _setup(monkeypatch, theme, opacity: Any = 1.0):
     monkeypatch.setattr(themes, "current_theme", lambda: theme)
     monkeypatch.setattr(
         config_store, "get_cfg", lambda: {"theme": theme, "opacity": opacity}

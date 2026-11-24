@@ -46,19 +46,23 @@ aqt = types.ModuleType("aqt")
 aqt_qt = types.ModuleType("aqt.qt")
 aqt_utils = types.ModuleType("aqt.utils")
 
-aqt.mw = _make_mw()
-aqt.gui_hooks = MagicMock(name="gui_hooks")
-aqt.gui_hooks.webview_will_set_content = MagicMock(name="webview_will_set_content")
-aqt.qt = aqt_qt
-aqt.utils = aqt_utils
-aqt_qt.QAction = MagicMock(name="QAction")
-aqt_qt.QMenu = MagicMock(name="QMenu")
-aqt_qt.QFileDialog = MagicMock(name="QFileDialog")
-aqt_qt.QFileDialog.getOpenFileName = MagicMock(
-    name="getOpenFileName", return_value=("", "")
+# NOTE: setattr (not dot-assignment) so static checkers don't flag
+# attribute writes on a bare ModuleType.
+setattr(aqt, "mw", _make_mw())
+setattr(aqt, "gui_hooks", MagicMock(name="gui_hooks"))
+setattr(aqt.gui_hooks, "webview_will_set_content", MagicMock(name="webview_will_set_content"))
+setattr(aqt, "qt", aqt_qt)
+setattr(aqt, "utils", aqt_utils)
+setattr(aqt_qt, "QAction", MagicMock(name="QAction"))
+setattr(aqt_qt, "QMenu", MagicMock(name="QMenu"))
+setattr(aqt_qt, "QFileDialog", MagicMock(name="QFileDialog"))
+setattr(
+    aqt_qt.QFileDialog,
+    "getOpenFileName",
+    MagicMock(name="getOpenFileName", return_value=("", "")),
 )
-aqt_utils.openFolder = MagicMock(name="openFolder")
-aqt_utils.showInfo = MagicMock(name="showInfo")
+setattr(aqt_utils, "openFolder", MagicMock(name="openFolder"))
+setattr(aqt_utils, "showInfo", MagicMock(name="showInfo"))
 
 sys.modules["aqt"] = aqt
 sys.modules["aqt.qt"] = aqt_qt
