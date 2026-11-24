@@ -1,0 +1,20 @@
+# Anki-generated, ไม่ต้อง commit
+meta.json
+user_files/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# รูปธีมของผู้ใช้ — ไม่ commit รูปส่วนตัว (เก็บแค่โครงโฟลเดอร์)
+themes/*
+!themes/.gitkeep
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*~
