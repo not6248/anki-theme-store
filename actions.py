@@ -5,7 +5,7 @@ from pathlib import Path
 
 from aqt import mw
 from aqt.qt import QFileDialog
-from aqt.utils import openFolder, showInfo
+from aqt.utils import askUser, openFolder, showInfo
 
 from . import config_store, themes
 from .utils import clamp_opacity
@@ -55,6 +55,21 @@ def set_opacity(value: float) -> None:
     """Set background opacity silently (value clamped to 0.0–1.0)."""
     config_store.set_cfg(opacity=clamp_opacity(value))
     redraw()
+
+
+def delete_theme(name: str) -> bool:
+    """Delete a theme image after confirmation. Returns True if deleted."""
+    if not name:
+        return False
+    if not askUser(f"Delete theme '{Path(name).stem}'?", parent=mw):
+        return False
+    if not themes.delete_image(name):
+        showInfo(f"Could not delete {name} (file not found)", parent=mw)
+        return False
+    if config_store.get_cfg().get("theme") == name:
+        config_store.set_cfg(theme="")
+    redraw()
+    return True
 
 
 def open_settings_window():

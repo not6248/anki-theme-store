@@ -9,6 +9,7 @@ from aqt.qt import (
     QListWidget,
     QPushButton,
     QSlider,
+    QSpinBox,
     QVBoxLayout,
     QPixmap,
     Qt,
@@ -50,20 +51,27 @@ class SettingsDialog(QDialog):
         right.addWidget(self.preview)
 
         right.addWidget(QLabel("Opacity"))
+        opacity_row = QHBoxLayout()
+        right.addLayout(opacity_row)
+        self.opacity_spin = QSpinBox()
+        self.opacity_spin.setRange(0, 100)
+        self.opacity_spin.setSuffix(" %")
+        opacity_row.addWidget(self.opacity_spin)
         self.opacity_slider = QSlider()
+        self.opacity_slider.setOrientation(Qt.Orientation.Horizontal)
         self.opacity_slider.setRange(0, 100)
-        right.addWidget(self.opacity_slider)
-        self.opacity_value = QLabel("100%")
-        right.addWidget(self.opacity_value)
+        opacity_row.addWidget(self.opacity_slider, 1)
 
         buttons = QHBoxLayout()
         right.addLayout(buttons)
         self.btn_add = QPushButton("Add Image...")
+        self.btn_delete = QPushButton("Delete")
         self.btn_restore = QPushButton("Restore Default")
         self.btn_folder = QPushButton("Open Folder")
         self.btn_close = QPushButton("Close")
         for button in (
             self.btn_add,
+            self.btn_delete,
             self.btn_restore,
             self.btn_folder,
             self.btn_close,
@@ -71,8 +79,10 @@ class SettingsDialog(QDialog):
             buttons.addWidget(button)
 
         self.theme_list.currentRowChanged.connect(self._on_row_changed)
-        self.opacity_slider.valueChanged.connect(self._on_opacity_changed)
+        self.opacity_slider.valueChanged.connect(self._on_slider_changed)
+        self.opacity_spin.valueChanged.connect(self._on_spin_changed)
         self.btn_add.clicked.connect(self._on_add)
+        self.btn_delete.clicked.connect(self._on_delete)
         self.btn_restore.clicked.connect(self._on_restore)
         self.btn_folder.clicked.connect(actions.open_theme_folder)
         self.btn_close.clicked.connect(self.accept)
@@ -98,11 +108,10 @@ class SettingsDialog(QDialog):
         self.theme_list.setCurrentRow(selected)
         self.theme_list.blockSignals(False)
 
-        self.opacity_slider.blockSignals(True)
-        self.opacity_slider.setValue(int(config_store.get_cfg().get("opacity", 1.0) * 100))
-        self.opacity_slider.blockSignals(False)
-        self.opacity_value.setText(f"{self.opacity_slider.value()}%")
-
+        self._sync_opacity_widgets(
+            int(config_store.get_cfg().get("opacity", 1.0) * 100)
+        )
+        self.btn_delete.setEnabled(selected > 0)
         self._update_preview()
 
     # -- widget callbacks -----------------------------------------------
@@ -112,15 +121,37 @@ class SettingsDialog(QDialog):
             actions.set_theme("")
         else:
             actions.set_theme(self._files[row - 1].name)
+        self.btn_delete.setEnabled(row > 0)
         self._update_preview()
 
-    def _on_opacity_changed(self, value: int) -> None:
+    def _on_slider_changed(self, value: int) -> None:
+        self._apply_opacity(value)
+
+    def _on_spin_changed(self, value: int) -> None:
+        self._apply_opacity(value)
+
+    def _apply_opacity(self, value: int) -> None:
         actions.set_opacity(value / 100)
-        self.opacity_value.setText(f"{value}%")
+        self._sync_opacity_widgets(value)
+
+    def _sync_opacity_widgets(self, value: int) -> None:
+        self.opacity_slider.blockSignals(True)
+        self.opacity_slider.setValue(value)
+        self.opacity_slider.blockSignals(False)
+        self.opacity_spin.blockSignals(True)
+        self.opacity_spin.setValue(value)
+        self.opacity_spin.blockSignals(False)
 
     def _on_add(self) -> None:
         actions.add_theme_image()
         self.refresh()
+
+    def _on_delete(self) -> None:
+        row = self.theme_list.currentRow()
+        if row <= 0:
+            return
+        if actions.delete_theme(self._files[row - 1].name):
+            self.refresh()
 
     def _on_restore(self) -> None:
         actions.restore_default()

@@ -61,6 +61,7 @@ setattr(aqt_qt, "QHBoxLayout", MagicMock(name="QHBoxLayout"))
 setattr(aqt_qt, "QLabel", MagicMock(name="QLabel"))
 setattr(aqt_qt, "QListWidget", MagicMock(name="QListWidget"))
 setattr(aqt_qt, "QSlider", MagicMock(name="QSlider"))
+setattr(aqt_qt, "QSpinBox", MagicMock(name="QSpinBox"))
 setattr(aqt_qt, "QPushButton", MagicMock(name="QPushButton"))
 setattr(aqt_qt, "QPixmap", MagicMock(name="QPixmap"))
 setattr(aqt_qt, "Qt", MagicMock(name="Qt"))
@@ -72,6 +73,7 @@ setattr(
 )
 setattr(aqt_utils, "openFolder", MagicMock(name="openFolder"))
 setattr(aqt_utils, "showInfo", MagicMock(name="showInfo"))
+setattr(aqt_utils, "askUser", MagicMock(name="askUser", return_value=True))
 
 sys.modules["aqt"] = aqt
 sys.modules["aqt.qt"] = aqt_qt

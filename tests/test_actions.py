@@ -112,3 +112,50 @@ def test_open_settings_window_delegates_to_dialog(addon_mgr, monkeypatch):
     actions.open_settings_window()
 
     assert shown == [True]
+
+
+def test_delete_theme_confirmed_removes_active(addon_mgr, monkeypatch, tmp_path):
+    monkeypatch.setattr(actions, "askUser", lambda *a, **k: True)
+    monkeypatch.setattr(actions.themes, "THEME_DIR", tmp_path)
+    (tmp_path / "a.png").write_bytes(b"x")
+    config_store.set_cfg(theme="a.png")
+
+    assert actions.delete_theme("a.png") is True
+
+    assert not (tmp_path / "a.png").exists()
+    assert config_store.get_cfg()["theme"] == ""
+
+
+def test_delete_theme_keeps_config_of_other_theme(
+    addon_mgr, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(actions, "askUser", lambda *a, **k: True)
+    monkeypatch.setattr(actions.themes, "THEME_DIR", tmp_path)
+    (tmp_path / "a.png").write_bytes(b"x")
+    (tmp_path / "b.png").write_bytes(b"y")
+    config_store.set_cfg(theme="b.png")
+
+    assert actions.delete_theme("a.png") is True
+
+    assert not (tmp_path / "a.png").exists()
+    assert config_store.get_cfg()["theme"] == "b.png"  # untouched
+
+
+def test_delete_theme_cancelled_or_empty(addon_mgr, monkeypatch, tmp_path):
+    monkeypatch.setattr(actions, "askUser", lambda *a, **k: False)
+    monkeypatch.setattr(actions.themes, "THEME_DIR", tmp_path)
+    (tmp_path / "a.png").write_bytes(b"x")
+
+    assert actions.delete_theme("a.png") is False
+    assert actions.delete_theme("") is False
+    assert (tmp_path / "a.png").exists()
+
+
+def test_delete_theme_missing_file_notifies(addon_mgr, monkeypatch, tmp_path):
+    monkeypatch.setattr(actions, "askUser", lambda *a, **k: True)
+    monkeypatch.setattr(actions.themes, "THEME_DIR", tmp_path)
+    noticed = []
+    monkeypatch.setattr(actions, "showInfo", lambda *a, **k: noticed.append(a))
+
+    assert actions.delete_theme("ghost.png") is False
+    assert len(noticed) == 1

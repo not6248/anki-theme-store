@@ -33,3 +33,14 @@ def import_image(src: Path) -> Path:
 def ensure_dir() -> Path:
     THEME_DIR.mkdir(parents=True, exist_ok=True)
     return THEME_DIR
+
+
+def delete_image(name: str) -> bool:
+    """Remove a theme image file. Returns True if a file was removed."""
+    if not name or Path(name).name != name:  # reject empty / path traversal
+        return False
+    path = THEME_DIR / name
+    if not path.is_file():
+        return False
+    path.unlink()
+    return True

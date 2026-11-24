@@ -57,7 +57,7 @@ class FakeLayout:
     def __init__(self, parent=None):
         self.children = []
 
-    def addWidget(self, widget):
+    def addWidget(self, widget, stretch=0):
         self.children.append(widget)
 
     def addLayout(self, layout):
@@ -109,10 +109,43 @@ class FakeSlider:
     def __init__(self, parent=None):
         self._value = 0
         self._blocked = False
+        self._orientation = None
         self.valueChanged = FakeSignal()
 
     def setRange(self, lo, hi):
         self.range = (lo, hi)
+
+    def setOrientation(self, orientation):
+        self._orientation = orientation
+
+    def orientation(self):
+        return self._orientation
+
+    def setValue(self, value):
+        self._value = value
+        if not self._blocked:
+            self.valueChanged.emit(value)
+
+    def value(self):
+        return self._value
+
+    def blockSignals(self, block):
+        self._blocked = block
+        return True
+
+
+class FakeSpin:
+    def __init__(self, parent=None):
+        self._value = 0
+        self._blocked = False
+        self.suffix = ""
+        self.valueChanged = FakeSignal()
+
+    def setRange(self, lo, hi):
+        self.range = (lo, hi)
+
+    def setSuffix(self, suffix):
+        self.suffix = suffix
 
     def setValue(self, value):
         self._value = value
@@ -130,7 +163,14 @@ class FakeSlider:
 class FakeButton:
     def __init__(self, text="", parent=None):
         self.text = text
+        self._enabled = True
         self.clicked = FakeSignal()
+
+    def setEnabled(self, enabled):
+        self._enabled = enabled
+
+    def isEnabled(self):
+        return self._enabled
 
 
 class FakePixmap:
@@ -153,9 +193,15 @@ class FakeTransform:
     SmoothTransformation = "smooth"
 
 
+class FakeOrientation:
+    Horizontal = "horizontal"
+    Vertical = "vertical"
+
+
 class FakeQt:
     AspectRatioMode = FakeAspect
     TransformationMode = FakeTransform
+    Orientation = FakeOrientation
 
 
 @pytest.fixture
@@ -176,6 +222,7 @@ def fake_qt(monkeypatch):
         "QLabel": FakeLabel,
         "QListWidget": FakeList,
         "QSlider": FakeSlider,
+        "QSpinBox": FakeSpin,
         "QPushButton": FakeButton,
         "QPixmap": FakePixmap,
         "Qt": FakeQt,
@@ -215,7 +262,8 @@ def test_show_builds_rows_and_selects_current(addon_mgr, fake_qt, theme_dir):
     assert cast(FakeList, dlg.theme_list).rows == [dialog.DEFAULT_LABEL, "b"]
     assert dlg.theme_list.currentRow() == 1
     assert dlg.opacity_slider.value() == 80
-    assert cast(FakeLabel, dlg.opacity_value).text == "80%"
+    assert cast(FakeSpin, dlg.opacity_spin).value() == 80
+    assert dlg.opacity_slider.orientation() == "horizontal"
     assert cast(FakeLabel, dlg.preview).pixmap is not None  # preview of b.png
 
 
@@ -246,7 +294,18 @@ def test_slider_change_updates_opacity(addon_mgr, fake_qt, theme_dir, monkeypatc
     dlg.opacity_slider.setValue(50)
 
     assert seen == [0.5]
-    assert cast(FakeLabel, dlg.opacity_value).text == "50%"
+    assert cast(FakeSpin, dlg.opacity_spin).value() == 50  # synced
+
+
+def test_spin_change_updates_opacity(addon_mgr, fake_qt, theme_dir, monkeypatch):
+    seen = []
+    monkeypatch.setattr(actions, "set_opacity", lambda v: seen.append(v))
+    dlg = _open(addon_mgr, theme_dir)
+
+    dlg.opacity_spin.setValue(25)
+
+    assert seen == [0.25]
+    assert dlg.opacity_slider.value() == 25  # synced
 
 
 def test_restore_button(addon_mgr, fake_qt, theme_dir, monkeypatch):
@@ -285,3 +344,50 @@ def test_destroyed_clears_singleton(addon_mgr, fake_qt, theme_dir):
     dlg.destroyed.emit()
     assert dialog._instance is None
     assert dialog.show_settings() is not dlg
+
+
+def test_delete_button_disabled_on_default_row(addon_mgr, fake_qt, theme_dir):
+    config_store.set_cfg(theme="", opacity=1.0)
+    dlg = dialog.show_settings()
+
+    assert dlg.btn_delete.isEnabled() is False
+
+    dlg.theme_list.setCurrentRow(1)
+
+    assert dlg.btn_delete.isEnabled() is True
+
+
+def test_delete_button_confirmed_removes_file(addon_mgr, fake_qt, theme_dir, monkeypatch):
+    monkeypatch.setattr(actions, "askUser", lambda *a, **k: True)
+    dlg = _open(addon_mgr, theme_dir)
+
+    dlg.btn_delete.clicked.emit()
+
+    assert not (theme_dir / "b.png").exists()
+    assert config_store.get_cfg()["theme"] == ""  # active theme was cleared
+    assert cast(FakeList, dlg.theme_list).rows == [dialog.DEFAULT_LABEL]
+
+
+def test_delete_button_cancelled_keeps_file(addon_mgr, fake_qt, theme_dir, monkeypatch):
+    monkeypatch.setattr(actions, "askUser", lambda *a, **k: False)
+    dlg = _open(addon_mgr, theme_dir)
+
+    dlg.btn_delete.clicked.emit()
+
+    assert (theme_dir / "b.png").exists()
+    assert config_store.get_cfg()["theme"] == "b.png"
+
+
+def test_delete_button_on_default_row_does_nothing(
+    addon_mgr, fake_qt, theme_dir, monkeypatch
+):
+    asked = []
+    monkeypatch.setattr(
+        actions, "askUser", lambda *a, **k: asked.append(True) or True
+    )
+    config_store.set_cfg(theme="", opacity=1.0)
+    dlg = dialog.show_settings()
+
+    dlg.btn_delete.clicked.emit()
+
+    assert asked == []

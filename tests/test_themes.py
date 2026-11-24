@@ -70,3 +70,22 @@ def test_ensure_dir_creates(monkeypatch, tmp_path):
     monkeypatch.setattr(themes, "THEME_DIR", target)
     assert themes.ensure_dir() == target
     assert target.is_dir()
+
+
+def test_delete_image_removes_file(theme_dir):
+    _touch(theme_dir, "b.png")
+    assert themes.delete_image("b.png") is True
+    assert not (theme_dir / "b.png").exists()
+
+
+def test_delete_image_rejects_bad_names(theme_dir, monkeypatch, tmp_path):
+    assert themes.delete_image("") is False
+    assert themes.delete_image("ghost.png") is False
+    assert themes.delete_image("../outside.png") is False  # traversal blocked
+    assert themes.delete_image("/abs/path.png") is False
+    # real file elsewhere must not be touched even if it exists
+    other = tmp_path / "outside.png"
+    other.write_bytes(b"keep")
+    monkeypatch.setattr(themes, "THEME_DIR", theme_dir)
+    assert themes.delete_image("../outside.png") is False
+    assert other.exists()

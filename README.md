@@ -20,8 +20,8 @@ ln -s "$PWD/simple_theme" ~/anki-sandbox/data/addons21/simple_theme
 `Tools > Simple Theme...` เปิดหน้าต่าง Settings แยกทันที (ไม่มีเมนูย่อยแล้ว):
 
 - คลิกรายชื่อเพื่อสลับธีม (มี preview ให้ดูก่อน)
-- ลากสไลด์ Opacity ปรับความทึม เห็นผลทันที
-- ปุ่ม `Add Image...` / `Restore Default` / `Open Folder` / `Close`
+- Opacity: ช่องกรอกตัวเลขซ้าย + สไลด์แนวนอนขวา ซิงก์กันสองทาง เห็นผลทันที
+- ปุ่ม `Add Image...` / `Delete` (ถามยืนยันก่อนลบ) / `Restore Default` / `Open Folder` / `Close`
 
 ตั้งค่าละเอียด (ความทึบ) ที่ `Tools > Add-ons > Simple Theme > Config`:
 
