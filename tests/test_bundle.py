@@ -72,6 +72,7 @@ def test_round_trip_preserves_everything(tmp_path, lib_dir, addon_mgr):
     restored = library.get_theme(report.imported[0])
     assert restored is not None
     assert restored.name == "Sunset"
+    assert restored.background_path is not None
     assert restored.background_path.read_bytes() == b"img-bytes"
     assert restored.opacity == 0.7
 
@@ -207,7 +208,7 @@ def test_import_same_id_new_content_gets_fresh_id(tmp_path, lib_dir):
     assert len(report.imported) == 1
     assert report.imported[0] != theme.id
     fresh = library.get_theme(report.imported[0])
-    assert fresh is not None
+    assert fresh is not None and fresh.background_path is not None
     assert fresh.background_path.read_bytes() == (b"different-bytes")
 
 

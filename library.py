@@ -58,7 +58,8 @@ class Theme:
     @property
     def background_rel(self) -> str:
         """Category-relative location, e.g. 'bg/day.jpg' (for URLs)."""
-        return f"{SLOT_DIRS['background']}/{self.assets.get('background', '')}"
+        bg = self.assets.get("background", "")
+        return f"{CATEGORY_BG}/{bg}" if bg else ""
 
     def asset_path(self, slot: str) -> Path | None:
         """Resolve a slot to a file, or None if missing/invalid.
@@ -74,10 +75,13 @@ class Theme:
         return path if path.is_file() else None
 
     @property
-    def background_path(self) -> Path:
+    def background_path(self) -> Path | None:
         # Validated at load (_read_theme rejects bad/missing backgrounds),
         # so this always points at a real file for listed themes.
-        return self.dir / CATEGORY_BG / str(self.assets.get("background", ""))
+        bg = self.assets.get("background", "")
+        if not bg:
+            return None
+        return self.dir / CATEGORY_BG / str(bg)
 
     @property
     def opacity(self) -> float:
@@ -116,9 +120,14 @@ def _read_theme(folder: Path) -> Theme | None:
     assets = data.get("assets", {})
     if not isinstance(assets, dict):
         return None
-    background = _safe_filename(str(assets.get("background", "")))
-    if background is None or not (folder / CATEGORY_BG / background).is_file():
-        return None
+    # Background is optional (a theme can be styles-only). When present it
+    # must be a bare filename inside bg/.
+    background = assets.get("background", "")
+    if background:
+        if _safe_filename(str(background)) is None:
+            return None
+        if not (folder / CATEGORY_BG / background).is_file():
+            return None
     settings = data.get("settings", {})
     return Theme(
         id=data.get("id", folder.name),
@@ -174,6 +183,24 @@ def get_active() -> Theme | None:
     return get_theme(get_active_id())
 
 
+def create_theme(name: str, opacity: float = 1.0) -> Theme:
+    """Create an empty theme package (no background yet)."""
+    LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
+    stem = name.strip() or "Untitled Theme"
+    theme_id = _unique_id(slugify(stem))
+    folder = LIBRARY_DIR / theme_id
+    folder.mkdir(parents=True, exist_ok=True)
+    theme = Theme(
+        id=theme_id,
+        name=stem,
+        dir=folder,
+        assets={},
+        settings={"opacity": clamp_opacity(opacity)},
+    )
+    save_theme(theme)
+    return theme
+
+
 def create_theme_from_image(
     src: Path, name: str | None = None, opacity: float = 1.0
 ) -> Theme:
@@ -195,6 +222,26 @@ def create_theme_from_image(
     )
     save_theme(theme)
     return theme
+
+
+def set_background(theme_id: str, src: Path) -> Theme | None:
+    """Copy an image into a theme's bg/ and select it (replaces the old one)."""
+    theme = get_theme(theme_id)
+    if theme is None or not src.is_file():
+        return None
+    bg_dir = theme.dir / CATEGORY_BG
+    bg_dir.mkdir(parents=True, exist_ok=True)
+    dest = bg_dir / unique_dest_name(bg_dir, src.name)
+    dest.write_bytes(src.read_bytes())
+    old = theme.assets.get("background")
+    theme.assets["background"] = dest.name
+    save_theme(theme)
+    if old and old != dest.name:
+        try:
+            (bg_dir / old).unlink()
+        except OSError:
+            pass
+    return get_theme(theme_id)
 
 
 def delete_theme(theme_id: str) -> bool:

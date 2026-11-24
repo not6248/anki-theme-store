@@ -9,7 +9,7 @@ from .const import ADDON
 
 def build_css() -> str:
     theme = library.get_active()
-    if theme is None:
+    if theme is None or not theme.background_rel:
         return ""
 
     url = f"/_addons/{ADDON}/library/{quote(theme.id)}/{quote(theme.background_rel)}"

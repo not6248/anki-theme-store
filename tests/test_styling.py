@@ -81,3 +81,9 @@ def test_inject_css_leaves_head_alone_without_theme(monkeypatch):
     web = FakeWebContent()
     styling.inject_css(web, context=None)
     assert web.head == ""
+
+
+def test_build_css_empty_without_background(monkeypatch, lib_dir, tmp_path):
+    theme = library.create_theme("Blank")
+    library.set_active_id(theme.id)
+    assert styling.build_css() == ""

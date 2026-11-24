@@ -236,8 +236,10 @@ def _import_entry(
     if existing is not None:
         same = False
         try:
+            existing_bg = existing.background_path
             same = (
-                _sha256_bytes(existing.background_path.read_bytes())
+                existing_bg is not None
+                and _sha256_bytes(existing_bg.read_bytes())
                 == _sha256_bytes(staged[bg_rel])
             )
         except OSError:

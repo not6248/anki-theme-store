@@ -130,3 +130,42 @@ def test_migrate_legacy(lib_dir, tmp_path, monkeypatch, addon_mgr):
 def test_migrate_legacy_no_dir(monkeypatch, tmp_path):
     monkeypatch.setattr(library, "LEGACY_THEME_DIR", tmp_path / "nope")
     assert library.migrate_legacy() == []
+
+
+def test_create_theme_without_background(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme("Blank", opacity=0.6)
+
+    assert theme.assets == {}
+    assert theme.background_path is None
+    assert theme.background_rel == ""
+    assert theme.opacity == 0.6
+    stored = library.get_theme(theme.id)
+    assert stored is not None and stored.name == "Blank"
+    # listed even without any image
+    assert theme.id in [t.id for t in library.list_themes()]
+
+
+def test_set_background_copies_and_replaces(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme("Blank")
+    old_bg = tmp_path / "old.png"
+    old_bg.write_bytes(b"old")
+    theme = library.set_background(theme.id, old_bg)
+    assert theme is not None and theme.background_path is not None
+    assert theme.background_path.read_bytes() == b"old"
+
+    new_bg = tmp_path / "new.png"
+    new_bg.write_bytes(b"new")
+    theme = library.set_background(theme.id, new_bg)
+    assert theme is not None and theme.background_path is not None
+    assert theme.background_path.read_bytes() == b"new"
+    # old file cleaned up, no leftovers
+    assert sorted(p.name for p in (theme.dir / "bg").iterdir()) == ["new.png"]
+    stored = library.get_theme(theme.id)
+    assert stored is not None
+    assert stored.assets == {"background": "new.png"}
+
+
+def test_set_background_rejects_bad_input(lib_dir, tmp_path, addon_mgr):
+    assert library.set_background("ghost", tmp_path / "x.png") is None
+    theme = library.create_theme("Blank")
+    assert library.set_background(theme.id, tmp_path / "missing.png") is None
