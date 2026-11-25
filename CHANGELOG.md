@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- ถังขยะ `.trash/` ล้างของเกิน 30 วันอัตโนมัติตอนเปิด Anki
 - ปุ่ม Add Theme ใช้ dialog เดียวกับ Rename/Duplicate (ล็อกความสูง + จำกัด 60 ตัวอักษร)
 - แก้ redraw: อยู่หน้า overview/review ให้รีเฟรชหน้านั้น (ไม่เด้งกลับ deck list แล้ว)
 - ข้อมูลผู้ใช้ย้ายเข้า `user_files/` (รอดตอนอัปเดต addon): `user_files/library/`, `.trash/` และ URL `/_addons/.../user_files/library/...`; ย้ายของเดิมให้อัตโนมัติ

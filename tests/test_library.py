@@ -172,6 +172,43 @@ def test_migrate_to_user_files_never_overwrites(tmp_path, monkeypatch):
     assert (new_lib / "new-theme").is_dir()
 
 
+def _backdate(path, days_old):
+    import os
+    import time
+
+    stamp = time.time() - days_old * 24 * 3600
+    os.utime(path, (stamp, stamp))
+
+
+def test_prune_trash_removes_only_old_entries(tmp_path, monkeypatch):
+    import json
+
+    d = tmp_path / "library"
+    d.mkdir()
+    monkeypatch.setattr(library, "LIBRARY_DIR", d)
+    trash = d.parent / ".trash"
+    trash.mkdir()
+    old = trash / "theme-20200101-000000"
+    old.mkdir()
+    (old / "theme.json").write_text(json.dumps({"id": "theme"}))
+    new = trash / "theme-20260101-000000"
+    new.mkdir()
+    _backdate(old, 60)
+    _backdate(new, 1)
+
+    assert library.prune_trash(max_age_days=30) == 1
+    assert not old.exists()
+    assert new.exists()
+
+
+def test_prune_trash_empty_or_missing(tmp_path, monkeypatch):
+    d = tmp_path / "library"
+    d.mkdir()
+    monkeypatch.setattr(library, "LIBRARY_DIR", d)
+
+    assert library.prune_trash() == 0  # no .trash dir yet
+
+
 def test_create_theme_without_background(lib_dir, tmp_path, addon_mgr):
     theme = library.create_theme("Blank", opacity=0.6)
 

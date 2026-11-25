@@ -464,6 +464,37 @@ def empty_trash() -> int:
     return removed
 
 
+def prune_trash(max_age_days: int = 30) -> int:
+    """Delete trashed themes older than `max_age_days`. Returns count removed.
+
+    Runs at startup so .trash/ (recoverable deletes) cannot grow forever.
+    Uses file mtime, so it works regardless of the timestamped folder names.
+    """
+    from datetime import timedelta
+
+    trash = _trash_dir()
+    if not trash.is_dir():
+        return 0
+    cutoff = datetime.now() - timedelta(days=max_age_days)
+    removed = 0
+    for child in trash.iterdir():
+        try:
+            mtime = datetime.fromtimestamp(child.stat().st_mtime)
+        except OSError:
+            continue
+        if mtime >= cutoff:
+            continue
+        try:
+            if child.is_dir():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
+        except OSError:
+            continue
+        removed += 1
+    return removed
+
+
 CSS_STARTER = "/* Custom CSS for the '{target}' page — saved with this theme.\n   Anything written here loads after Anki's own stylesheet. */\n"
 
 
@@ -648,5 +679,6 @@ def ensure_migrated() -> None:
     try:
         _migrate_to_user_files()
         migrate_legacy()
+        prune_trash()
     except OSError:
         pass
