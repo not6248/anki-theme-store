@@ -186,6 +186,9 @@ class FakeList:
     def setUniformItemSizes(self, uniform):
         self.uniform_sizes = bool(uniform)
 
+    def palette(self):
+        return FakePalette()
+
     def blockSignals(self, block):
         self._blocked = block
         return True
@@ -459,14 +462,26 @@ class FakeButton:
 
 
 class FakePixmap:
-    def __init__(self, path="", w=100, h=60):
-        self.path = path
-        self._w = w
-        self._h = h
+    def __init__(self, path="", w=None, h=None):
+        if isinstance(path, int):
+            # QPixmap(width, height) canvas constructor.
+            self.path = ""
+            self._w = path
+            self._h = w or 0
+            self._null = False
+        else:
+            self.path = path
+            self._w = w if w is not None else (100 if path else 0)
+            self._h = h if h is not None else (60 if path else 0)
+            self._null = not path
+        self._blits: list = []
+        self._pill = None
 
     def isNull(self):
-        # A default-constructed pixmap (empty path) is null, like real Qt.
-        return not self.path
+        return self._null
+
+    def fill(self, color):
+        self.filled = color
 
     def width(self):
         return self._w
@@ -476,6 +491,7 @@ class FakePixmap:
 
     def copy(self, x, y, w, h):
         cropped = FakePixmap(self.path, w, h)
+        cropped._null = self._null
         cropped.copied_from = (x, y, w, h)
         return cropped
 
@@ -488,8 +504,48 @@ class FakePixmap:
         else:
             scale = min(w / self._w, h / self._h)
             out = FakePixmap(self.path, int(self._w * scale), int(self._h * scale))
+        out._null = self._null
         out.scaled_args = (w, h, aspect, mode)
         return out
+
+
+class FakePainter:
+    """Records paint ops on the canvas pixmap (no real rasterization)."""
+
+    def __init__(self, canvas=None):
+        self.canvas = canvas
+
+    def drawPixmap(self, x, y, pixmap):
+        if self.canvas is not None:
+            self.canvas._blits.append((x, y, pixmap))
+
+    def setPen(self, pen):
+        if self.canvas is not None:
+            self.canvas._pen = pen
+
+    def setBrush(self, brush):
+        if self.canvas is not None:
+            self.canvas._brush = brush
+
+    def drawRoundedRect(self, x, y, w, h, x_radius, y_radius):
+        if self.canvas is not None:
+            self.canvas._pill = (x, y, w, h, x_radius, y_radius)
+
+    def end(self):
+        self.ended = True
+
+
+class FakeBrush:
+    def __init__(self, name="brush"):
+        self.name = name
+
+
+class FakePalette:
+    def text(self):
+        return FakeBrush("text")
+
+    def highlight(self):
+        return FakeBrush("highlight")
 
 
 class FakeAspect:
@@ -519,6 +575,14 @@ class FakeScrollBarPolicy:
     ScrollBarAlwaysOff = "off"
 
 
+class FakePenStyle:
+    NoPen = "nopen"
+
+
+class FakeGlobalColor:
+    transparent = "transparent"
+
+
 class FakeQt:
     AspectRatioMode = FakeAspect
     TransformationMode = FakeTransform
@@ -526,6 +590,8 @@ class FakeQt:
     AlignmentFlag = FakeAlignment
     TextElideMode = FakeElide
     ScrollBarPolicy = FakeScrollBarPolicy
+    PenStyle = FakePenStyle
+    GlobalColor = FakeGlobalColor
 
 
 class FakeSizeObj:
@@ -570,6 +636,7 @@ def fake_qt(monkeypatch):
         "QCheckBox": FakeCheck,
         "QPlainTextEdit": FakeText,
         "QPixmap": FakePixmap,
+        "QPainter": FakePainter,
         "QIcon": FakeIcon,
         "QSize": FakeSizeObj,
         "Qt": FakeQt,
@@ -620,7 +687,7 @@ def test_starts_on_detail_when_active(addon_mgr, fake_qt, lib_dir):
 
     assert dlg.pages.currentIndex() == 1
     assert cast(FakeLabel, dlg.detail_name).text == "B"
-    assert _rows(dlg) == [dialog.DEFAULT_LABEL, "● B"]
+    assert _rows(dlg) == [dialog.DEFAULT_LABEL, "B"]
     assert dlg.opacity_slider.value() == 80
     assert cast(FakeSpin, dlg.opacity_spin).value() == 80
     assert dlg.opacity_slider.orientation() == "horizontal"
@@ -696,7 +763,7 @@ def test_empty_hint_visible_without_custom_themes(
 
     assert cast(FakeLabel, dlg.empty_hint).isVisible() is True
     assert cast(FakeList, dlg.theme_list).rows == [
-        "● " + dialog.DEFAULT_LABEL
+        dialog.DEFAULT_LABEL
     ]
 
 
@@ -1217,7 +1284,7 @@ def test_import_button_refreshes_after_import(
 
     dlg.btn_import.clicked.emit()
 
-    assert _rows(dlg) == [dialog.DEFAULT_LABEL, "● B", "New"]
+    assert _rows(dlg) == [dialog.DEFAULT_LABEL, "B", "New"]
 
 
 def test_singleton_reused_and_refreshed(addon_mgr, fake_qt, lib_dir, tmp_path):
@@ -1232,7 +1299,7 @@ def test_singleton_reused_and_refreshed(addon_mgr, fake_qt, lib_dir, tmp_path):
 
     assert second is first
     second.pages.setCurrentIndex(0)
-    assert _rows(second) == [dialog.DEFAULT_LABEL, "● B", "C"]
+    assert _rows(second) == [dialog.DEFAULT_LABEL, "B", "C"]
 
 
 def test_destroyed_clears_singleton(addon_mgr, fake_qt, lib_dir):
@@ -1288,7 +1355,7 @@ def test_delete_button_confirmed_removes_file(
     # button acts on the selected row (active theme's row here)
     assert not (d / theme.id).exists()
     assert library.get_active_id() == ""
-    assert _rows(dlg) == ["● " + dialog.DEFAULT_LABEL]
+    assert _rows(dlg) == [dialog.DEFAULT_LABEL]
 
 
 def test_delete_button_cancelled_keeps_file(addon_mgr, fake_qt, lib_dir, monkeypatch):
@@ -1501,13 +1568,15 @@ def test_library_list_shows_thumbnails(addon_mgr, fake_qt, lib_dir):
     assert cast(FakeList, dlg.theme_list).icon_size is not None
     assert cast(FakeList, dlg.theme_list).uniform_sizes is True
     item = cast(FakeList, dlg.theme_list).item(1)
-    assert item is not None and item.icon is not None  # from background
-    # Square thumb: always THUMB_SIZE x THUMB_SIZE regardless of source shape.
-    assert item.icon.pixmap.width() == dialog.THUMB_SIZE
+    assert item is not None and item.icon is not None  # status lane + thumb
+    # Full status icon: indicator lane + square thumb, never source-shaped.
+    assert item.icon.pixmap.width() == dialog.STATUS_ICON_W
     assert item.icon.pixmap.height() == dialog.THUMB_SIZE
+    # Thumbnail is blitted right of the lane.
+    assert item.icon.pixmap._blits[0][0] == dialog.INDICATOR_W
 
 
-def test_library_list_without_background_has_no_icon(
+def test_library_list_without_background_has_lane_only_icon(
     addon_mgr, fake_qt, tmp_path, monkeypatch
 ):
     from theme_store import library
@@ -1519,7 +1588,14 @@ def test_library_list_without_background_has_no_icon(
     library.set_active_id("")
     dlg = dialog.show_settings()
 
-    assert cast(FakeList, dlg.theme_list).item(1).icon is None
+    # No image, but the row still reserves the full lane so text aligns.
+    icon = cast(FakeList, dlg.theme_list).item(1).icon
+    assert icon is not None
+    assert (icon.pixmap.width(), icon.pixmap.height()) == (
+        dialog.STATUS_ICON_W,
+        dialog.THUMB_SIZE,
+    )
+    assert icon.pixmap._blits == []  # no thumbnail drawn
 
 
 def test_detail_gear_preview_and_clear(addon_mgr, fake_qt, lib_dir, tmp_path):
@@ -1700,8 +1776,14 @@ def test_clear_bg_button_removes_image(addon_mgr, fake_qt, lib_dir, monkeypatch)
     assert "(no background image yet)" in cast(FakeLabel, dlg.preview).text
     assert dlg.btn_clear_bg.isEnabled() is False
     assert dlg.bg_enable.isEnabled() is False
-    # Library thumbnail goes away with the file.
-    assert cast(FakeList, dlg.theme_list).item(1).icon is None
+    # Library row keeps its lane icon (blank, same size) so text stays aligned.
+    icon = cast(FakeList, dlg.theme_list).item(1).icon
+    assert icon is not None
+    assert icon.pixmap._blits == []
+    assert (icon.pixmap.width(), icon.pixmap.height()) == (
+        dialog.STATUS_ICON_W,
+        dialog.THUMB_SIZE,
+    )
 
 
 def test_set_bg_after_disable_reenables(
@@ -1747,7 +1829,62 @@ def test_library_rows_have_uniform_height(addon_mgr, fake_qt, tmp_path, monkeypa
     icons = [lst.item(i).icon for i in (1, 2)]
     assert all(ic is not None for ic in icons)
     sizes = {(ic.pixmap.width(), ic.pixmap.height()) for ic in icons}
-    assert sizes == {(dialog.THUMB_SIZE, dialog.THUMB_SIZE)}
+    assert sizes == {(dialog.STATUS_ICON_W, dialog.THUMB_SIZE)}
+
+
+def test_status_pill_marks_active_only(addon_mgr, fake_qt):
+    from theme_store.dialog import (
+        INDICATOR_W,
+        PILL_H,
+        PILL_W,
+        THUMB_SIZE,
+        _status_thumb,
+    )
+
+    brush = FakeBrush("highlight")
+
+    on = _status_thumb(FakePixmap("x"), True, brush)
+    assert (on.width(), on.height()) == (INDICATOR_W + THUMB_SIZE, THUMB_SIZE)
+    assert on._pill == (
+        (INDICATOR_W - PILL_W) // 2,
+        (THUMB_SIZE - PILL_H) // 2,
+        PILL_W,
+        PILL_H,
+        2,
+        2,
+    )
+    assert on._brush.name == "highlight"
+    assert on._blits[0][0] == INDICATOR_W  # thumb sits right of the lane
+
+    off = _status_thumb(FakePixmap("x"), False, brush)
+    assert off._pill is None
+    assert off._blits != []  # thumbnail still drawn
+
+
+def test_library_active_row_shows_pill(addon_mgr, fake_qt, lib_dir, tmp_path):
+    from theme_store import library
+
+    src = tmp_path / "c.png"
+    src.write_bytes(b"y")
+    other = library.create_theme_from_image(src, name="C")
+    _, active_theme = lib_dir
+    library.set_active_id(active_theme.id)
+    dlg = dialog.show_settings()
+
+    active_row = [t.id for t in dlg._themes].index(active_theme.id) + 1
+    assert dlg.theme_list.item(active_row).icon.pixmap._pill is not None
+    other_row = [t.id for t in dlg._themes].index(other.id) + 1
+    assert dlg.theme_list.item(other_row).icon.pixmap._pill is None
+    assert dlg.theme_list.item(0).icon.pixmap._pill is None  # Default idle
+
+
+def test_default_row_shows_pill_when_active(addon_mgr, fake_qt, lib_dir):
+    from theme_store import library
+
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+
+    assert dlg.theme_list.item(0).icon.pixmap._pill is not None
 
 
 def test_square_thumb_center_crops(fake_qt):

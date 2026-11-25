@@ -27,6 +27,7 @@ from aqt.qt import (
     QTimer,
     QVBoxLayout,
     QWidget,
+    QPainter,
     QPixmap,
     Qt,
 )
@@ -40,6 +41,13 @@ DEFAULT_LABEL = "Default (no background)"
 PREVIEW_W, PREVIEW_H = 420, 260
 THUMB_SIZE = 48
 GEAR_PREVIEW_SIZE = 64
+# Indicator lane in front of every library thumbnail: an accent pill when
+# the theme is active, blank space otherwise — so all rows align on the left.
+INDICATOR_W = 16
+PILL_W = 4
+PILL_H = 24
+PILL_RADIUS = 2
+STATUS_ICON_W = INDICATOR_W + THUMB_SIZE
 PAGE_LIBRARY = 0
 PAGE_DETAIL = 1
 # One spacing scale for the whole window: outer padding and gaps.
@@ -226,6 +234,43 @@ def _square_thumb(pixmap: QPixmap, size: int) -> QPixmap:
         )
 
 
+def _status_thumb(base: QPixmap | None, active: bool, brush) -> QPixmap:
+    """Indicator lane + thumbnail: accent pill at the far left when active.
+
+    Every row gets the same {STATUS_ICON_W}x{THUMB_SIZE} icon (lane is
+    blank when inactive), so names always start at the same x. `base` is
+    None for rows without an image (e.g. Default).
+    """
+    try:
+        canvas = QPixmap(STATUS_ICON_W, THUMB_SIZE)
+        canvas.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(canvas)
+        try:
+            if base is not None:
+                painter.drawPixmap(
+                    INDICATOR_W, 0, _square_thumb(base, THUMB_SIZE)
+                )
+            if active:
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(brush)
+                painter.drawRoundedRect(
+                    (INDICATOR_W - PILL_W) // 2,
+                    (THUMB_SIZE - PILL_H) // 2,
+                    PILL_W,
+                    PILL_H,
+                    PILL_RADIUS,
+                    PILL_RADIUS,
+                )
+        finally:
+            painter.end()
+        return canvas
+    except Exception:
+        # Fall back: thumbnail alone (or nothing) without the lane.
+        if base is not None:
+            return _square_thumb(base, THUMB_SIZE)
+        return QPixmap()
+
+
 class SettingsDialog(QDialog):
     """Theme Store window: library list outside, theme detail inside."""
 
@@ -286,7 +331,7 @@ class SettingsDialog(QDialog):
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
         try:
-            self.theme_list.setIconSize(QSize(THUMB_SIZE, THUMB_SIZE))
+            self.theme_list.setIconSize(QSize(STATUS_ICON_W, THUMB_SIZE))
         except Exception:
             pass
         # Fixed row height: don't let portrait/landscape images stretch rows.
@@ -599,13 +644,10 @@ class SettingsDialog(QDialog):
         self.empty_hint.setVisible(not self._themes)
         self.theme_list.blockSignals(True)
         self.theme_list.clear()
-        self.theme_list.addItem(
-            f"● {DEFAULT_LABEL}" if not active else DEFAULT_LABEL
-        )
+        self.theme_list.addItem(DEFAULT_LABEL)
         for theme in self._themes:
-            mark = "● " if theme.id == active else ""
-            self.theme_list.addItem(f"{mark}{theme.name}")
-        self._update_library_icons()
+            self.theme_list.addItem(theme.name)
+        self._update_library_icons(active)
         try:
             selected = [t.id for t in self._themes].index(active) + 1
         except ValueError:
@@ -614,23 +656,38 @@ class SettingsDialog(QDialog):
         self.theme_list.blockSignals(False)
         self._on_library_row_changed()
 
-    def _update_library_icons(self) -> None:
-        """NOTES #9 shortcut: uniform square thumbs (cover > background)."""
-        for row, theme in enumerate(self._themes, start=1):
-            img = theme.display_image_path
-            if img is None:
-                continue
+    def _update_library_icons(self, active: str = "") -> None:
+        """NOTES #9 shortcut: uniform status icons (dot lane + thumbnail).
+
+        Every row — including Default and imageless themes — gets the same
+        {STATUS_ICON_W}x{THUMB_SIZE} icon, so all names align on the left.
+        """
+        if not active:
             try:
-                pixmap = QPixmap(str(img))
+                active = library.get_active_id()
             except Exception:
-                continue
-            if pixmap.isNull():
-                continue
+                active = ""
+        try:
+            brush = self.theme_list.palette().highlight()
+        except Exception:
+            brush = None
+        rows: list[tuple[int, QPixmap | None, bool]] = [(0, None, not active)]
+        for row, theme in enumerate(self._themes, start=1):
+            base: QPixmap | None = None
+            img = theme.display_image_path
+            if img is not None:
+                try:
+                    pixmap = QPixmap(str(img))
+                except Exception:
+                    pixmap = None
+                if pixmap is not None and not pixmap.isNull():
+                    base = pixmap
+            rows.append((row, base, theme.id == active))
+        for row, base, is_active in rows:
             try:
-                thumb = _square_thumb(pixmap, THUMB_SIZE)
                 item = self.theme_list.item(row)
                 if item is not None:
-                    item.setIcon(QIcon(thumb))
+                    item.setIcon(QIcon(_status_thumb(base, is_active, brush)))
             except Exception:
                 continue
 
