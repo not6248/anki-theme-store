@@ -251,19 +251,18 @@ def _require_declared_files(
         report.skipped.append((label, "background slot is not a string"))
         return False
     css = assets.get("css", [])
-    if css:
-        if not isinstance(css, list) or any(
-            not isinstance(name, str)
-            or Path(name).name != name
-            or Path(name).suffix.lower() != ".css"
-            for name in css
-        ):
-            report.skipped.append((label, "css slot is not a list of css files"))
+    if not isinstance(css, list) or any(
+        not isinstance(name, str)
+        or Path(name).name != name
+        or Path(name).suffix.lower() != ".css"
+        for name in css
+    ):
+        report.skipped.append((label, "css slot is not a list of css files"))
+        return False
+    for name in css:
+        if f"css/{name}" not in staged:
+            report.skipped.append((label, f"css file not in bundle: {name}"))
             return False
-        for name in css:
-            if f"css/{name}" not in staged:
-                report.skipped.append((label, f"css file not in bundle: {name}"))
-                return False
     # Background is optional (CSS-only / gear-only themes exist). When a
     # file-backed slot is declared, its file must be inside the bundle.
     for slot in ("background", "gear", "cover"):

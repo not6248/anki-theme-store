@@ -335,6 +335,14 @@ def test_import_rejects_bad_css_slot(tmp_path, lib_dir):
     report = bundle.import_bundle(broken)
     assert report.imported == [] and len(report.skipped) == 1
 
+    # Falsy but wrong-typed values must also be rejected (not silently kept).
+    for bad in ("", {}, 0, None):
+        bad_pack = _rewrite_manifest(
+            pack, lambda m, _bad=bad: m["themes"][0]["assets"].update({"css": _bad})
+        )
+        bad_report = bundle.import_bundle(bad_pack)
+        assert bad_report.imported == [] and len(bad_report.skipped) == 1
+
     # CSS-declaring theme whose file is missing / escapes the folder.
     from theme_store import library
 
