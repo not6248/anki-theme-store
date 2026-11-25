@@ -216,7 +216,7 @@ def _import_entry(
         return
     if not _require_declared_files(label, assets, staged, report):
         return
-    target_id = _resolve_target_id(label, data, assets, staged, report)
+    target_id = _resolve_target_id(label, data, staged, report)
     if target_id is None:
         return  # already installed; skip recorded
     _install_staged_theme(target_id, label, data, assets, settings, staged, report)
@@ -271,7 +271,6 @@ def _require_declared_files(
 def _resolve_target_id(
     label: str,
     data: dict,
-    assets: dict,
     staged: dict[str, bytes],
     report: ImportReport,
 ) -> str | None:
@@ -284,13 +283,12 @@ def _resolve_target_id(
     raw_id = str(data.get("id") or data.get("name") or "theme")
     wanted_id = library.slugify(raw_id)
     incoming_version = _entry_version(data)
-    background = assets.get("background", "")
     existing = library.get_theme(wanted_id)
     if existing is None:
         if (library.LIBRARY_DIR / wanted_id).exists():
             return library._unique_id(wanted_id)
         return wanted_id
-    if _same_theme_content(existing, background, staged):
+    if _same_theme_content(existing, data.get("settings", {}), staged):
         report.skipped.append((label, "already installed"))
         return None
     if _parse_version(incoming_version) > _parse_version(existing.version):
@@ -306,18 +304,16 @@ def _entry_version(data: dict) -> str:
     return str(version) if isinstance(version, str) else "1.0"
 
 
-def _same_theme_content(existing, background: object, staged: dict[str, bytes]) -> bool:
-    """True when an installed theme already holds exactly the staged files."""
+def _same_theme_content(
+    existing, settings: object, staged: dict[str, bytes]
+) -> bool:
+    """True when an installed theme already holds exactly this content.
+
+    Compares every file plus settings — a theme that only differs in CSS,
+    gear icon, or opacity is NOT the same and must install as a new copy.
+    """
     try:
-        if background:
-            existing_bg = existing.background_path
-            bg_rel = f"{library.CATEGORY_BG}/{background}"
-            return (
-                existing_bg is not None
-                and _sha256_bytes(existing_bg.read_bytes())
-                == _sha256_bytes(staged[bg_rel])
-            )
-        return _same_files(existing.dir, staged)
+        return _same_files(existing.dir, staged) and existing.settings == settings
     except OSError:
         return False
 

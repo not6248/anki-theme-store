@@ -212,6 +212,41 @@ def test_import_same_id_new_content_gets_fresh_id(tmp_path, lib_dir):
     assert fresh.background_path.read_bytes() == (b"different-bytes")
 
 
+def test_import_same_background_new_css_installs_copy(tmp_path, lib_dir):
+    """Same background but edited CSS/gear must NOT be skipped as duplicate."""
+    from theme_store import library
+
+    theme = _make_theme(tmp_path)
+    library.add_css_file(theme.id, "reviewer")
+    (theme.dir / "css" / "reviewer.css").write_text("body { color: red; }")
+    pack = bundle.export_theme(theme.id, tmp_path / "p.atheme")
+    (theme.dir / "css" / "reviewer.css").write_text("body { color: blue; }")
+
+    report = bundle.import_bundle(pack)
+
+    assert len(report.imported) == 1
+    assert report.imported[0] != theme.id
+    assert report.skipped == []
+    fresh = library.get_theme(report.imported[0])
+    assert fresh is not None
+    assert "reviewer.css" in library.css_files(fresh)
+
+
+def test_import_same_files_new_settings_installs_copy(tmp_path, lib_dir):
+    """Same files but different settings (e.g. opacity) are not identical."""
+    from theme_store import library
+
+    theme = _make_theme(tmp_path)
+    pack = bundle.export_theme(theme.id, tmp_path / "p.atheme")
+    theme.settings["opacity"] = 0.2
+    library.save_theme(theme)
+
+    report = bundle.import_bundle(pack)
+
+    assert len(report.imported) == 1
+    assert report.imported[0] != theme.id
+
+
 def test_migration_chain_runs_in_order(tmp_path, lib_dir, monkeypatch):
     theme = _make_theme(tmp_path)
     pack = bundle.export_theme(theme.id, tmp_path / "p.atheme")
