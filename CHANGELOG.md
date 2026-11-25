@@ -2,7 +2,7 @@
 
 ## Unreleased
 - Library: ทุกแถวสูงเท่ากันแล้ว (`setUniformItemSizes`) + รูปย่อครอปกลางเป็นจตุรัส 48px ไม่ยืดตามรูป (cover > background)
-- Gear icon ต่อ theme: `Set Gear...`/`Clear` + preview ใน tab Background, ฉีด `img.gears { content: url(...) }` เมื่อ theme นั้น active; เก็บแบบ filename-only ใน `gear/`
+- Gear icon ต่อ theme: `Set Gear...`/`Clear` + preview ใน tab Images, ฉีด `img.gears { content: url(...) }` เมื่อ theme นั้น active; เก็บแบบ filename-only ใน `gear/`
 - Library: รูปย่อต่อแถว (cover > background) ด้วย `QIcon`, Detail preview ใช้ cover ก่อนแล้วค่อย fallback background
 - Import: รองรับ theme ไม่มี background (gear-only / CSS-only), เช็คว่าไฟล์ `gear`/`cover` ที่ประกาศต้องอยู่ใน bundle; `css_enabled` ถือเป็น setting ที่รู้จักแล้ว
 - หน้าต่าง Rename: ใช้ dialog ของ addon (ไม่ใช่ getText ของ Anki) — ล็อกความสูง ปรับได้เฉพาะความกว้าง, จำกัดชื่อ 60 ตัวอักษรในช่องกรอก, และเป็น modal ของหน้าต่าง Theme Store (คลิกข้างหลังมาบังไม่ได้)

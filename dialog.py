@@ -431,7 +431,7 @@ class SettingsDialog(QDialog):
         bg_layout.setContentsMargins(PAD, PAD, PAD, PAD)
         bg_layout.setSpacing(GAP)
         bg_tab.setLayout(bg_layout)
-        bg_layout.addWidget(QLabel("Preview"))
+        bg_layout.addWidget(QLabel("Background"))
         self.preview = QLabel()
         self.preview.setMinimumSize(PREVIEW_W, PREVIEW_H)
         self.preview.setAlignment(
@@ -478,7 +478,7 @@ class SettingsDialog(QDialog):
         # Keep the background controls grouped at the top; extra height (a
         # tall window) becomes empty space below, not gaps between widgets.
         bg_layout.addStretch(1)
-        self.tabs.addTab(bg_tab, "Background")
+        self.tabs.addTab(bg_tab, "Images")
 
         css_tab = QDialog()
         css_layout = QVBoxLayout()
