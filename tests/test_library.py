@@ -318,6 +318,33 @@ def test_clone_theme_unknown_returns_none(lib_dir, addon_mgr):
     assert library.clone_theme("ghost") is None
 
 
+def test_clone_theme_with_custom_name(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme_from_image(_make_src(tmp_path, "A.png", b"a"))
+
+    clone = library.clone_theme(theme.id, name="  My Copy  ")
+
+    assert clone is not None
+    assert clone.name == "My Copy"
+    assert clone.id != theme.id
+
+
+def test_clone_theme_blank_name_returns_none(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme_from_image(_make_src(tmp_path, "A.png", b"a"))
+
+    assert library.clone_theme(theme.id, name="   ") is None
+    assert len(library.list_themes()) == 1  # nothing created
+
+
+def test_clone_theme_custom_name_uniquified(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme_from_image(_make_src(tmp_path, "A.png", b"a"))
+    library.create_theme("Taken")
+
+    clone = library.clone_theme(theme.id, name="Taken")
+
+    assert clone is not None
+    assert clone.name == "Taken 2"
+
+
 def test_clone_name_respects_length_cap(lib_dir, addon_mgr):
     from theme_store.const import MAX_NAME_LEN
 

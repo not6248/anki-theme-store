@@ -288,13 +288,16 @@ def rename_theme_to(theme_id: str, new_name: str):
     return renamed
 
 
-def clone_theme(theme_id: str):
-    """Duplicate a theme package (new id, name "<name> copy").
+def clone_theme(theme_id: str, name: str | None = None):
+    """Duplicate a theme package (asks the caller for the name).
 
     Non-destructive: never overwrites, the original stays untouched and
-    the clone is not activated.
+    the clone is not activated. A blank name notifies and aborts.
     """
-    clone = library.clone_theme(theme_id)
+    if isinstance(name, str) and not name.strip():
+        showInfo("Name cannot be empty", parent=_ui_parent())
+        return None
+    clone = library.clone_theme(theme_id, name=name)
     if clone is None:
         if library.get_theme(theme_id) is not None:
             showInfo("Could not duplicate theme", parent=_ui_parent())

@@ -256,19 +256,26 @@ def _unique_display_name(base: str) -> str:
     return candidate
 
 
-def clone_theme(theme_id: str) -> Theme | None:
+def clone_theme(theme_id: str, name: str | None = None) -> Theme | None:
     """Duplicate a theme package under a fresh id ("<name> copy").
 
     Copies the whole folder (background, CSS, future slots) and rewrites
     only id/name in the manifest, so unknown keys stay intact.
     The clone is NOT activated. Never overwrites: ids/names are uniquified.
+    Pass `name` to suggest the display name (blank returns None).
     """
     theme = get_theme(theme_id)
     if theme is None:
         return None
     LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
     new_id = _unique_id(f"{slugify(theme.name)}-copy")
-    name = _unique_display_name(f"{theme.name} copy")
+    if name is None:
+        new_name = _unique_display_name(f"{theme.name} copy")
+    else:
+        text = (name or "").strip()
+        if not text:
+            return None
+        new_name = _unique_display_name(text)
     folder = LIBRARY_DIR / new_id
     shutil.copytree(
         theme.dir, folder, ignore=shutil.ignore_patterns(".*")
@@ -280,7 +287,7 @@ def clone_theme(theme_id: str) -> Theme | None:
         data = {}
     if not isinstance(data, dict):
         data = {}
-    data.update({"id": new_id, "name": name})
+    data.update({"id": new_id, "name": new_name})
     try:
         manifest.write_text(
             json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8"

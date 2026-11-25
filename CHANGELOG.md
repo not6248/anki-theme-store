@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Duplicate: เปิดช่องตั้งชื่อก่อนก็อป (ตั้งต้น `<ชื่อเดิม> copy`) แทนก็อปเงียบๆ
 - Library: ย้ายปุ่มทั้งหมดไปคอลัมน์ขวา รายชื่อ theme อยู่ซ้าย
 - Images tab: Background/Gear ใช้ layout เดียวกัน — Enable checkbox รายรูป, ปุ่ม `[Set... | Clear]` คู่ขนาดเท่ากัน, preview ขนาดคงที่; ปิด Enable เก็บไฟล์ไว้แต่ไม่แสดงผล (Opacity ใช้ได้เฉพาะตอนเปิด), Clear ถามยืนยันก่อนลบไฟล์ทิ้ง; เลือกรูปใหม่ = กลับมา Enable ให้เอง
 - Gear: ยกเลิก `filter: invert` ของ Anki ใน night mode ไอคอนที่ใส่จะไม่โดนกลับสีแล้ว

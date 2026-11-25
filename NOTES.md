@@ -11,8 +11,8 @@
 - เหตุผล: เก็บงานเล็กตัดรำคาญก่อน (6, 10), แล้วปลดล็อกทางเดินหลัก (3) ก่อนเร่งความเร็ว (1), ของสวย (9, 2) ไว้หลังทางเดินนิ่ง, ของระบบ (7→8, 4) ไว้ตอนจะแชร์จริง, donate หลังสุด
 
 ## 1. Clone theme [P1 - ทำแล้ว]
-- ทำแล้ว: ปุ่ม `Duplicate` บนหน้า Library (`library.clone_theme` + `actions.clone_theme`)
-- ก็อปทั้งโฟลเดอร์ (bg/css/preview/slot อนาคต) -> id ใหม่ `<id>-copy`, ชื่อ `<ชื่อ> copy` (ซ้ำเป็น `copy 2`)
+- ทำแล้ว: ปุ่ม `Duplicate` บนหน้า Library เปิดช่องตั้งชื่อก่อน (ตั้งต้น `<ชื่อเดิม> copy`) แล้วค่อยก็อป (`library.clone_theme` + `actions.clone_theme`)
+- ก็อปทั้งโฟลเดอร์ (bg/css/preview/slot อนาคต) -> id ใหม่ `<id>-copy`, ชื่อตามที่ตั้ง (ซ้ำโดนเติม `2` ให้)
 - ไม่ทับของเดิม, ไม่ auto-apply, เขียน manifest ใหม่เฉพาะ id/name (key แปลกๆ คงไว้)
 
 ## 2. Custom gear icon [P2 - ทำแล้ว]

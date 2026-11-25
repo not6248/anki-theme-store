@@ -917,7 +917,15 @@ class SettingsDialog(QDialog):
         theme_id = self._selected_id()
         if not theme_id:
             return
-        clone = self._run_modal(actions.clone_theme, theme_id)
+        theme = library.get_theme(theme_id)
+        if theme is None:
+            return
+        editor = TextInputDialog(
+            self, "Duplicate Theme", "New theme name:", f"{theme.name} copy"
+        )
+        if not editor.exec():
+            return
+        clone = self._run_modal(actions.clone_theme, theme_id, editor.value())
         if clone is not None:
             self.refresh_library()
             self._select_theme(clone.id)

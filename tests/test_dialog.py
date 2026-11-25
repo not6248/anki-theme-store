@@ -1125,6 +1125,65 @@ def test_duplicate_button_disabled_on_default_row(addon_mgr, fake_qt, lib_dir):
     assert dlg.btn_duplicate.isEnabled() is False
 
 
+def test_duplicate_button_prefills_name_and_creates(
+    addon_mgr, fake_qt, lib_dir, monkeypatch
+):
+    from theme_store import library
+
+    created = {}
+
+    class FakeNameDialog:
+        def __init__(self, parent, title, label, initial="", max_length=60):
+            created["parent"] = parent
+            created["initial"] = initial
+
+        def exec(self):
+            return 1
+
+        def value(self):
+            return "B copy edited"
+
+    monkeypatch.setattr(dialog, "TextInputDialog", FakeNameDialog)
+    monkeypatch.setattr(actions, "redraw", lambda: None)
+    monkeypatch.setattr(actions, "showInfo", lambda *a, **k: None)
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+    dlg.theme_list.setCurrentRow(1)
+
+    dlg.btn_duplicate.clicked.emit()
+
+    assert created["parent"] is dlg  # owned by the settings window
+    assert created["initial"] == "B copy"
+    rows = cast(FakeList, dlg.theme_list).rows
+    assert rows[1:] == ["B", "B copy edited"]
+    assert dlg._selected_id() != ""
+
+
+def test_duplicate_button_cancel_creates_nothing(
+    addon_mgr, fake_qt, lib_dir, monkeypatch
+):
+    from theme_store import library
+
+    class CancelNameDialog:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def exec(self):
+            return 0
+
+        def value(self):
+            return "Should not save"
+
+    monkeypatch.setattr(dialog, "TextInputDialog", CancelNameDialog)
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+    dlg.theme_list.setCurrentRow(1)
+
+    dlg.btn_duplicate.clicked.emit()
+
+    assert len(library.list_themes()) == 1  # only B
+
+
 def test_export_button_exports_selected(addon_mgr, fake_qt, lib_dir, monkeypatch):
     called = []
     monkeypatch.setattr(

@@ -615,6 +615,27 @@ def test_clone_theme_unknown_is_silent(addon_mgr, lib_dir, monkeypatch):
     assert noticed == []
 
 
+def test_clone_theme_with_name_notifies(addon_mgr, lib_dir, monkeypatch):
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    noticed = []
+    monkeypatch.setattr(actions, "showInfo", lambda msg, parent=None: noticed.append(msg))
+
+    clone = actions.clone_theme(theme.id, "Special")
+
+    assert clone is not None and clone.name == "Special"
+    assert noticed == ["Duplicated as 'Special'"]
+
+
+def test_clone_theme_blank_name_notifies(addon_mgr, lib_dir, monkeypatch):
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    noticed = []
+    monkeypatch.setattr(actions, "showInfo", lambda msg, parent=None: noticed.append(msg))
+
+    assert actions.clone_theme(theme.id, "   ") is None
+    assert len(noticed) == 1
+    assert len(library.list_themes()) == 1  # nothing created
+
+
 def test_set_theme_gear_copies_and_redraws(addon_mgr, lib_dir, monkeypatch, tmp_path):
     theme = _make_theme(lib_dir, "a.png", name="A")
     library.set_active_id(theme.id)
