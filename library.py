@@ -192,6 +192,14 @@ def _read_theme(folder: Path) -> Theme | None:
         value = assets.get(slot, "")
         if value and _safe_filename(str(value)) is None:
             return None
+    css = assets.get("css", [])
+    if not isinstance(css, list) or any(
+        not isinstance(name, str)
+        or _safe_filename(name) is None
+        or Path(name).suffix.lower() != ".css"
+        for name in css
+    ):
+        return None
     settings = data.get("settings", {})
     version = data.get("version", "1.0")
     created_by = data.get("created_by", "")

@@ -578,3 +578,14 @@ def test_theme_version_defaults_when_missing(lib_dir, tmp_path, addon_mgr):
     assert stored is not None
     assert stored.version == "1.0"
     assert stored.created_by == ""
+
+
+def test_unsafe_css_slot_rejects_theme(lib_dir, addon_mgr):
+    theme = library.create_theme("X")
+    manifest = theme.dir / "theme.json"
+    for bad_css in ("reviewer.css", ["../evil.css"], ["evil.png"], [123]):
+        data = json.loads(manifest.read_text())
+        data["assets"]["css"] = bad_css
+        manifest.write_text(json.dumps(data))
+        assert library.get_theme(theme.id) is None
+        assert theme.id not in [t.id for t in library.list_themes()]
