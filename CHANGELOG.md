@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Library: ปุ่ม `Duplicate` — ก็อป theme ที่เลือกทั้งโฟลเดอร์ (bg/css/slot อื่น) เป็น id ใหม่ ชื่อ `<ชื่อเดิม> copy` (ซ้ำอีกเป็น `copy 2`), ไม่ทับของเดิมและไม่ auto-apply
 - Library: กด `Apply` ที่แถว `Default` = ล้างกลับพื้นหลังปกติ (เท่ากับ `Restore Default`); ปุ่มดับเมื่ออยู่ Default อยู่แล้ว
 - `Set Background...`: ไฟล์ >15MB โชว์คำเตือน (เก็บ original ไม่ย่อ/ไม่แปลง)
 

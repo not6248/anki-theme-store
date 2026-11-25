@@ -192,6 +192,52 @@ def rename_theme(theme_id: str, new_name: str) -> Theme | None:
     return theme
 
 
+def _unique_display_name(base: str) -> str:
+    """Return a display name no installed theme is using yet."""
+    names = {t.name for t in list_themes()}
+    candidate = base
+    i = 2
+    while candidate in names:
+        candidate = f"{base} {i}"
+        i += 1
+    return candidate
+
+
+def clone_theme(theme_id: str) -> Theme | None:
+    """Duplicate a theme package under a fresh id ("<name> copy").
+
+    Copies the whole folder (background, CSS, future slots) and rewrites
+    only id/name in the manifest, so unknown keys stay intact.
+    The clone is NOT activated. Never overwrites: ids/names are uniquified.
+    """
+    theme = get_theme(theme_id)
+    if theme is None:
+        return None
+    LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
+    new_id = _unique_id(f"{slugify(theme.name)}-copy")
+    name = _unique_display_name(f"{theme.name} copy")
+    folder = LIBRARY_DIR / new_id
+    shutil.copytree(
+        theme.dir, folder, ignore=shutil.ignore_patterns(".*")
+    )
+    manifest = folder / THEME_JSON
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    data.update({"id": new_id, "name": name})
+    try:
+        manifest.write_text(
+            json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+    except OSError:
+        shutil.rmtree(folder, ignore_errors=True)
+        return None
+    return get_theme(new_id)
+
+
 def get_active_id() -> str:
     return (config_store.get_cfg().get("active_theme") or "").strip()
 

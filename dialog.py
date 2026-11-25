@@ -109,10 +109,11 @@ class SettingsDialog(QDialog):
         self.btn_add = QPushButton("Add Theme...")
         self.btn_customize = QPushButton("Customize...")
         self.btn_apply_list = QPushButton("Apply")
+        self.btn_duplicate = QPushButton("Duplicate")
         self.btn_rename = QPushButton("Rename...")
         self.btn_delete = QPushButton("Delete")
         for button in (self.btn_add, self.btn_customize, self.btn_apply_list,
-                       self.btn_rename, self.btn_delete):
+                       self.btn_duplicate, self.btn_rename, self.btn_delete):
             row1.addWidget(button)
 
         row2 = QHBoxLayout()
@@ -133,6 +134,7 @@ class SettingsDialog(QDialog):
         self.btn_add.clicked.connect(self._on_add)
         self.btn_customize.clicked.connect(self._on_customize)
         self.btn_apply_list.clicked.connect(self._on_apply_selected)
+        self.btn_duplicate.clicked.connect(self._on_duplicate)
         self.btn_rename.clicked.connect(self._on_rename)
         self.btn_delete.clicked.connect(self._on_delete)
         self.btn_restore.clicked.connect(self._on_restore)
@@ -156,6 +158,7 @@ class SettingsDialog(QDialog):
         self.btn_customize.setEnabled(has_theme)
         self.btn_export.setEnabled(has_theme)
         self.btn_rename.setEnabled(has_theme)
+        self.btn_duplicate.setEnabled(has_theme)
         if self.theme_list.currentRow() == 0:
             # NOTES #6: Default row — Apply = Restore Default.
             # Enabled only when something is active (otherwise nothing to do).
@@ -470,6 +473,23 @@ class SettingsDialog(QDialog):
         theme_id = self._selected_id()
         if theme_id and actions.rename_theme(theme_id) is not None:
             self.refresh_library()
+
+    def _on_duplicate(self) -> None:
+        theme_id = self._selected_id()
+        if not theme_id:
+            return
+        clone = actions.clone_theme(theme_id)
+        if clone is not None:
+            self.refresh_library()
+            self._select_theme(clone.id)
+
+    def _select_theme(self, theme_id: str) -> None:
+        """Select a theme's row (without firing navigation)."""
+        try:
+            row = [t.id for t in self._themes].index(theme_id) + 1
+        except ValueError:
+            return
+        self.theme_list.setCurrentRow(row)
 
     def _on_delete(self) -> None:
         theme_id = self._selected_id()

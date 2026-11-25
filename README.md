@@ -20,7 +20,7 @@ ln -s "$PWD/theme_store" ~/anki-sandbox/data/addons21/theme_store
 `Tools > Theme Store...` เปิดหน้าต่างแยกทันที (ไม่มีเมนูย่อยแล้ว):
 
 **หน้า Library (นอก)** — รายชื่อ theme (`●` = กำลังใช้อยู่): **คลิก = เลือกเฉยๆ** (เปิดปุ่ม Delete/Customize/Apply/Export) ยังไม่ทำอะไรทั้งนั้น, ดับเบิลคลิก/`Customize...` ถึงเข้าหน้าใน:
-- ปุ่ม `Add Theme...` (ตั้งชื่อแล้วสร้างห่อเปล่า) / `Delete` / `Apply` (ใช้ theme ที่เลือก — ถ้าเลือกแถว `Default` คือล้างกลับเป็นพื้นหลังปกติเหมือน `Restore Default`) / `Rename...` / `Restore Default` / `Open Folder` / `Close`
+- ปุ่ม `Add Theme...` (ตั้งชื่อแล้วสร้างห่อเปล่า) / `Duplicate` (ก็อป theme ที่เลือกเป็นชุดใหม่ `<ชื่อ> copy` — ไม่ทับของเดิม, ไม่ auto-apply) / `Delete` / `Apply` (ใช้ theme ที่เลือก — ถ้าเลือกแถว `Default` คือล้างกลับเป็นพื้นหลังปกติเหมือน `Restore Default`) / `Rename...` / `Restore Default` / `Open Folder` / `Close`
 - ปุ่ม `Export...` / `Import...` — แชร์ theme เป็นไฟล์ `.atheme` (ดูหัวข้อ Import / Export)
 
 **หน้า Theme (ใน)** — เปิดมาหน้านี้ก่อนถ้ามี theme ใช้อยู่, ปุ่ม `‹ Themes` กลับออกไป:

@@ -10,9 +10,10 @@
 - P4 (ทีหลังสุด): 5. Donate
 - เหตุผล: เก็บงานเล็กตัดรำคาญก่อน (6, 10), แล้วปลดล็อกทางเดินหลัก (3) ก่อนเร่งความเร็ว (1), ของสวย (9, 2) ไว้หลังทางเดินนิ่ง, ของระบบ (7→8, 4) ไว้ตอนจะแชร์จริง, donate หลังสุด
 
-## 1. Clone theme [P1]
-- ปุ่ม Duplicate บน theme ที่เลือก → ก็อปทั้งโฟลเดอร์เป็น id ใหม่ (ใช้ `unique_dest_name` แนวเดียวกับรูป)
-- ห้าม clone ทับตัวเดิม, ชื่อตั้งต้น = `"<ชื่อเดิม> copy"`
+## 1. Clone theme [P1 - ทำแล้ว]
+- ทำแล้ว: ปุ่ม `Duplicate` บนหน้า Library (`library.clone_theme` + `actions.clone_theme`)
+- ก็อปทั้งโฟลเดอร์ (bg/css/preview/slot อนาคต) -> id ใหม่ `<id>-copy`, ชื่อ `<ชื่อ> copy` (ซ้ำเป็น `copy 2`)
+- ไม่ทับของเดิม, ไม่ auto-apply, เขียน manifest ใหม่เฉพาะ id/name (key แปลกๆ คงไว้)
 
 ## 2. Custom gear icon [P2]
 - slot ใหม่ `gear` -> โฟลเดอร์ `gear/` (แทนที่ icon ฟันเฟืองหน้า deck list)

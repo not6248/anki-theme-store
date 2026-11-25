@@ -264,3 +264,43 @@ def test_rename_theme_changes_display_name_only(lib_dir, tmp_path, addon_mgr):
     assert stored is not None and stored.name == "New Name"
     assert library.rename_theme(theme.id, "   ") is None
     assert library.rename_theme("ghost", "X") is None
+
+
+def test_clone_theme_copies_package(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme_from_image(_make_src(tmp_path, "Sunset.jpg", b"img"))
+    library.add_css_file(theme.id, "reviewer")
+    (theme.dir / "css" / "reviewer.css").write_text("body { color: red; }")
+    library.set_active_id(theme.id)
+
+    clone = library.clone_theme(theme.id)
+
+    assert clone is not None
+    assert clone.id == "sunset-copy"
+    assert clone.name == "Sunset copy"
+    assert clone.id != theme.id
+    assert clone.background_path is not None
+    assert clone.background_path.read_bytes() == b"img"
+    assert (clone.dir / "css" / "reviewer.css").read_text() == "body { color: red; }"
+    assert clone.assets["css"] == ["reviewer.css"]
+    # original untouched and still active; clone is not auto-activated
+    assert (theme.dir / "bg" / "Sunset.jpg").exists()
+    assert library.get_active_id() == theme.id
+    # independent copies: editing the clone does not touch the original
+    (clone.dir / "css" / "reviewer.css").write_text("clone only")
+    assert (theme.dir / "css" / "reviewer.css").read_text() == "body { color: red; }"
+
+
+def test_clone_theme_never_overwrites(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme_from_image(_make_src(tmp_path, "A.png", b"a"))
+
+    first = library.clone_theme(theme.id)
+    second = library.clone_theme(theme.id)
+
+    assert first is not None and second is not None
+    assert (first.id, first.name) == ("a-copy", "A copy")
+    assert (second.id, second.name) == ("a-copy-2", "A copy 2")
+    assert theme.id == "a"  # original id unchanged
+
+
+def test_clone_theme_unknown_returns_none(lib_dir, addon_mgr):
+    assert library.clone_theme("ghost") is None

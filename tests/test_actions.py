@@ -531,3 +531,22 @@ def test_rename_theme_cancel_or_blank(addon_mgr, lib_dir, monkeypatch):
     assert actions.rename_theme("ghost") is None
     unchanged = library.get_theme(theme.id)
     assert unchanged is not None and unchanged.name == "A"  # unchanged
+
+
+def test_clone_theme_notifies(addon_mgr, lib_dir, monkeypatch):
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    noticed = []
+    monkeypatch.setattr(actions, "showInfo", lambda msg, parent=None: noticed.append(msg))
+
+    clone = actions.clone_theme(theme.id)
+
+    assert clone is not None and clone.name == "A copy"
+    assert noticed == ["Duplicated as 'A copy'"]
+
+
+def test_clone_theme_unknown_is_silent(addon_mgr, lib_dir, monkeypatch):
+    noticed = []
+    monkeypatch.setattr(actions, "showInfo", lambda msg, parent=None: noticed.append(msg))
+
+    assert actions.clone_theme("ghost") is None
+    assert noticed == []

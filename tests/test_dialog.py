@@ -606,6 +606,37 @@ def test_rename_button_updates_name(addon_mgr, fake_qt, lib_dir, monkeypatch):
     assert cast(FakeList, dlg.theme_list).rows[1] == "Renamed"
 
 
+def test_duplicate_button_creates_and_selects_clone(
+    addon_mgr, fake_qt, lib_dir, monkeypatch
+):
+    from theme_store import library
+
+    monkeypatch.setattr(actions, "redraw", lambda: None)
+    monkeypatch.setattr(actions, "showInfo", lambda *a, **k: None)
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+    dlg.theme_list.setCurrentRow(1)
+    assert dlg.btn_duplicate.isEnabled() is True
+
+    dlg.btn_duplicate.clicked.emit()
+
+    rows = cast(FakeList, dlg.theme_list).rows
+    assert rows[1:] == ["B", "B copy"]
+    assert dlg.theme_list.currentRow() == 2  # clone selected
+    assert dlg._selected_id() == "b-copy"
+    assert library.get_active_id() == ""  # clone not applied
+
+
+def test_duplicate_button_disabled_on_default_row(addon_mgr, fake_qt, lib_dir):
+    from theme_store import library
+
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+    dlg.theme_list.setCurrentRow(0)
+
+    assert dlg.btn_duplicate.isEnabled() is False
+
+
 def test_export_button_exports_selected(addon_mgr, fake_qt, lib_dir, monkeypatch):
     called = []
     monkeypatch.setattr(

@@ -180,6 +180,21 @@ def rename_theme(theme_id: str):
     return renamed
 
 
+def clone_theme(theme_id: str):
+    """Duplicate a theme package (new id, name "<name> copy").
+
+    Non-destructive: never overwrites, the original stays untouched and
+    the clone is not activated.
+    """
+    clone = library.clone_theme(theme_id)
+    if clone is None:
+        if library.get_theme(theme_id) is not None:
+            showInfo("Could not duplicate theme", parent=mw)
+        return None
+    showInfo(f"Duplicated as '{clone.name}'", parent=mw)
+    return clone
+
+
 def open_settings_window():
     """Open the standalone settings window (lazy import: dialog uses us)."""
     from . import dialog as _dialog
