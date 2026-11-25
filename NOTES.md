@@ -37,3 +37,16 @@
 - กด New Theme แล้วถามก่อน: สร้างจาก **ว่างเปล่า (Default)** หรือ **ก๊อปจาก Default Addon**
 - เผื่ออนาคตมี base เพิ่ม (ตั้งชื่ออื่นได้) — ออกแบบ dropdown ไว้ ไม่ hardcode 2 ค่า
 - เพิ่ม tab/ปุ่ม Settings สำหรับค่าเริ่มต้นพวกนี้ (เช่น "สร้างแล้วถามทุกครั้ง" vs "สร้างจาก xx เลย") คาดว่า setting อื่นๆ จะตามมาอีก
+
+## 9. Thumbnail / ปก theme (optional)
+- ใช้ slot `cover` -> โฟลเดอร์ `preview/` (มีใน `SLOT_DIRS` แล้ว, ยังไม่มี UI)
+- กติกาเดียวกับ slot อื่น: เก็บแบบ filename-only, ไม่บังคับมีก็ได้
+- ลำดับโชว์: `cover` (ถ้ามี) -> `background` (fallback) -> placeholder (CSS-only / ยังไม่มีรูป)
+- ใช้ที่: รูปเล็กในหน้า Library + รูปใหญ่ในหน้า Detail (ตอนนี้ Detail ย่อจาก background ตรงๆ ไปก่อน)
+- UI ที่ต้องเพิ่ม (ยังไม่ทำ): `Set Cover...` / `Clear` ในหน้า Detail, export/import ห่อไฟล์ใน `preview/` ไปด้วย (export ปัจจุบันห่อทั้งโฟลเดอร์อยู่แล้ว)
+- เผื่อคนทำปก / ภาพรวม theme (เช่น theme CSS-only ไม่มี bg, หรืออยากทำปกแยกจาก bg จริง)
+
+## 10. แจ้งเตือนไฟล์ใหญ่ (ไม่ย่อ / ไม่แปลง)
+- มติ: เก็บ original ตรงๆ ไม่ย่อ ไม่แปลง webp (กันเสีย quality, GIF ตาย, SVG พัง, ไม่อยากลาก Pillow มาเป็น dep)
+- แค่เตือนตอน `Set Background...` ถ้าไฟล์ > **15MB**: แจ้งว่าเปลืองที่ + Export (`.atheme`) ใหญ่ + อาจหน่วง แต่ให้ไปต่อได้ (warn-only, ไม่บล็อก)
+- เกณฑ์ 15MB มาจาก bundle guard (`MAX_TOTAL_BYTES 200MB`) — 1 รูปไม่ควรเกิน ~1/10 ของเพดาน
