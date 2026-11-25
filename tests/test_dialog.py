@@ -163,6 +163,7 @@ class FakeList:
         self._row = -1
         self._blocked = False
         self.icon_size = None
+        self.uniform_sizes = False
         self.currentRowChanged = FakeSignal()
         self.itemDoubleClicked = FakeSignal()
 
@@ -181,6 +182,9 @@ class FakeList:
 
     def setIconSize(self, size):
         self.icon_size = size
+
+    def setUniformItemSizes(self, uniform):
+        self.uniform_sizes = bool(uniform)
 
     def blockSignals(self, block):
         self._blocked = block
@@ -434,19 +438,41 @@ class FakeButton:
 
 
 class FakePixmap:
-    def __init__(self, path=""):
+    def __init__(self, path="", w=100, h=60):
         self.path = path
+        self._w = w
+        self._h = h
 
     def isNull(self):
         return False
 
+    def width(self):
+        return self._w
+
+    def height(self):
+        return self._h
+
+    def copy(self, x, y, w, h):
+        cropped = FakePixmap(self.path, w, h)
+        cropped.copied_from = (x, y, w, h)
+        return cropped
+
     def scaled(self, w, h, aspect, mode):
         self.scaled_args = (w, h, aspect, mode)
-        return self
+        # Simulate Qt fill behaviour for the expanding mode.
+        if aspect == "expanding":
+            scale = max(w / self._w, h / self._h)
+            out = FakePixmap(self.path, int(self._w * scale), int(self._h * scale))
+        else:
+            scale = min(w / self._w, h / self._h)
+            out = FakePixmap(self.path, int(self._w * scale), int(self._h * scale))
+        out.scaled_args = (w, h, aspect, mode)
+        return out
 
 
 class FakeAspect:
     KeepAspectRatio = "keep"
+    KeepAspectRatioByExpanding = "expanding"
 
 
 class FakeTransform:
@@ -1361,8 +1387,12 @@ def test_library_list_shows_thumbnails(addon_mgr, fake_qt, lib_dir):
     dlg = dialog.show_settings()
 
     assert cast(FakeList, dlg.theme_list).icon_size is not None
+    assert cast(FakeList, dlg.theme_list).uniform_sizes is True
     item = cast(FakeList, dlg.theme_list).item(1)
     assert item is not None and item.icon is not None  # from background
+    # Square thumb: always THUMB_SIZE x THUMB_SIZE regardless of source shape.
+    assert item.icon.pixmap.width() == dialog.THUMB_SIZE
+    assert item.icon.pixmap.height() == dialog.THUMB_SIZE
 
 
 def test_library_list_without_background_has_no_icon(
@@ -1433,3 +1463,55 @@ def test_clear_gear_button_removes_icon(addon_mgr, fake_qt, lib_dir, monkeypatch
 
     assert library.get_theme(theme.id).gear_path is None
     assert "(default gear)" in cast(FakeLabel, dlg.gear_preview).text
+
+
+def test_library_rows_have_uniform_height(addon_mgr, fake_qt, tmp_path, monkeypatch):
+    """Rows stay the same height no matter the image shape."""
+    from theme_store import library
+
+    d = tmp_path / "library"
+    d.mkdir()
+    monkeypatch.setattr(library, "LIBRARY_DIR", d)
+    for name in ("tall.png", "wide.png"):
+        src = tmp_path / name
+        src.write_bytes(b"x")
+        library.create_theme_from_image(src, name=name)
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+
+    lst = cast(FakeList, dlg.theme_list)
+    assert lst.uniform_sizes is True
+    icons = [lst.item(i).icon for i in (1, 2)]
+    assert all(ic is not None for ic in icons)
+    sizes = {(ic.pixmap.width(), ic.pixmap.height()) for ic in icons}
+    assert sizes == {(dialog.THUMB_SIZE, dialog.THUMB_SIZE)}
+
+
+def test_square_thumb_center_crops(fake_qt):
+    # Use the dialog helper directly with the fake pixmap class.
+    from theme_store.dialog import _square_thumb
+
+    class P:
+        def __init__(self, w, h):
+            self._w, self._h = w, h
+
+        def scaled(self, w, h, aspect, mode):
+            assert aspect == "expanding"
+            scale = max(w / self._w, h / self._h)
+            return P(int(self._w * scale), int(self._h * scale))
+
+        def width(self):
+            return self._w
+
+        def height(self):
+            return self._h
+
+        def copy(self, x, y, w, h):
+            self.copied = (x, y, w, h)
+            out = P(w, h)
+            return out
+
+    thumb = _square_thumb(P(60, 120), 48)  # tall image
+    assert (thumb.width(), thumb.height()) == (48, 48)
+    thumb2 = _square_thumb(P(120, 60), 48)  # wide image
+    assert (thumb2.width(), thumb2.height()) == (48, 48)

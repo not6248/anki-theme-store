@@ -201,6 +201,31 @@ class TextInputDialog(QDialog):
         return self.edit.text()
 
 
+def _square_thumb(pixmap: QPixmap, size: int) -> QPixmap:
+    """Fill a size x size square from pixmap (center-crop, no distortion).
+
+    Falls back to a plain aspect-fit scale when the Qt build lacks
+    KeepAspectRatioByExpanding / copy (e.g. very old fakes).
+    """
+    try:
+        filled = pixmap.scaled(
+            size,
+            size,
+            Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        w = filled.width()
+        h = filled.height()
+        return filled.copy(max(0, (w - size) // 2), max(0, (h - size) // 2), size, size)
+    except Exception:
+        return pixmap.scaled(
+            size,
+            size,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+
+
 class SettingsDialog(QDialog):
     """Theme Store window: library list outside, theme detail inside."""
 
@@ -299,6 +324,11 @@ class SettingsDialog(QDialog):
         )
         try:
             self.theme_list.setIconSize(QSize(THUMB_SIZE, THUMB_SIZE))
+        except Exception:
+            pass
+        # Fixed row height: don't let portrait/landscape images stretch rows.
+        try:
+            self.theme_list.setUniformItemSizes(True)
         except Exception:
             pass
         right.addWidget(self.theme_list, 1)
@@ -572,7 +602,7 @@ class SettingsDialog(QDialog):
         self._on_library_row_changed()
 
     def _update_library_icons(self) -> None:
-        """NOTES #9 shortcut: thumbnail from cover > background, no files."""
+        """NOTES #9 shortcut: uniform square thumbs (cover > background)."""
         for row, theme in enumerate(self._themes, start=1):
             img = theme.display_image_path
             if img is None:
@@ -584,12 +614,7 @@ class SettingsDialog(QDialog):
             if pixmap.isNull():
                 continue
             try:
-                thumb = pixmap.scaled(
-                    THUMB_SIZE,
-                    THUMB_SIZE,
-                    Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.SmoothTransformation,
-                )
+                thumb = _square_thumb(pixmap, THUMB_SIZE)
                 item = self.theme_list.item(row)
                 if item is not None:
                     item.setIcon(QIcon(thumb))
