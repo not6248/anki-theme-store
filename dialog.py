@@ -902,6 +902,7 @@ class SettingsDialog(QDialog):
             Path(path).write_text(text, encoding="utf-8")
         except OSError:
             return
+        actions.redraw()
         self.refresh_css_list()
 
     def _on_css_delete(self) -> None:

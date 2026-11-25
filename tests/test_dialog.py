@@ -1424,12 +1424,15 @@ def test_css_edit_creates_file_and_saves(addon_mgr, fake_qt, lib_dir, monkeypatc
     monkeypatch.setattr(dialog, "CssEditorDialog", FakeEditor)
     dlg, theme = _open_css(addon_mgr, fake_qt, lib_dir)
     dlg.css_list.setCurrentRow(3)  # reviewer
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
 
     dlg.btn_css_edit.clicked.emit()
 
     assert created["title"] == "reviewer.css"
     assert "reviewer" in created["initial"]  # starter template
     created["on_save"]("body { color: red; }")
+    assert redrawn == [True]
     assert (theme.dir / "css" / "reviewer.css").read_text() == "body { color: red; }"
     stored = library.get_theme(theme.id)
     assert stored is not None
