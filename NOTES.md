@@ -15,9 +15,10 @@
 - ก็อปทั้งโฟลเดอร์ (bg/css/preview/slot อนาคต) -> id ใหม่ `<id>-copy`, ชื่อ `<ชื่อ> copy` (ซ้ำเป็น `copy 2`)
 - ไม่ทับของเดิม, ไม่ auto-apply, เขียน manifest ใหม่เฉพาะ id/name (key แปลกๆ คงไว้)
 
-## 2. Custom gear icon [P2]
-- slot ใหม่ `gear` -> โฟลเดอร์ `gear/` (แทนที่ icon ฟันเฟืองหน้า deck list)
-- เก็บ path แบบ filename-only เหมือน slot อื่น, preview ใน dialog ได้เลย
+## 2. Custom gear icon [P2 - ทำแล้ว]
+- ทำแล้ว: slot `gear` -> โฟลเดอร์ `gear/` (filename-only เหมือน slot อื่น)
+- `library.set_gear/clear_gear` + `gear_path/gear_rel`, dialog มี `Set Gear.../Clear` + preview, active theme ฉีด `img.gears { content: url(...) }` ทับไอคอนหน้า deck list
+- Export ห่อ `gear/` ไปด้วย, import รองรับ theme ที่ไม่มี background (gear-only / CSS-only)
 
 ## 3. ปรับปรุง UX/UI ให้ใช้ง่ายขึ้น [P1 - ทำแล้ว]
 - ทำแล้ว: หน้า Library เป็นคอลัมน์ซ้าย (ปุ่มจัดกลุ่ม: theme ที่เลือก -> library -> import/export) + list ขวา
@@ -48,14 +49,14 @@
 - เผื่ออนาคตมี base เพิ่ม (ตั้งชื่ออื่นได้) — ออกแบบ dropdown ไว้ ไม่ hardcode 2 ค่า
 - เพิ่ม tab/ปุ่ม Settings สำหรับค่าเริ่มต้นพวกนี้ (เช่น "สร้างแล้วถามทุกครั้ง" vs "สร้างจาก xx เลย") คาดว่า setting อื่นๆ จะตามมาอีก
 
-## 9. Thumbnail / ปก theme (optional) [P2]
+## 9. Thumbnail / ปก theme (optional) [P2 - ทางลัดทำแล้ว, เต็มยังไม่ทำ]
 - ใช้ slot `cover` -> โฟลเดอร์ `preview/` (มีใน `SLOT_DIRS` แล้ว, ยังไม่มี UI)
 - กติกาเดียวกับ slot อื่น: เก็บแบบ filename-only, ไม่บังคับมีก็ได้
 - ลำดับโชว์: `cover` (ถ้ามี) -> `background` (fallback) -> placeholder (CSS-only / ยังไม่มีรูป)
 - ใช้ที่: รูปเล็กในหน้า Library + รูปใหญ่ในหน้า Detail (ตอนนี้ Detail ย่อจาก background ตรงๆ ไปก่อน)
 - UI ที่ต้องเพิ่ม (ยังไม่ทำ): `Set Cover...` / `Clear` ในหน้า Detail, export/import ห่อไฟล์ใน `preview/` ไปด้วย (export ปัจจุบันห่อทั้งโฟลเดอร์อยู่แล้ว)
 - เผื่อคนทำปก / ภาพรวม theme (เช่น theme CSS-only ไม่มี bg, หรืออยากทำปกแยกจาก bg จริง)
-- **ทางลัดก่อนทำเต็ม (จดไว้):** ใส่ icon รูปย่อจาก `background_path` ใน `QListWidget` เลย (`QIcon` + `QPixmap.scaled`) — ไม่เก็บไฟล์เพิ่ม ไม่มี UI เพิ่ม ไม่กี่บรรทัด, ช่วยแยก theme ที่ชื่อเป็น id (`5vqvah3i6xb1`) ได้ทันที; อนาคตค่อยให้ `cover` ชนะ bg
+- **ทางลัดก่อนทำเต็ม (ทำแล้ว):** ใส่ icon รูปย่อจาก `display_image_path` (cover > background) ใน `QListWidget` เลย (`QIcon` + `QPixmap.scaled`) — ไม่เก็บไฟล์เพิ่ม ไม่มี UI เพิ่ม ไม่กี่บรรทัด, ช่วยแยก theme ที่ชื่อเป็น id (`5vqvah3i6xb1`) ได้ทันที; `library.cover_path/display_image_path` + `set_cover/clear_cover` มีแล้ว (รอ UI)
 
 ## 10. แจ้งเตือนไฟล์ใหญ่ (ไม่ย่อ / ไม่แปลง) [P0 - ทำแล้ว]
 - ทำแล้ว: เก็บ original ตรงๆ ไม่ย่อ ไม่แปลง webp

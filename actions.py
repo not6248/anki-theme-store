@@ -157,6 +157,51 @@ def set_theme_background(theme_id: str):
     return updated
 
 
+def set_theme_gear(theme_id: str):
+    """Pick an image file and set it as the theme's deck-list gear icon."""
+    theme = library.get_theme(theme_id)
+    if theme is None:
+        return None
+    path, _ = QFileDialog.getOpenFileName(
+        _ui_parent(),
+        "Select a gear icon",
+        str(Path.home()),
+        "Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.svg)",
+    )
+    if not path:
+        return None
+    try:
+        if Path(path).stat().st_size > LARGE_IMAGE_WARN_BYTES:
+            size_mb = Path(path).stat().st_size / (1024 * 1024)
+            showInfo(
+                f"Large image ({size_mb:.1f} MB, over "
+                f"{LARGE_IMAGE_WARN_BYTES // (1024 * 1024)} MB): "
+                "kept as-is (no resize/convert). "
+                "The theme file and exported .atheme will be large.",
+                parent=_ui_parent(),
+            )
+    except OSError:
+        pass
+    updated = library.set_gear(theme_id, Path(path))
+    if updated is None:
+        return None
+    if library.get_active_id() == theme_id:
+        redraw()
+    return updated
+
+
+def clear_theme_gear(theme_id: str):
+    """Remove a theme's custom gear icon (deck list uses the default)."""
+    if library.get_theme(theme_id) is None:
+        return None
+    updated = library.clear_gear(theme_id)
+    if updated is None:
+        return None
+    if library.get_active_id() == theme_id:
+        redraw()
+    return updated
+
+
 def delete_theme(theme_id: str) -> bool:
     """Delete a theme package after confirmation. Returns True if deleted."""
     theme = library.get_theme(theme_id)

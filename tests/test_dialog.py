@@ -139,19 +139,48 @@ class FakeWidget:
         self.fixed_width = width
 
 
+class FakeIcon:
+    def __init__(self, pixmap=None):
+        self.pixmap = pixmap
+
+
+class FakeItem:
+    def __init__(self, text=""):
+        self._text = text
+        self.icon = None
+
+    def setIcon(self, icon):
+        self.icon = icon
+
+    def text(self):
+        return self._text
+
+
 class FakeList:
     def __init__(self, parent=None):
         self.rows = []
+        self._items: list[FakeItem] = []
         self._row = -1
         self._blocked = False
+        self.icon_size = None
         self.currentRowChanged = FakeSignal()
         self.itemDoubleClicked = FakeSignal()
 
     def clear(self):
         self.rows.clear()
+        self._items.clear()
 
     def addItem(self, text):
         self.rows.append(text)
+        self._items.append(FakeItem(text))
+
+    def item(self, row):
+        if 0 <= row < len(self._items):
+            return self._items[row]
+        return None
+
+    def setIconSize(self, size):
+        self.icon_size = size
 
     def blockSignals(self, block):
         self._blocked = block
@@ -451,6 +480,18 @@ class FakeQt:
     ScrollBarPolicy = FakeScrollBarPolicy
 
 
+class FakeSizeObj:
+    def __init__(self, w=0, h=0):
+        self._w = w
+        self._h = h
+
+    def width(self):
+        return self._w
+
+    def height(self):
+        return self._h
+
+
 @pytest.fixture
 def fake_qt(monkeypatch):
     """Swap the stubbed Qt classes for fakes, then reload dialog so the
@@ -481,6 +522,8 @@ def fake_qt(monkeypatch):
         "QCheckBox": FakeCheck,
         "QPlainTextEdit": FakeText,
         "QPixmap": FakePixmap,
+        "QIcon": FakeIcon,
+        "QSize": FakeSizeObj,
         "Qt": FakeQt,
     }
     for name, fake in fakes.items():
@@ -1306,3 +1349,87 @@ def test_css_delete_button_cancelled_keeps_file(addon_mgr, fake_qt, lib_dir, mon
     dlg.btn_css_delete.clicked.emit()
 
     assert (theme.dir / "css" / "reviewer.css").exists()
+
+
+# -- gear icon (NOTES #2) + library thumbnails (NOTES #9 shortcut) --------
+
+
+def test_library_list_shows_thumbnails(addon_mgr, fake_qt, lib_dir):
+    from theme_store import library
+
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+
+    assert cast(FakeList, dlg.theme_list).icon_size is not None
+    item = cast(FakeList, dlg.theme_list).item(1)
+    assert item is not None and item.icon is not None  # from background
+
+
+def test_library_list_without_background_has_no_icon(
+    addon_mgr, fake_qt, tmp_path, monkeypatch
+):
+    from theme_store import library
+
+    empty = tmp_path / "library"
+    empty.mkdir()
+    monkeypatch.setattr(library, "LIBRARY_DIR", empty)
+    library.create_theme("Blank")
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+
+    assert cast(FakeList, dlg.theme_list).item(1).icon is None
+
+
+def test_detail_gear_preview_and_clear(addon_mgr, fake_qt, lib_dir, tmp_path):
+    from theme_store import library
+
+    dlg, theme = _open(addon_mgr, lib_dir)
+    assert "(default gear)" in cast(FakeLabel, dlg.gear_preview).text
+    assert dlg.btn_clear_gear.isEnabled() is False
+
+    gear_src = tmp_path / "gears.png"
+    gear_src.write_bytes(b"gear")
+    library.set_gear(theme.id, gear_src)
+    dlg.refresh_detail()
+
+    assert cast(FakeLabel, dlg.gear_preview).pixmap is not None
+    assert dlg.btn_clear_gear.isEnabled() is True
+
+
+def test_set_gear_button_updates_preview(addon_mgr, fake_qt, lib_dir, monkeypatch, tmp_path):
+    from theme_store import library
+
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+    dlg.theme_list.setCurrentRow(1)
+    dlg.btn_customize.clicked.emit()
+    new = tmp_path / "gears.png"
+    new.write_bytes(b"gear")
+    monkeypatch.setattr(
+        actions.QFileDialog, "getOpenFileName", lambda *a, **k: (str(new), "")
+    )
+    monkeypatch.setattr(actions, "redraw", lambda: None)
+
+    dlg.btn_set_gear.clicked.emit()
+
+    assert cast(FakeLabel, dlg.gear_preview).pixmap is not None
+    assert library.get_theme(dlg._detail_id).gear_path is not None
+
+
+def test_clear_gear_button_removes_icon(addon_mgr, fake_qt, lib_dir, monkeypatch, tmp_path):
+    from theme_store import library
+
+    gear_src = tmp_path / "gears.png"
+    gear_src.write_bytes(b"gear")
+    _, theme = lib_dir
+    library.set_gear(theme.id, gear_src)
+    library.set_active_id(theme.id)
+    dlg = dialog.show_settings()
+    assert dlg.pages.currentIndex() == 1
+    assert dlg.btn_clear_gear.isEnabled() is True
+
+    monkeypatch.setattr(actions, "redraw", lambda: None)
+    dlg.btn_clear_gear.clicked.emit()
+
+    assert library.get_theme(theme.id).gear_path is None
+    assert "(default gear)" in cast(FakeLabel, dlg.gear_preview).text

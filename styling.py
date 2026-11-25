@@ -54,6 +54,28 @@ def css_urls(theme, web_content) -> list[str]:
     return urls
 
 
+def gear_url(theme) -> str:
+    """Public URL for a theme's custom gear icon, or '' when none."""
+    if theme is None or not theme.gear_rel:
+        return ""
+    if theme.gear_path is None:
+        return ""
+    return f"/_addons/{ADDON}/library/{quote(theme.id)}/{quote(theme.gear_rel)}"
+
+
+def build_gear_css() -> str:
+    """CSS overriding the deck-list gear icon (.gears), or '' when none."""
+    theme = library.get_active()
+    url = gear_url(theme)
+    if not url:
+        return ""
+    return f"""
+    img.gears {{
+        content: url("{url}") !important;
+    }}
+    """
+
+
 def inject_css(web_content, context) -> None:
     theme = library.get_active()
     if theme is None:
@@ -63,3 +85,6 @@ def inject_css(web_content, context) -> None:
     css = build_css()
     if css:
         web_content.head += f"<style>{css}</style>"
+    gear_css = build_gear_css()
+    if gear_css:
+        web_content.head += f"<style>{gear_css}</style>"

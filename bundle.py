@@ -39,7 +39,7 @@ MAX_FILES = 500
 
 # Slots/settings this version understands. Anything else is preserved in
 # theme.json but reported as ignored.
-KNOWN_SETTINGS = {"opacity"}
+KNOWN_SETTINGS = {"opacity", "css_enabled"}
 KNOWN_SLOTS = set(library.SLOT_DIRS)
 
 
@@ -222,26 +222,41 @@ def _import_entry(
             return
         staged[rel] = blob
 
-    background = assets.get("background")
-    if not isinstance(background, str):
-        report.skipped.append((label, "no background slot"))
+    background = assets.get("background", "")
+    if background and not isinstance(background, str):
+        report.skipped.append((label, "background slot is not a string"))
         return
-    bg_rel = f"{library.CATEGORY_BG}/{background}"
-    if bg_rel not in staged:
-        report.skipped.append((label, "background file not in bundle"))
-        return
+    # Background is optional (CSS-only / gear-only themes exist). When a
+    # file-backed slot is declared, its file must be inside the bundle.
+    for _slot in ("background", "gear", "cover"):
+        _filename = assets.get(_slot, "")
+        if not _filename:
+            continue
+        if not isinstance(_filename, str):
+            report.skipped.append((label, f"{_slot} slot is not a string"))
+            return
+        _category = library.SLOT_DIRS.get(_slot)
+        if _category is None:
+            continue
+        if f"{_category}/{_filename}" not in staged:
+            report.skipped.append((label, f"{_slot} file not in bundle"))
+            return
 
-    # Duplicate? Same id + identical background bytes -> skip quietly-ish.
+    # Duplicate? Same id + identical content -> skip quietly-ish.
     existing = library.get_theme(wanted_id)
     if existing is not None:
         same = False
         try:
-            existing_bg = existing.background_path
-            same = (
-                existing_bg is not None
-                and _sha256_bytes(existing_bg.read_bytes())
-                == _sha256_bytes(staged[bg_rel])
-            )
+            if background:
+                existing_bg = existing.background_path
+                bg_rel = f"{library.CATEGORY_BG}/{background}"
+                same = (
+                    existing_bg is not None
+                    and _sha256_bytes(existing_bg.read_bytes())
+                    == _sha256_bytes(staged[bg_rel])
+                )
+            else:
+                same = _same_files(existing.dir, staged)
         except OSError:
             same = False
         if same:
@@ -277,6 +292,21 @@ def _import_entry(
     for slot in assets:
         if slot not in KNOWN_SLOTS:
             report.ignored.append(f"assets.{slot} (theme {wanted_id})")
+
+
+def _same_files(folder: Path, staged: dict[str, bytes]) -> bool:
+    """True when a theme folder holds exactly the staged bundle files."""
+    current: dict[str, bytes] = {}
+    for path in sorted(folder.rglob("*")):
+        if not path.is_file() or path.name == library.THEME_JSON:
+            continue
+        rel = path.relative_to(folder).as_posix()
+        if any(part.startswith(".") for part in Path(rel).parts):
+            continue
+        current[rel] = path.read_bytes()
+    if set(current) != set(staged):
+        return False
+    return all(_sha256_bytes(current[rel]) == _sha256_bytes(staged[rel]) for rel in staged)
 
 
 def _safe_rel(rel: str) -> bool:

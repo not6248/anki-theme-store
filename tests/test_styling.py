@@ -124,3 +124,35 @@ def test_inject_css_skipped_when_disabled(monkeypatch, lib_dir, tmp_path):
     web = FakeWeb()
     styling.inject_css(web, context=None)
     assert web.css == ["css/reviewer.css"]
+
+
+def test_gear_css_empty_without_gear(monkeypatch, lib_dir, tmp_path):
+    theme = _theme(lib_dir, tmp_path)
+    library.set_active_id(theme.id)
+    assert styling.gear_url(theme) == ""
+    assert styling.build_gear_css() == ""
+
+
+def test_gear_css_overrides_gears_class(monkeypatch, lib_dir, tmp_path):
+    theme = _theme(lib_dir, tmp_path)
+    gear_src = tmp_path / "gears.png"
+    gear_src.write_bytes(b"g")
+    library.set_gear(theme.id, gear_src)
+    stored = library.get_theme(theme.id)
+    assert stored is not None
+    library.set_active_id(theme.id)
+
+    url = styling.gear_url(stored)
+    assert f"/library/{theme.id}/gear/gears.png" in url
+    css = styling.build_gear_css()
+    assert "img.gears" in css
+    assert f'content: url("{url}")' in css
+
+    class FakeWeb:
+        css = []
+        head = ""
+
+    web = FakeWeb()
+    styling.inject_css(web, context=None)
+    assert "img.gears" in web.head
+    assert "background-image" in web.head  # background still injected

@@ -43,6 +43,8 @@ SLOT_DIRS = {
 }
 CATEGORY_BG = SLOT_DIRS["background"]
 CATEGORY_CSS = SLOT_DIRS["css"]
+CATEGORY_GEAR = SLOT_DIRS["gear"]
+CATEGORY_COVER = SLOT_DIRS["cover"]
 CSS_TARGETS = (
     "webview",
     "deckbrowser",
@@ -71,6 +73,18 @@ class Theme:
         bg = self.assets.get("background", "")
         return f"{CATEGORY_BG}/{bg}" if bg else ""
 
+    @property
+    def gear_rel(self) -> str:
+        """Category-relative location, e.g. 'gear/gears.png' (for URLs)."""
+        gear = self.assets.get("gear", "")
+        return f"{CATEGORY_GEAR}/{gear}" if gear else ""
+
+    @property
+    def cover_rel(self) -> str:
+        """Category-relative location, e.g. 'preview/cover.jpg' (for URLs)."""
+        cover = self.assets.get("cover", "")
+        return f"{CATEGORY_COVER}/{cover}" if cover else ""
+
     def asset_path(self, slot: str) -> Path | None:
         """Resolve a slot to a file, or None if missing/invalid.
 
@@ -92,6 +106,21 @@ class Theme:
         if not bg:
             return None
         return self.dir / CATEGORY_BG / str(bg)
+
+    @property
+    def gear_path(self) -> Path | None:
+        """Custom deck-list gear icon, or None (optional slot)."""
+        return self.asset_path("gear")
+
+    @property
+    def cover_path(self) -> Path | None:
+        """Custom cover art for pickers, or None (optional slot)."""
+        return self.asset_path("cover")
+
+    @property
+    def display_image_path(self) -> Path | None:
+        """Best thumbnail for lists/previews: cover wins, then background."""
+        return self.cover_path or self.background_path
 
     @property
     def opacity(self) -> float:
@@ -143,6 +172,12 @@ def _read_theme(folder: Path) -> Theme | None:
         if _safe_filename(str(background)) is None:
             return None
         if not (folder / CATEGORY_BG / background).is_file():
+            return None
+    # Gear/cover are optional too — unsafe names reject the theme, but a
+    # missing file just means "no icon/cover" (asset_path returns None).
+    for slot in ("gear", "cover"):
+        value = assets.get(slot, "")
+        if value and _safe_filename(str(value)) is None:
             return None
     settings = data.get("settings", {})
     return Theme(
@@ -301,21 +336,66 @@ def create_theme_from_image(
 
 def set_background(theme_id: str, src: Path) -> Theme | None:
     """Copy an image into a theme's bg/ and select it (replaces the old one)."""
+    return _set_slot_image(theme_id, "background", src)
+
+
+def set_gear(theme_id: str, src: Path) -> Theme | None:
+    """Copy an image into a theme's gear/ and select it (replaces old)."""
+    return _set_slot_image(theme_id, "gear", src)
+
+
+def set_cover(theme_id: str, src: Path) -> Theme | None:
+    """Copy an image into a theme's preview/ and select it (replaces old)."""
+    return _set_slot_image(theme_id, "cover", src)
+
+
+def _set_slot_image(theme_id: str, slot: str, src: Path) -> Theme | None:
+    """Copy an outside image into a theme slot (filename-only, like bg/)."""
+    category = SLOT_DIRS.get(slot)
+    if category is None:
+        return None
     theme = get_theme(theme_id)
     if theme is None or not src.is_file():
         return None
-    bg_dir = theme.dir / CATEGORY_BG
-    bg_dir.mkdir(parents=True, exist_ok=True)
-    dest = bg_dir / unique_dest_name(bg_dir, src.name)
+    target_dir = theme.dir / category
+    target_dir.mkdir(parents=True, exist_ok=True)
+    dest = target_dir / unique_dest_name(target_dir, src.name)
     dest.write_bytes(src.read_bytes())
-    old = theme.assets.get("background")
-    theme.assets["background"] = dest.name
+    old = theme.assets.get(slot)
+    theme.assets[slot] = dest.name
     save_theme(theme)
     if old and old != dest.name:
         try:
-            (bg_dir / old).unlink()
+            (target_dir / old).unlink()
         except OSError:
             pass
+    return get_theme(theme_id)
+
+
+def clear_gear(theme_id: str) -> Theme | None:
+    """Remove a theme's custom gear icon (deck list falls back to default)."""
+    return _clear_slot(theme_id, "gear")
+
+
+def clear_cover(theme_id: str) -> Theme | None:
+    """Remove a theme's cover art (pickers fall back to background)."""
+    return _clear_slot(theme_id, "cover")
+
+
+def _clear_slot(theme_id: str, slot: str) -> Theme | None:
+    category = SLOT_DIRS.get(slot)
+    theme = get_theme(theme_id)
+    if theme is None or category is None:
+        return None
+    current = theme.assets.get(slot)
+    if not current:
+        return theme
+    try:
+        (theme.dir / category / str(current)).unlink(missing_ok=True)
+    except OSError:
+        pass
+    theme.assets.pop(slot, None)
+    save_theme(theme)
     return get_theme(theme_id)
 
 

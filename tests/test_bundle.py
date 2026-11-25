@@ -246,3 +246,44 @@ def test_guards_reject_oversized_bundles(tmp_path, lib_dir, monkeypatch):
     monkeypatch.setattr(bundle, "MAX_FILES", 1)  # manifest + bg = 2 files
     with pytest.raises(bundle.BundleError):
         bundle.import_bundle(pack)
+
+
+def test_round_trip_preserves_gear(tmp_path, lib_dir, addon_mgr):
+    from theme_store import library
+
+    theme = _make_theme(tmp_path)
+    gear_src = tmp_path / "gears.png"
+    gear_src.write_bytes(b"gear-bytes")
+    library.set_gear(theme.id, gear_src)
+    pack = bundle.export_theme(theme.id, tmp_path / "g.atheme")
+
+    import zipfile
+
+    assert "gear/gears.png" in zipfile.ZipFile(pack).namelist()
+
+    library.delete_theme(theme.id)
+    library.empty_trash()
+    report = bundle.import_bundle(pack)
+    assert len(report.imported) == 1
+    restored = library.get_theme(report.imported[0])
+    assert restored is not None
+    assert restored.gear_path is not None
+    assert restored.gear_path.read_bytes() == b"gear-bytes"
+
+
+def test_import_css_only_theme_without_background(tmp_path, lib_dir, addon_mgr):
+    from theme_store import library
+
+    theme = library.create_theme("CSS only")
+    library.add_css_file(theme.id, "reviewer")
+    pack = bundle.export_theme(theme.id, tmp_path / "c.atheme")
+
+    library.delete_theme(theme.id)
+    library.empty_trash()
+    report = bundle.import_bundle(pack)
+
+    assert len(report.imported) == 1
+    restored = library.get_theme(report.imported[0])
+    assert restored is not None
+    assert restored.background_path is None
+    assert "reviewer.css" in library.css_files(restored)

@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Gear icon ต่อ theme: `Set Gear...`/`Clear` + preview ใน tab Background, ฉีด `img.gears { content: url(...) }` เมื่อ theme นั้น active; เก็บแบบ filename-only ใน `gear/`
+- Library: รูปย่อต่อแถว (cover > background) ด้วย `QIcon`, Detail preview ใช้ cover ก่อนแล้วค่อย fallback background
+- Import: รองรับ theme ไม่มี background (gear-only / CSS-only), เช็คว่าไฟล์ `gear`/`cover` ที่ประกาศต้องอยู่ใน bundle; `css_enabled` ถือเป็น setting ที่รู้จักแล้ว
 - หน้าต่าง Rename: ใช้ dialog ของ addon (ไม่ใช่ getText ของ Anki) — ล็อกความสูง ปรับได้เฉพาะความกว้าง, จำกัดชื่อ 60 ตัวอักษรในช่องกรอก, และเป็น modal ของหน้าต่าง Theme Store (คลิกข้างหลังมาบังไม่ได้)
 - dialog ย่อยทุกตัว (Delete / Apply / เลือกไฟล์ ฯลฯ) ถูก parent กับหน้าต่าง Theme Store ทำให้โฟกัสกลับมาที่เดิมและไม่ถูกหน้าต่างหลักบัง
 - จำกัดชื่อ theme ที่บันทึกไว้ 60 ตัวอักษร; ชื่อยาวใน header ถูก elide และข้อความยืนยัน (Delete/Apply/Export) ถูกย่อด้วย `…` ไม่ทำกล่องข้อความกว้างเกินจอ

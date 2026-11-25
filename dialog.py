@@ -11,11 +11,13 @@ from aqt.qt import (
     QCheckBox,
     QDialog,
     QHBoxLayout,
+    QIcon,
     QLabel,
     QLineEdit,
     QListWidget,
     QPlainTextEdit,
     QPushButton,
+    QSize,
     QSlider,
     QSpinBox,
     QStackedWidget,
@@ -36,6 +38,8 @@ from .library import CSS_TARGETS, Theme
 TITLE = "Theme Store Settings"
 DEFAULT_LABEL = "Default (no background)"
 PREVIEW_W, PREVIEW_H = 420, 260
+THUMB_SIZE = 48
+GEAR_PREVIEW_SIZE = 32
 PAGE_LIBRARY = 0
 PAGE_DETAIL = 1
 # One spacing scale for the whole window: outer padding and gaps.
@@ -293,6 +297,10 @@ class SettingsDialog(QDialog):
         self.theme_list.setHorizontalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
+        try:
+            self.theme_list.setIconSize(QSize(THUMB_SIZE, THUMB_SIZE))
+        except Exception:
+            pass
         right.addWidget(self.theme_list, 1)
         self.empty_hint = QLabel(
             "No custom themes yet \u2014 click Add Theme... to create one."
@@ -416,6 +424,27 @@ class SettingsDialog(QDialog):
         self.opacity_slider.setOrientation(Qt.Orientation.Horizontal)
         self.opacity_slider.setRange(0, 100)
         opacity_row.addWidget(self.opacity_slider, 1)
+        bg_layout.addWidget(QLabel("Gear icon (deck list)"))
+        gear_row = QHBoxLayout()
+        gear_row.setContentsMargins(0, 0, 0, 0)
+        gear_row.setSpacing(GAP)
+        bg_layout.addLayout(gear_row)
+        self.gear_preview = QLabel()
+        self.gear_preview.setMinimumSize(GEAR_PREVIEW_SIZE, GEAR_PREVIEW_SIZE)
+        self.gear_preview.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+        )
+        gear_row.addWidget(self.gear_preview)
+        gear_btns = QVBoxLayout()
+        gear_btns.setContentsMargins(0, 0, 0, 0)
+        gear_btns.setSpacing(GAP)
+        gear_row.addLayout(gear_btns, 1)
+        self.btn_set_gear = QPushButton("Set Gear...")
+        self.btn_clear_gear = QPushButton("Clear")
+        gear_btns.addWidget(self.btn_set_gear)
+        gear_btns.addWidget(self.btn_clear_gear)
+        self.btn_set_gear.clicked.connect(self._on_set_gear)
+        self.btn_clear_gear.clicked.connect(self._on_clear_gear)
         # Keep the background controls grouped at the top; extra height (a
         # tall window) becomes empty space below, not gaps between widgets.
         bg_layout.addStretch(1)
@@ -533,6 +562,7 @@ class SettingsDialog(QDialog):
         for theme in self._themes:
             mark = "● " if theme.id == active else ""
             self.theme_list.addItem(f"{mark}{theme.name}")
+        self._update_library_icons()
         try:
             selected = [t.id for t in self._themes].index(active) + 1
         except ValueError:
@@ -540,6 +570,31 @@ class SettingsDialog(QDialog):
         self.theme_list.setCurrentRow(selected)
         self.theme_list.blockSignals(False)
         self._on_library_row_changed()
+
+    def _update_library_icons(self) -> None:
+        """NOTES #9 shortcut: thumbnail from cover > background, no files."""
+        for row, theme in enumerate(self._themes, start=1):
+            img = theme.display_image_path
+            if img is None:
+                continue
+            try:
+                pixmap = QPixmap(str(img))
+            except Exception:
+                continue
+            if pixmap.isNull():
+                continue
+            try:
+                thumb = pixmap.scaled(
+                    THUMB_SIZE,
+                    THUMB_SIZE,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+                item = self.theme_list.item(row)
+                if item is not None:
+                    item.setIcon(QIcon(thumb))
+            except Exception:
+                continue
 
     def refresh_detail(self) -> None:
         theme = library.get_theme(self._detail_id)
@@ -553,6 +608,7 @@ class SettingsDialog(QDialog):
         self.btn_apply.setEnabled(not is_active)
         self._sync_opacity_widgets(int(theme.opacity * 100))
         self._update_preview()
+        self._update_gear_preview()
         self.refresh_css_list()
 
     def _apply_detail_name(self, name: str) -> None:
@@ -612,6 +668,15 @@ class SettingsDialog(QDialog):
         if self._run_modal(
             actions.set_theme_background, self._detail_id
         ) is not None:
+            self.refresh_library()
+            self.refresh_detail()
+
+    def _on_set_gear(self) -> None:
+        if self._run_modal(actions.set_theme_gear, self._detail_id) is not None:
+            self.refresh_detail()
+
+    def _on_clear_gear(self) -> None:
+        if self._run_modal(actions.clear_theme_gear, self._detail_id) is not None:
             self.refresh_detail()
 
     def _sync_opacity_widgets(self, value: int) -> None:
@@ -627,11 +692,12 @@ class SettingsDialog(QDialog):
         if theme is None:
             self.preview.setText(DEFAULT_LABEL)
             return
-        bg = theme.background_path
-        if bg is None:
+        # NOTES #9: cover wins when present, background is the fallback.
+        img = theme.display_image_path
+        if img is None:
             self.preview.setText("(no background image yet)")
             return
-        pixmap = QPixmap(str(bg))
+        pixmap = QPixmap(str(img))
         if pixmap.isNull():
             self.preview.setText("(cannot load image)")
             return
@@ -639,6 +705,30 @@ class SettingsDialog(QDialog):
             pixmap.scaled(
                 PREVIEW_W,
                 PREVIEW_H,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+        )
+
+    def _update_gear_preview(self) -> None:
+        theme = library.get_theme(self._detail_id)
+        gear = theme.gear_path if theme else None
+        has_gear = gear is not None
+        try:
+            self.btn_clear_gear.setEnabled(has_gear)
+        except Exception:
+            pass
+        if gear is None:
+            self.gear_preview.setText("(default gear)")
+            return
+        pixmap = QPixmap(str(gear))
+        if pixmap.isNull():
+            self.gear_preview.setText("(cannot load image)")
+            return
+        self.gear_preview.setPixmap(
+            pixmap.scaled(
+                GEAR_PREVIEW_SIZE,
+                GEAR_PREVIEW_SIZE,
                 Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation,
             )

@@ -613,3 +613,47 @@ def test_clone_theme_unknown_is_silent(addon_mgr, lib_dir, monkeypatch):
 
     assert actions.clone_theme("ghost") is None
     assert noticed == []
+
+
+def test_set_theme_gear_copies_and_redraws(addon_mgr, lib_dir, monkeypatch, tmp_path):
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    library.set_active_id(theme.id)
+    new = tmp_path / "gears.png"
+    new.write_bytes(b"gear")
+    monkeypatch.setattr(
+        actions.QFileDialog, "getOpenFileName", lambda *a, **k: (str(new), "")
+    )
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    updated = actions.set_theme_gear(theme.id)
+
+    assert updated is not None
+    assert updated.gear_path is not None
+    assert updated.gear_path.read_bytes() == b"gear"
+    assert redrawn == [True]
+
+
+def test_set_theme_gear_cancel_or_unknown(addon_mgr, lib_dir, monkeypatch):
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    monkeypatch.setattr(
+        actions.QFileDialog, "getOpenFileName", lambda *a, **k: ("", "")
+    )
+    assert actions.set_theme_gear(theme.id) is None
+    assert actions.set_theme_gear("ghost") is None
+
+
+def test_clear_theme_gear_removes_file(addon_mgr, lib_dir, monkeypatch, tmp_path):
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    src = tmp_path / "g.png"
+    src.write_bytes(b"g")
+    library.set_gear(theme.id, src)
+    library.set_active_id(theme.id)
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    cleared = actions.clear_theme_gear(theme.id)
+
+    assert cleared is not None and cleared.gear_path is None
+    assert redrawn == [True]
+    assert actions.clear_theme_gear("ghost") is None

@@ -326,3 +326,60 @@ def test_clone_name_respects_length_cap(lib_dir, addon_mgr):
 
     assert clone is not None
     assert len(clone.name) <= MAX_NAME_LEN
+
+
+def test_set_and_clear_gear(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme("G")
+    assert theme.gear_path is None
+    assert theme.gear_rel == ""
+
+    src = _make_src(tmp_path, "gears.png", b"gear")
+    updated = library.set_gear(theme.id, src)
+    assert updated is not None
+    assert updated.assets["gear"] == "gears.png"
+    assert updated.gear_path is not None
+    assert updated.gear_path.read_bytes() == b"gear"
+    assert updated.gear_rel == "gear/gears.png"
+
+    # Replace: old file cleaned up.
+    src2 = _make_src(tmp_path, "new.png", b"new")
+    updated2 = library.set_gear(theme.id, src2)
+    assert updated2 is not None
+    assert sorted(p.name for p in (theme.dir / "gear").iterdir()) == ["new.png"]
+
+    cleared = library.clear_gear(theme.id)
+    assert cleared is not None
+    assert cleared.gear_path is None
+    assert "gear" not in cleared.assets
+    # Clearing again is a no-op but still returns the theme.
+    assert library.clear_gear(theme.id) is not None
+    assert library.set_gear("ghost", src) is None
+    assert library.clear_gear("ghost") is None
+
+
+def test_cover_fallback_for_display(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme_from_image(_make_src(tmp_path, "bg.png", b"bg"))
+    assert theme.cover_path is None
+    assert theme.display_image_path == theme.background_path
+
+    cover_src = _make_src(tmp_path, "cover.jpg", b"cover")
+    with_cover = library.set_cover(theme.id, cover_src)
+    assert with_cover is not None
+    assert with_cover.cover_path is not None
+    # Cover wins over background for pickers/previews.
+    assert with_cover.display_image_path == with_cover.cover_path
+
+    assert library.clear_cover(theme.id) is not None
+    assert library.get_theme(theme.id).display_image_path is not None  # bg again
+
+
+def test_unsafe_gear_name_rejects_theme(lib_dir, tmp_path, addon_mgr):
+    import json
+
+    theme = library.create_theme("X")
+    manifest = theme.dir / "theme.json"
+    data = json.loads(manifest.read_text())
+    data["assets"]["gear"] = "../evil.png"
+    manifest.write_text(json.dumps(data))
+    assert library.get_theme(theme.id) is None
+    assert theme.id not in [t.id for t in library.list_themes()]
