@@ -720,6 +720,26 @@ def test_back_returns_to_library(addon_mgr, fake_qt, lib_dir):
     assert dlg.pages.currentIndex() == 0
 
 
+def test_back_selects_viewed_theme_not_active(addon_mgr, fake_qt, lib_dir, tmp_path):
+    """Back from Detail focuses the viewed row, even when it's Preview-only."""
+    from theme_store import library
+
+    dlg, active_theme = _open(addon_mgr, lib_dir)  # detail = active (B)
+    src = tmp_path / "c.png"
+    src.write_bytes(b"y")
+    other = library.create_theme_from_image(src, name="C")
+    assert other.id != active_theme.id
+
+    dlg._open_detail(other.id)  # view C (○ Preview), active stays B
+    assert dlg.pages.currentIndex() == 1
+
+    dlg.btn_back.clicked.emit()
+
+    assert dlg.pages.currentIndex() == 0
+    assert dlg._selected_id() == other.id
+    assert dlg.theme_list.currentRow() == 2  # Default=0, B=1, C=2
+
+
 def test_customize_button_opens_detail(addon_mgr, fake_qt, lib_dir, monkeypatch):
     from theme_store import library
 

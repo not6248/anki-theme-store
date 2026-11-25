@@ -543,8 +543,12 @@ class SettingsDialog(QDialog):
 
     def _on_back(self) -> None:
         self._flush_opacity()
+        detail_id = self._detail_id
         self.pages.setCurrentIndex(PAGE_LIBRARY)
         self.refresh_library()
+        # Stay on the theme we just came from, not the active one.
+        if detail_id and library.get_theme(detail_id) is not None:
+            self._select_theme(detail_id)
 
     def accept(self) -> None:
         self._flush_opacity()
