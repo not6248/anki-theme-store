@@ -405,3 +405,23 @@ def test_import_same_version_no_version_warning(tmp_path, lib_dir):
 
     assert len(report.imported) == 1
     assert not any("version" in w for w in report.warnings)
+
+
+def test_import_never_merges_into_stray_folder(tmp_path, lib_dir):
+    from theme_store import library
+
+    theme = _make_theme(tmp_path)
+    pack = bundle.export_theme(theme.id, tmp_path / "p.atheme")
+    library.delete_theme(theme.id)
+    library.empty_trash()
+    # Orphan folder with the same name but no readable theme inside.
+    stray = lib_dir / theme.id
+    stray.mkdir()
+    (stray / "junk.txt").write_text("do not touch")
+
+    report = bundle.import_bundle(pack)
+
+    assert len(report.imported) == 1
+    assert report.imported[0] != theme.id
+    assert (stray / "junk.txt").read_text() == "do not touch"
+    assert (stray / "theme.json").exists() is False

@@ -156,7 +156,11 @@ def _read_manifest(zf: zipfile.ZipFile) -> dict:
 
 
 def import_bundle(zip_path: Path) -> ImportReport:
-    """Install themes from a bundle. Never overwrites installed themes."""
+    """Install themes from a bundle.
+
+    Never overwrites: identical content is skipped, anything else installs
+    under a fresh id — even when a stray folder already uses the name.
+    """
     report = ImportReport()
     try:
         zf = zipfile.ZipFile(zip_path)
@@ -277,6 +281,9 @@ def _import_entry(
                 f"{label}: bundle has newer version {incoming_version} "
                 f"(installed: {existing.version}); installed as a separate copy"
             )
+        wanted_id = library._unique_id(wanted_id)
+    elif (library.LIBRARY_DIR / wanted_id).exists():
+        # Stray folder with no readable theme — never merge into it.
         wanted_id = library._unique_id(wanted_id)
 
     folder = library.LIBRARY_DIR / wanted_id
