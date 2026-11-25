@@ -659,6 +659,29 @@ def test_clear_theme_gear_removes_file(addon_mgr, lib_dir, monkeypatch, tmp_path
     assert actions.clear_theme_gear("ghost") is None
 
 
+def test_clear_theme_gear_cancelled_keeps_file(
+    addon_mgr, lib_dir, monkeypatch, tmp_path
+):
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    src = tmp_path / "g.png"
+    src.write_bytes(b"g")
+    library.set_gear(theme.id, src)
+    monkeypatch.setattr(actions, "askUser", lambda *a, **k: False)
+
+    assert actions.clear_theme_gear(theme.id) is None
+    assert library.get_theme(theme.id).gear_path is not None
+
+
+def test_clear_theme_background_cancelled_keeps_file(
+    addon_mgr, lib_dir, monkeypatch
+):
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    monkeypatch.setattr(actions, "askUser", lambda *a, **k: False)
+
+    assert actions.clear_theme_background(theme.id) is None
+    assert (theme.dir / "bg" / "a.png").exists()
+
+
 def test_clear_theme_background_removes_file(addon_mgr, lib_dir, monkeypatch):
     theme = _make_theme(lib_dir, "a.png", name="A")
     library.set_active_id(theme.id)

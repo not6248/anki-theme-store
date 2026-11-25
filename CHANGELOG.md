@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Images tab: Background/Gear ใช้ layout เดียวกัน — Enable checkbox รายรูป, ปุ่ม `[Set... | Clear]` คู่ขนาดเท่ากัน, preview ขนาดคงที่; ปิด Enable เก็บไฟล์ไว้แต่ไม่แสดงผล (Opacity ใช้ได้เฉพาะตอนเปิด), Clear ลบไฟล์ทิ้ง; เลือกรูปใหม่ = กลับมา Enable ให้เอง
+- Images tab: Background/Gear ใช้ layout เดียวกัน — Enable checkbox รายรูป, ปุ่ม `[Set... | Clear]` คู่ขนาดเท่ากัน, preview ขนาดคงที่; ปิด Enable เก็บไฟล์ไว้แต่ไม่แสดงผล (Opacity ใช้ได้เฉพาะตอนเปิด), Clear ถามยืนยันก่อนลบไฟล์ทิ้ง; เลือกรูปใหม่ = กลับมา Enable ให้เอง
 - Gear: ยกเลิก `filter: invert` ของ Anki ใน night mode ไอคอนที่ใส่จะไม่โดนกลับสีแล้ว
 - Library: กด ‹ Themes กลับจาก Detail แล้ว focus ค้างที่ theme เดิม (ไม่ใช่เด้งไปตัว active)
 - Library: ทุกแถวสูงเท่ากันแล้ว (`setUniformItemSizes`) + รูปย่อครอปกลางเป็นจตุรัส 48px ไม่ยืดตามรูป (cover > background)

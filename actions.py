@@ -196,7 +196,11 @@ def set_theme_gear(theme_id: str):
 
 def clear_theme_gear(theme_id: str):
     """Remove a theme's custom gear icon (deck list uses the default)."""
-    if library.get_theme(theme_id) is None:
+    theme = library.get_theme(theme_id)
+    if theme is None:
+        return None
+    label = shorten(theme.name, MAX_NAME_LEN)
+    if not askUser(f"Remove gear icon for '{label}'?", parent=_ui_parent()):
         return None
     updated = library.clear_gear(theme_id)
     if updated is None:
@@ -208,7 +212,11 @@ def clear_theme_gear(theme_id: str):
 
 def clear_theme_background(theme_id: str):
     """Remove a theme's background image (pages use the default)."""
-    if library.get_theme(theme_id) is None:
+    theme = library.get_theme(theme_id)
+    if theme is None:
+        return None
+    label = shorten(theme.name, MAX_NAME_LEN)
+    if not askUser(f"Remove background image for '{label}'?", parent=_ui_parent()):
         return None
     updated = library.clear_background(theme_id)
     if updated is None:
