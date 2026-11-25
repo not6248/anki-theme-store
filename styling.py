@@ -11,6 +11,8 @@ def build_css() -> str:
     theme = library.get_active()
     if theme is None or not theme.background_rel:
         return ""
+    if not theme.background_enabled:
+        return ""
 
     url = f"/_addons/{ADDON}/library/{quote(theme.id)}/{quote(theme.background_rel)}"
     return f"""
@@ -70,6 +72,8 @@ def build_gear_css() -> str:
     a custom icon's colors too — so reset the filter to show the file as-is.
     """
     theme = library.get_active()
+    if theme is None or not theme.gear_enabled:
+        return ""
     url = gear_url(theme)
     if not url:
         return ""

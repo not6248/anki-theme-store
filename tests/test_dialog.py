@@ -259,7 +259,14 @@ class FakeSlider:
         self._value = 0
         self._blocked = False
         self._orientation = None
+        self._enabled = True
         self.valueChanged = FakeSignal()
+
+    def setEnabled(self, enabled):
+        self._enabled = bool(enabled)
+
+    def isEnabled(self):
+        return self._enabled
 
     def setRange(self, lo, hi):
         self.range = (lo, hi)
@@ -366,7 +373,14 @@ class FakeCheck:
         self.text = text
         self._checked = False
         self._blocked = False
+        self._enabled = True
         self.toggled = FakeSignal()
+
+    def setEnabled(self, enabled):
+        self._enabled = bool(enabled)
+
+    def isEnabled(self):
+        return self._enabled
 
     def isChecked(self):
         return self._checked
@@ -396,8 +410,15 @@ class FakeSpin:
     def __init__(self, parent=None):
         self._value = 0
         self._blocked = False
+        self._enabled = True
         self.suffix = ""
         self.valueChanged = FakeSignal()
+
+    def setEnabled(self, enabled):
+        self._enabled = bool(enabled)
+
+    def isEnabled(self):
+        return self._enabled
 
     def setRange(self, lo, hi):
         self.range = (lo, hi)
@@ -444,7 +465,8 @@ class FakePixmap:
         self._h = h
 
     def isNull(self):
-        return False
+        # A default-constructed pixmap (empty path) is null, like real Qt.
+        return not self.path
 
     def width(self):
         return self._w
@@ -1483,6 +1505,157 @@ def test_clear_gear_button_removes_icon(addon_mgr, fake_qt, lib_dir, monkeypatch
 
     assert library.get_theme(theme.id).gear_path is None
     assert "(default gear)" in cast(FakeLabel, dlg.gear_preview).text
+
+
+# -- Images tab: consistent section pattern ----------------------------------
+
+
+def test_images_sections_share_layout_pattern(addon_mgr, fake_qt, lib_dir):
+    dlg, _ = _open(addon_mgr, lib_dir)
+
+    # Both image slots: enable-checkbox header + preview + Set/Clear pair.
+    assert isinstance(dlg.bg_enable, FakeCheck)
+    assert isinstance(dlg.gear_enable, FakeCheck)
+    assert dlg.btn_clear_bg.text == "Clear"
+    assert dlg.btn_clear_gear.text == "Clear"
+    assert dlg.btn_set_bg.text == "Set Background..."
+    assert dlg.btn_set_gear.text == "Set Gear..."
+    assert cast(FakeLabel, dlg.gear_preview).min_size == (
+        dialog.GEAR_PREVIEW_SIZE,
+        dialog.GEAR_PREVIEW_SIZE,
+    )
+
+
+def test_images_enable_states_without_images(
+    addon_mgr, fake_qt, tmp_path, monkeypatch
+):
+    from theme_store import library
+
+    empty = tmp_path / "library"
+    empty.mkdir()
+    monkeypatch.setattr(library, "LIBRARY_DIR", empty)
+    blank = library.create_theme("Blank")
+    library.set_active_id(blank.id)
+    dlg = dialog.show_settings()
+
+    assert dlg.bg_enable.isEnabled() is False
+    assert dlg.bg_enable.isChecked() is False
+    assert dlg.gear_enable.isEnabled() is False
+    assert dlg.btn_clear_bg.isEnabled() is False
+    assert dlg.btn_clear_gear.isEnabled() is False
+    assert cast(FakeSpin, dlg.opacity_spin).isEnabled() is False
+    assert dlg.opacity_slider.isEnabled() is False
+    assert "(no background image yet)" in cast(FakeLabel, dlg.preview).text
+    assert cast(FakeLabel, dlg.preview).pixmap.isNull() is True
+
+
+def test_images_enable_states_with_images(addon_mgr, fake_qt, lib_dir, tmp_path):
+    from theme_store import library
+
+    gear_src = tmp_path / "gears.png"
+    gear_src.write_bytes(b"gear")
+    _, theme = lib_dir
+    library.set_gear(theme.id, gear_src)
+    library.set_active_id(theme.id)
+    dlg = dialog.show_settings()
+
+    assert dlg.bg_enable.isEnabled() is True
+    assert dlg.bg_enable.isChecked() is True
+    assert dlg.gear_enable.isChecked() is True
+    assert cast(FakeSpin, dlg.opacity_spin).isEnabled() is True
+    assert dlg.btn_clear_bg.isEnabled() is True
+    assert dlg.btn_clear_gear.isEnabled() is True
+
+
+def test_bg_toggle_disables_rendering(addon_mgr, fake_qt, lib_dir):
+    from theme_store import library
+    from theme_store import styling
+
+    dlg, theme = _open(addon_mgr, lib_dir)
+    assert styling.build_css() != ""
+
+    dlg.bg_enable.setChecked(False)
+
+    assert library.get_theme(theme.id).background_enabled is False
+    assert styling.build_css() == ""
+    assert "(background disabled)" in cast(FakeLabel, dlg.preview).text
+    assert cast(FakeLabel, dlg.preview).pixmap.isNull() is True
+    assert cast(FakeSpin, dlg.opacity_spin).isEnabled() is False
+    assert dlg.opacity_slider.isEnabled() is False
+
+    dlg.bg_enable.setChecked(True)
+
+    assert styling.build_css() != ""
+    assert cast(FakeLabel, dlg.preview).pixmap.isNull() is False
+
+
+def test_gear_toggle_disables_rendering(
+    addon_mgr, fake_qt, lib_dir, monkeypatch, tmp_path
+):
+    from theme_store import library
+    from theme_store import styling
+
+    gear_src = tmp_path / "gears.png"
+    gear_src.write_bytes(b"gear")
+    _, theme = lib_dir
+    library.set_gear(theme.id, gear_src)
+    library.set_active_id(theme.id)
+    dlg = dialog.show_settings()
+    assert "img.gears" in styling.build_gear_css()
+
+    monkeypatch.setattr(actions, "redraw", lambda: None)
+    dlg.gear_enable.setChecked(False)
+
+    assert library.get_theme(theme.id).gear_enabled is False
+    assert styling.build_gear_css() == ""
+    assert "(gear disabled)" in cast(FakeLabel, dlg.gear_preview).text
+
+    dlg.gear_enable.setChecked(True)
+
+    assert "img.gears" in styling.build_gear_css()
+
+
+def test_clear_bg_button_removes_image(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    from theme_store import library
+
+    monkeypatch.setattr(actions, "redraw", lambda: None)
+    dlg, theme = _open(addon_mgr, lib_dir)
+    d, _ = lib_dir
+    dlg.pages.setCurrentIndex(1)
+
+    dlg.btn_clear_bg.clicked.emit()
+
+    assert not (theme.dir / "bg" / "b.png").exists()
+    assert library.get_theme(theme.id).background_path is None
+    assert "(no background image yet)" in cast(FakeLabel, dlg.preview).text
+    assert dlg.btn_clear_bg.isEnabled() is False
+    assert dlg.bg_enable.isEnabled() is False
+    # Library thumbnail goes away with the file.
+    assert cast(FakeList, dlg.theme_list).item(1).icon is None
+
+
+def test_set_bg_after_disable_reenables(
+    addon_mgr, fake_qt, lib_dir, monkeypatch, tmp_path
+):
+    from theme_store import library
+
+    _, theme = lib_dir
+    library.set_image_enabled(theme.id, "background", False)
+    library.set_active_id(theme.id)
+    dlg = dialog.show_settings()
+    assert dlg.bg_enable.isChecked() is False
+
+    new = tmp_path / "ocean.jpg"
+    new.write_bytes(b"ocean")
+    monkeypatch.setattr(
+        actions.QFileDialog, "getOpenFileName", lambda *a, **k: (str(new), "")
+    )
+    monkeypatch.setattr(actions, "redraw", lambda: None)
+
+    dlg.btn_set_bg.clicked.emit()
+
+    assert library.get_theme(theme.id).background_enabled is True
+    assert dlg.bg_enable.isChecked() is True
 
 
 def test_library_rows_have_uniform_height(addon_mgr, fake_qt, tmp_path, monkeypatch):

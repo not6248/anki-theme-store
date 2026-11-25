@@ -383,3 +383,38 @@ def test_unsafe_gear_name_rejects_theme(lib_dir, tmp_path, addon_mgr):
     manifest.write_text(json.dumps(data))
     assert library.get_theme(theme.id) is None
     assert theme.id not in [t.id for t in library.list_themes()]
+
+
+def test_clear_background_removes_file(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme_from_image(_make_src(tmp_path, "bg.png", b"bg"))
+
+    cleared = library.clear_background(theme.id)
+
+    assert cleared is not None
+    assert cleared.background_path is None
+    assert cleared.assets == {}
+    assert list((theme.dir / "bg").iterdir()) == []
+    # Clearing again is a no-op but still returns the theme.
+    assert library.clear_background(theme.id) is not None
+    assert library.clear_background("ghost") is None
+
+
+def test_image_enabled_flags_default_on(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme_from_image(_make_src(tmp_path, "bg.png", b"bg"))
+
+    assert theme.background_enabled is True
+    assert theme.gear_enabled is True
+
+    library.set_image_enabled(theme.id, "background", False)
+    stored = library.get_theme(theme.id)
+    assert stored is not None
+    assert stored.background_enabled is False
+    assert stored.gear_enabled is True  # untouched
+
+    library.set_image_enabled(theme.id, "gear", False)
+    assert library.get_theme(theme.id).gear_enabled is False
+
+    # Unknown slot/theme: no crash, no write.
+    library.set_image_enabled(theme.id, "hologram", False)
+    assert library.get_theme(theme.id).settings.get("hologram_enabled") is None
+    library.set_image_enabled("ghost", "background", False)

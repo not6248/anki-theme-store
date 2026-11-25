@@ -158,3 +158,32 @@ def test_gear_css_overrides_gears_class(monkeypatch, lib_dir, tmp_path):
     styling.inject_css(web, context=None)
     assert "img.gears" in web.head
     assert "background-image" in web.head  # background still injected
+
+
+def test_disabled_background_skips_css(monkeypatch, lib_dir, tmp_path):
+    theme = _theme(lib_dir, tmp_path)
+    library.set_active_id(theme.id)
+    assert "background-image" in styling.build_css()
+
+    library.set_image_enabled(theme.id, "background", False)
+    assert styling.build_css() == ""
+
+    class FakeWeb:
+        css = []
+        head = ""
+
+    web = FakeWeb()
+    styling.inject_css(web, context=None)
+    assert "background-image" not in web.head
+
+
+def test_disabled_gear_skips_css(monkeypatch, lib_dir, tmp_path):
+    theme = _theme(lib_dir, tmp_path)
+    gear_src = tmp_path / "gears.png"
+    gear_src.write_bytes(b"g")
+    library.set_gear(theme.id, gear_src)
+    library.set_active_id(theme.id)
+    assert "img.gears" in styling.build_gear_css()
+
+    library.set_image_enabled(theme.id, "gear", False)
+    assert styling.build_gear_css() == ""

@@ -657,3 +657,56 @@ def test_clear_theme_gear_removes_file(addon_mgr, lib_dir, monkeypatch, tmp_path
     assert cleared is not None and cleared.gear_path is None
     assert redrawn == [True]
     assert actions.clear_theme_gear("ghost") is None
+
+
+def test_clear_theme_background_removes_file(addon_mgr, lib_dir, monkeypatch):
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    library.set_active_id(theme.id)
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    cleared = actions.clear_theme_background(theme.id)
+
+    assert cleared is not None and cleared.background_path is None
+    assert not (theme.dir / "bg" / "a.png").exists()
+    assert redrawn == [True]
+    assert actions.clear_theme_background("ghost") is None
+
+
+def test_set_image_enabled_redraws(addon_mgr, lib_dir, monkeypatch):
+    theme = _make_theme(lib_dir)
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    actions.set_image_enabled(theme.id, "background", False)
+
+    assert library.get_theme(theme.id).background_enabled is False
+    assert redrawn == [True]
+    actions.set_image_enabled("ghost", "background", False)  # unknown: silent
+    assert redrawn == [True]
+
+
+def test_set_theme_reenables_slot(addon_mgr, lib_dir, monkeypatch, tmp_path):
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    library.set_image_enabled(theme.id, "background", False)
+    new = tmp_path / "ocean.jpg"
+    new.write_bytes(b"ocean")
+    monkeypatch.setattr(
+        actions.QFileDialog, "getOpenFileName", lambda *a, **k: (str(new), "")
+    )
+    monkeypatch.setattr(actions, "redraw", lambda: None)
+
+    updated = actions.set_theme_background(theme.id)
+
+    assert updated is not None and updated.background_enabled is True
+
+    gear = tmp_path / "gears.png"
+    gear.write_bytes(b"gear")
+    library.set_image_enabled(theme.id, "gear", False)
+    monkeypatch.setattr(
+        actions.QFileDialog, "getOpenFileName", lambda *a, **k: (str(gear), "")
+    )
+
+    updated_gear = actions.set_theme_gear(theme.id)
+
+    assert updated_gear is not None and updated_gear.gear_enabled is True

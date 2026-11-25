@@ -39,7 +39,7 @@ MAX_FILES = 500
 
 # Slots/settings this version understands. Anything else is preserved in
 # theme.json but reported as ignored.
-KNOWN_SETTINGS = {"opacity", "css_enabled"}
+KNOWN_SETTINGS = {"opacity", "css_enabled", "background_enabled", "gear_enabled"}
 KNOWN_SLOTS = set(library.SLOT_DIRS)
 
 

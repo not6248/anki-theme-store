@@ -152,9 +152,11 @@ def set_theme_background(theme_id: str):
     updated = library.set_background(theme_id, Path(path))
     if updated is None:
         return None
+    # Picking a new image means "use this" — re-enable the slot.
+    library.set_image_enabled(theme_id, "background", True)
     if library.get_active_id() == theme_id:
         redraw()
-    return updated
+    return library.get_theme(theme_id)
 
 
 def set_theme_gear(theme_id: str):
@@ -185,9 +187,11 @@ def set_theme_gear(theme_id: str):
     updated = library.set_gear(theme_id, Path(path))
     if updated is None:
         return None
+    # Picking a new image means "use this" — re-enable the slot.
+    library.set_image_enabled(theme_id, "gear", True)
     if library.get_active_id() == theme_id:
         redraw()
-    return updated
+    return library.get_theme(theme_id)
 
 
 def clear_theme_gear(theme_id: str):
@@ -200,6 +204,26 @@ def clear_theme_gear(theme_id: str):
     if library.get_active_id() == theme_id:
         redraw()
     return updated
+
+
+def clear_theme_background(theme_id: str):
+    """Remove a theme's background image (pages use the default)."""
+    if library.get_theme(theme_id) is None:
+        return None
+    updated = library.clear_background(theme_id)
+    if updated is None:
+        return None
+    if library.get_active_id() == theme_id:
+        redraw()
+    return updated
+
+
+def set_image_enabled(theme_id: str, slot: str, enabled: bool) -> None:
+    """Turn a theme's image slot on/off (redraws so pages pick it up)."""
+    if library.get_theme(theme_id) is None:
+        return
+    library.set_image_enabled(theme_id, slot, enabled)
+    redraw()
 
 
 def delete_theme(theme_id: str) -> bool:

@@ -287,3 +287,21 @@ def test_import_css_only_theme_without_background(tmp_path, lib_dir, addon_mgr):
     assert restored is not None
     assert restored.background_path is None
     assert "reviewer.css" in library.css_files(restored)
+
+
+def test_round_trip_preserves_image_enabled_flags(tmp_path, lib_dir, addon_mgr):
+    from theme_store import library
+
+    theme = _make_theme(tmp_path)
+    library.set_image_enabled(theme.id, "background", False)
+    pack = bundle.export_theme(theme.id, tmp_path / "f.atheme")
+
+    library.delete_theme(theme.id)
+    library.empty_trash()
+    report = bundle.import_bundle(pack)
+
+    assert len(report.imported) == 1
+    assert not any("background_enabled" in i for i in report.ignored)
+    restored = library.get_theme(report.imported[0])
+    assert restored is not None
+    assert restored.background_enabled is False

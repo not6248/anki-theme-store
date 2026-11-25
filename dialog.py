@@ -39,7 +39,7 @@ TITLE = "Theme Store Settings"
 DEFAULT_LABEL = "Default (no background)"
 PREVIEW_W, PREVIEW_H = 420, 260
 THUMB_SIZE = 48
-GEAR_PREVIEW_SIZE = 32
+GEAR_PREVIEW_SIZE = 64
 PAGE_LIBRARY = 0
 PAGE_DETAIL = 1
 # One spacing scale for the whole window: outer padding and gaps.
@@ -426,26 +426,36 @@ class SettingsDialog(QDialog):
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs)
 
-        bg_tab = QDialog()
-        bg_layout = QVBoxLayout()
-        bg_layout.setContentsMargins(PAD, PAD, PAD, PAD)
-        bg_layout.setSpacing(GAP)
-        bg_tab.setLayout(bg_layout)
-        bg_layout.addWidget(QLabel("Background"))
+        img_tab = QDialog()
+        img_layout = QVBoxLayout()
+        img_layout.setContentsMargins(PAD, PAD, PAD, PAD)
+        img_layout.setSpacing(GAP)
+        img_tab.setLayout(img_layout)
+        # Section pattern is identical for every image slot:
+        # enable-checkbox header -> preview -> [Set | Clear] row.
+        self.bg_enable = QCheckBox("Background")
+        img_layout.addWidget(self.bg_enable)
         self.preview = QLabel()
         self.preview.setMinimumSize(PREVIEW_W, PREVIEW_H)
         self.preview.setAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
         )
-        bg_layout.addWidget(self.preview)
+        img_layout.addWidget(self.preview)
+        bg_btns = QHBoxLayout()
+        bg_btns.setContentsMargins(0, 0, 0, 0)
+        bg_btns.setSpacing(GAP)
+        img_layout.addLayout(bg_btns)
         self.btn_set_bg = QPushButton("Set Background...")
-        bg_layout.addWidget(self.btn_set_bg)
+        self.btn_clear_bg = QPushButton("Clear")
+        bg_btns.addWidget(self.btn_set_bg, 1)
+        bg_btns.addWidget(self.btn_clear_bg, 1)
         self.btn_set_bg.clicked.connect(self._on_set_background)
-        bg_layout.addWidget(QLabel("Opacity"))
+        self.btn_clear_bg.clicked.connect(self._on_clear_background)
+        img_layout.addWidget(QLabel("Opacity"))
         opacity_row = QHBoxLayout()
         opacity_row.setContentsMargins(0, 0, 0, 0)
         opacity_row.setSpacing(GAP)
-        bg_layout.addLayout(opacity_row)
+        img_layout.addLayout(opacity_row)
         self.opacity_spin = QSpinBox()
         self.opacity_spin.setRange(0, 100)
         self.opacity_spin.setSuffix(" %")
@@ -454,31 +464,30 @@ class SettingsDialog(QDialog):
         self.opacity_slider.setOrientation(Qt.Orientation.Horizontal)
         self.opacity_slider.setRange(0, 100)
         opacity_row.addWidget(self.opacity_slider, 1)
-        bg_layout.addWidget(QLabel("Gear icon (deck list)"))
+        self.gear_enable = QCheckBox("Gear icon (deck list)")
+        img_layout.addWidget(self.gear_enable)
         gear_row = QHBoxLayout()
         gear_row.setContentsMargins(0, 0, 0, 0)
         gear_row.setSpacing(GAP)
-        bg_layout.addLayout(gear_row)
+        img_layout.addLayout(gear_row)
         self.gear_preview = QLabel()
         self.gear_preview.setMinimumSize(GEAR_PREVIEW_SIZE, GEAR_PREVIEW_SIZE)
         self.gear_preview.setAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
         )
         gear_row.addWidget(self.gear_preview)
-        gear_btns = QVBoxLayout()
-        gear_btns.setContentsMargins(0, 0, 0, 0)
-        gear_btns.setSpacing(GAP)
-        gear_row.addLayout(gear_btns, 1)
         self.btn_set_gear = QPushButton("Set Gear...")
         self.btn_clear_gear = QPushButton("Clear")
-        gear_btns.addWidget(self.btn_set_gear)
-        gear_btns.addWidget(self.btn_clear_gear)
+        gear_row.addWidget(self.btn_set_gear, 1)
+        gear_row.addWidget(self.btn_clear_gear, 1)
         self.btn_set_gear.clicked.connect(self._on_set_gear)
         self.btn_clear_gear.clicked.connect(self._on_clear_gear)
-        # Keep the background controls grouped at the top; extra height (a
+        self.bg_enable.toggled.connect(self._on_bg_toggled)
+        self.gear_enable.toggled.connect(self._on_gear_toggled)
+        # Keep the image controls grouped at the top; extra height (a
         # tall window) becomes empty space below, not gaps between widgets.
-        bg_layout.addStretch(1)
-        self.tabs.addTab(bg_tab, "Images")
+        img_layout.addStretch(1)
+        self.tabs.addTab(img_tab, "Images")
 
         css_tab = QDialog()
         css_layout = QVBoxLayout()
@@ -636,6 +645,22 @@ class SettingsDialog(QDialog):
         self.detail_status.setText("● Active" if is_active else "○ Preview")
         self.btn_apply.setEnabled(not is_active)
         self._sync_opacity_widgets(int(theme.opacity * 100))
+        has_bg = theme.background_path is not None
+        bg_on = has_bg and theme.background_enabled
+        self.bg_enable.blockSignals(True)
+        self.bg_enable.setChecked(bg_on)
+        self.bg_enable.setEnabled(has_bg)
+        self.bg_enable.blockSignals(False)
+        self.btn_clear_bg.setEnabled(has_bg)
+        self.opacity_spin.setEnabled(bg_on)
+        self.opacity_slider.setEnabled(bg_on)
+        has_gear = theme.gear_path is not None
+        gear_on = has_gear and theme.gear_enabled
+        self.gear_enable.blockSignals(True)
+        self.gear_enable.setChecked(gear_on)
+        self.gear_enable.setEnabled(has_gear)
+        self.gear_enable.blockSignals(False)
+        self.btn_clear_gear.setEnabled(has_gear)
         self._update_preview()
         self._update_gear_preview()
         self.refresh_css_list()
@@ -700,6 +725,21 @@ class SettingsDialog(QDialog):
             self.refresh_library()
             self.refresh_detail()
 
+    def _on_clear_background(self) -> None:
+        if self._run_modal(
+            actions.clear_theme_background, self._detail_id
+        ) is not None:
+            self.refresh_library()
+            self.refresh_detail()
+
+    def _on_bg_toggled(self, checked: bool) -> None:
+        actions.set_image_enabled(self._detail_id, "background", checked)
+        self.refresh_detail()
+
+    def _on_gear_toggled(self, checked: bool) -> None:
+        actions.set_image_enabled(self._detail_id, "gear", checked)
+        self.refresh_detail()
+
     def _on_set_gear(self) -> None:
         if self._run_modal(actions.set_theme_gear, self._detail_id) is not None:
             self.refresh_detail()
@@ -720,15 +760,22 @@ class SettingsDialog(QDialog):
         theme = library.get_theme(self._detail_id)
         if theme is None:
             self.preview.setText(DEFAULT_LABEL)
+            self.preview.setPixmap(QPixmap())
             return
         # NOTES #9: cover wins when present, background is the fallback.
         img = theme.display_image_path
         if img is None:
             self.preview.setText("(no background image yet)")
+            self.preview.setPixmap(QPixmap())
+            return
+        if not theme.background_enabled:
+            self.preview.setText("(background disabled)")
+            self.preview.setPixmap(QPixmap())
             return
         pixmap = QPixmap(str(img))
         if pixmap.isNull():
             self.preview.setText("(cannot load image)")
+            self.preview.setPixmap(QPixmap())
             return
         self.preview.setPixmap(
             pixmap.scaled(
@@ -742,17 +789,18 @@ class SettingsDialog(QDialog):
     def _update_gear_preview(self) -> None:
         theme = library.get_theme(self._detail_id)
         gear = theme.gear_path if theme else None
-        has_gear = gear is not None
-        try:
-            self.btn_clear_gear.setEnabled(has_gear)
-        except Exception:
-            pass
         if gear is None:
             self.gear_preview.setText("(default gear)")
+            self.gear_preview.setPixmap(QPixmap())
+            return
+        if theme is not None and not theme.gear_enabled:
+            self.gear_preview.setText("(gear disabled)")
+            self.gear_preview.setPixmap(QPixmap())
             return
         pixmap = QPixmap(str(gear))
         if pixmap.isNull():
             self.gear_preview.setText("(cannot load image)")
+            self.gear_preview.setPixmap(QPixmap())
             return
         self.gear_preview.setPixmap(
             pixmap.scaled(

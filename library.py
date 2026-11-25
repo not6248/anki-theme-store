@@ -126,6 +126,16 @@ class Theme:
     def opacity(self) -> float:
         return clamp_opacity(self.settings.get("opacity", 1.0))
 
+    @property
+    def background_enabled(self) -> bool:
+        """Whether the background image is applied (default on)."""
+        return bool(self.settings.get("background_enabled", True))
+
+    @property
+    def gear_enabled(self) -> bool:
+        """Whether the custom gear icon is applied (default on)."""
+        return bool(self.settings.get("gear_enabled", True))
+
 
 def slugify(name: str) -> str:
     slug = re.sub(r"[^a-z0-9-_]+", "-", name.lower()).strip("-")
@@ -377,6 +387,11 @@ def clear_gear(theme_id: str) -> Theme | None:
     return _clear_slot(theme_id, "gear")
 
 
+def clear_background(theme_id: str) -> Theme | None:
+    """Remove a theme's background image (pages fall back to default)."""
+    return _clear_slot(theme_id, "background")
+
+
 def clear_cover(theme_id: str) -> Theme | None:
     """Remove a theme's cover art (pickers fall back to background)."""
     return _clear_slot(theme_id, "cover")
@@ -532,6 +547,17 @@ def remove_css_file(theme_id: str, filename: str) -> bool:
 
 def css_enabled(theme: Theme) -> bool:
     return bool(theme.settings.get("css_enabled", True))
+
+
+def set_image_enabled(theme_id: str, slot: str, enabled: bool) -> None:
+    """Turn a theme's image slot on/off (redraw is the caller's job)."""
+    if slot not in ("background", "gear"):
+        return
+    theme = get_theme(theme_id)
+    if theme is None:
+        return
+    theme.settings[f"{slot}_enabled"] = bool(enabled)
+    save_theme(theme)
 
 
 def set_css_enabled(theme_id: str, enabled: bool) -> None:
