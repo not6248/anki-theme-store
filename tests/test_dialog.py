@@ -742,6 +742,17 @@ def test_back_returns_to_library(addon_mgr, fake_qt, lib_dir):
     assert dlg.pages.currentIndex() == 0
 
 
+def test_library_actions_on_right_list_on_left(addon_mgr, fake_qt, lib_dir):
+    from theme_store import library
+
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+
+    content = dlg.page_library.layout.children[1]  # after the "Themes" label
+    assert isinstance(content.children[0], FakeLayout)  # theme list column
+    assert isinstance(content.children[1], FakeWidget)  # buttons column
+
+
 def test_back_selects_viewed_theme_not_active(addon_mgr, fake_qt, lib_dir, tmp_path):
     """Back from Detail focuses the viewed row, even when it's Preview-only."""
     from theme_store import library

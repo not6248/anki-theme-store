@@ -276,14 +276,41 @@ class SettingsDialog(QDialog):
         content.setSpacing(PAD)
         layout.addLayout(content, 1)
 
-        # Left: actions for the selected theme, then library + sharing.
-        left_widget = QWidget()
-        left = QVBoxLayout()
-        left.setContentsMargins(0, 0, 0, 0)
-        left.setSpacing(GAP)
-        left_widget.setLayout(left)
-        left_widget.setFixedWidth(210)
-        content.addWidget(left_widget)
+        # Left: the theme list, plus a hint while only Default exists.
+        list_col = QVBoxLayout()
+        list_col.setContentsMargins(0, 0, 0, 0)
+        list_col.setSpacing(GAP)
+        content.addLayout(list_col, 1)
+        self.theme_list = QListWidget()
+        self.theme_list.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        try:
+            self.theme_list.setIconSize(QSize(THUMB_SIZE, THUMB_SIZE))
+        except Exception:
+            pass
+        # Fixed row height: don't let portrait/landscape images stretch rows.
+        try:
+            self.theme_list.setUniformItemSizes(True)
+        except Exception:
+            pass
+        list_col.addWidget(self.theme_list, 1)
+        self.empty_hint = QLabel(
+            "No custom themes yet \u2014 click Add Theme... to create one."
+        )
+        self.empty_hint.setVisible(False)
+        list_col.addWidget(self.empty_hint)
+        self.theme_list.itemDoubleClicked.connect(self._on_library_activated)
+        self.theme_list.currentRowChanged.connect(self._on_library_row_changed)
+
+        # Right: actions for the selected theme, then library + sharing.
+        side_widget = QWidget()
+        side = QVBoxLayout()
+        side.setContentsMargins(0, 0, 0, 0)
+        side.setSpacing(GAP)
+        side_widget.setLayout(side)
+        side_widget.setFixedWidth(210)
+        content.addWidget(side_widget)
 
         self.btn_apply_list = QPushButton("Apply Theme")
         self.btn_customize = QPushButton("Customize...")
@@ -298,47 +325,20 @@ class SettingsDialog(QDialog):
             self.btn_delete,
         ):
             button.setMinimumHeight(BUTTON_H)
-            left.addWidget(button)
+            side.addWidget(button)
 
         self.btn_add = QPushButton("Add Theme...")
         self.btn_folder = QPushButton("Open Folder")
         for button in (self.btn_add, self.btn_folder):
             button.setMinimumHeight(BUTTON_H)
-            left.addWidget(button)
+            side.addWidget(button)
 
-        left.addStretch(1)
+        side.addStretch(1)
         self.btn_import = QPushButton("Import...")
         self.btn_export = QPushButton("Export...")
         for button in (self.btn_import, self.btn_export):
             button.setMinimumHeight(BUTTON_H)
-            left.addWidget(button)
-
-        # Right: the theme list, plus a hint while only Default exists.
-        right = QVBoxLayout()
-        right.setContentsMargins(0, 0, 0, 0)
-        right.setSpacing(GAP)
-        content.addLayout(right, 1)
-        self.theme_list = QListWidget()
-        self.theme_list.setHorizontalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-        )
-        try:
-            self.theme_list.setIconSize(QSize(THUMB_SIZE, THUMB_SIZE))
-        except Exception:
-            pass
-        # Fixed row height: don't let portrait/landscape images stretch rows.
-        try:
-            self.theme_list.setUniformItemSizes(True)
-        except Exception:
-            pass
-        right.addWidget(self.theme_list, 1)
-        self.empty_hint = QLabel(
-            "No custom themes yet \u2014 click Add Theme... to create one."
-        )
-        self.empty_hint.setVisible(False)
-        right.addWidget(self.empty_hint)
-        self.theme_list.itemDoubleClicked.connect(self._on_library_activated)
-        self.theme_list.currentRowChanged.connect(self._on_library_row_changed)
+            side.addWidget(button)
 
         bottom = QHBoxLayout()
         bottom.setContentsMargins(0, 0, 0, 0)

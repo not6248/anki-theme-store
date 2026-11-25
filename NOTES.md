@@ -21,7 +21,7 @@
 - Export ห่อ `gear/` ไปด้วย, import รองรับ theme ที่ไม่มี background (gear-only / CSS-only)
 
 ## 3. ปรับปรุง UX/UI ให้ใช้ง่ายขึ้น [P1 - ทำแล้ว]
-- ทำแล้ว: หน้า Library เป็นคอลัมน์ซ้าย (ปุ่มจัดกลุ่ม: theme ที่เลือก -> library -> import/export) + list ขวา
+- ทำแล้ว: หน้ารายชื่อ theme อยู่ซ้าย + คอลัมน์ปุ่มอยู่ขวา (จัดกลุ่ม: theme ที่เลือก -> library -> import/export)
 - ปุ่มหลักตัวเดียว: `Apply Theme` เปลี่ยนเป็น `Restore Default` อัตโนมัติเมื่อเลือกแถว Default (ปุ่ม Restore แยกถูกเอาออกแล้ว)
 - `Close` มุมขวาล่าง, empty state ชวนกด `Add Theme...` เมื่อยังไม่มี theme ของตัวเอง
 - Rename ใช้ dialog ของ addon: ล็อกความสูง ปรับได้เฉพาะความกว้าง, จำกัดชื่อ 60 ตัวอักษร, เป็น modal ของหน้าต่าง Theme Store
