@@ -40,19 +40,19 @@ ln -s "$PWD/theme_store" ~/anki-sandbox/data/addons21/theme_store
 - นำเข้าแล้ว**เปิดใช้ theme นั้นให้ทันที** พร้อมกล่องสรุปว่าได้อะไรมาบ้าง
 - กติกา: ไม่เขียนทับของเดิม (ซ้ำแบบไฟล์เหมือนกัน = ข้าม, เนื้อต่าง = ลงเป็นตัวใหม่), ไฟล์เสีย/พาธอันตรายโดนข้ามเป็นรายตัวไม่ล้มทั้งก้อน, ของจากเวอร์ชันใหม่กว่าอ่านเท่าที่เข้าใจแล้วรายงานส่วนที่ข้าม
 
-ตั้งค่าละเอียด (ความทึบ) ที่ `Tools > Add-ons > Theme Store > Config`:
+ตั้งค่าละเอียด (ความทึบตั้งต้นของ theme ที่สร้างใหม่) ที่ `Tools > Add-ons > Theme Store > Config`:
 
 ```json
 {
-  "theme": "Milkyway.png",
+  "active_theme": "",
   "opacity": 1.0
 }
 ```
 
 | key | ค่า | หมายถึง |
 | --- | --- | --- |
-| `theme` | ชื่อไฟล์ใน `themes/` หรือ `""` | `""` = ไม่ใส่พื้นหลัง |
-| `opacity` | `0.0 – 1.0` | ความทึบของรูป (1 = ชัดสุด) |
+| `active_theme` | id ของ theme ใน `user_files/library/` หรือ `""` | `""` = ไม่ใส่พื้นหลัง |
+| `opacity` | `0.0 – 1.0` | ความทึบตั้งต้นของ theme ที่สร้างใหม่ |
 
 ## โครงสร้าง
 
@@ -95,7 +95,7 @@ preserved, never dropped. Deletes move to `.trash/` instead of unlinking.
 ## Dev
 
 ```bash
-python3 -m py_compile const.py utils.py config_store.py themes.py styling.py actions.py menu.py
+python3 -m py_compile const.py utils.py config_store.py library.py bundle.py styling.py actions.py menu.py dialog.py
 python3 -m pytest tests/ -q   # unit tests, no Anki install needed (aqt is stubbed)
 ```
 
