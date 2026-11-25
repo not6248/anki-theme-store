@@ -1915,3 +1915,13 @@ def test_square_thumb_center_crops(fake_qt):
     assert (thumb.width(), thumb.height()) == (48, 48)
     thumb2 = _square_thumb(P(120, 60), 48)  # wide image
     assert (thumb2.width(), thumb2.height()) == (48, 48)
+
+
+def test_footer_shows_version_only(addon_mgr, fake_qt, lib_dir):
+    from theme_store import bundle as bundle_mod
+
+    dlg, _ = _open(addon_mgr, lib_dir)
+
+    expected = f"v{bundle_mod.addon_version()}"
+    assert cast(FakeLabel, dlg.version_label).text == expected
+    assert cast(FakeLabel, dlg.version_label_detail).text == expected

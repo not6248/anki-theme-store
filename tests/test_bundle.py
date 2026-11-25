@@ -305,3 +305,103 @@ def test_round_trip_preserves_image_enabled_flags(tmp_path, lib_dir, addon_mgr):
     restored = library.get_theme(report.imported[0])
     assert restored is not None
     assert restored.background_enabled is False
+
+
+def test_parse_version_orders_dotted_versions():
+    assert bundle._parse_version("2.0") > bundle._parse_version("1.9")
+    assert bundle._parse_version("1.0") == bundle._parse_version("1.0")
+    assert bundle._parse_version("nonsense") == (0,)
+    assert bundle._parse_version("") == (0,)
+
+
+def test_export_entries_carry_version_and_created_by(tmp_path, lib_dir):
+    import zipfile
+
+    from theme_store import library
+
+    theme = _make_theme(tmp_path)
+    theme.created_by = "theme-store 0.3.0"
+    library.save_theme(theme)
+    pack = bundle.export_theme(theme.id, tmp_path / "m.atheme")
+
+    with zipfile.ZipFile(pack) as zf:
+        manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
+
+    assert manifest["created_by"].startswith("theme-store ")
+    entry = manifest["themes"][0]
+    assert entry["version"] == "1.0"
+    assert entry["created_by"] == "theme-store 0.3.0"
+
+
+def test_export_fills_missing_created_by(tmp_path, lib_dir):
+    import zipfile
+
+    from theme_store import library
+
+    theme = _make_theme(tmp_path)  # created_by == ""
+    pack = bundle.export_theme(theme.id, tmp_path / "m.atheme")
+
+    with zipfile.ZipFile(pack) as zf:
+        manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
+
+    assert manifest["themes"][0]["created_by"].startswith("theme-store ")
+
+
+def test_import_preserves_version_and_created_by(tmp_path, lib_dir):
+    theme = _make_theme(tmp_path)
+    pack = bundle.export_theme(theme.id, tmp_path / "p.atheme")
+    library.delete_theme(theme.id)
+    library.empty_trash()
+
+    report = bundle.import_bundle(pack)
+
+    assert len(report.imported) == 1
+    restored = library.get_theme(report.imported[0])
+    assert restored is not None
+    assert restored.version == "1.0"
+    assert restored.created_by.startswith("theme-store ")
+
+
+def test_import_newer_theme_version_warns(tmp_path, lib_dir):
+    from theme_store import library
+
+    theme = _make_theme(tmp_path)
+    theme.version = "1.0"
+    library.save_theme(theme)
+    pack = bundle.export_theme(theme.id, tmp_path / "p.atheme")
+
+    def bump(manifest):
+        manifest["themes"][0]["version"] = "2.0"
+        manifest["themes"][0]["files"]["bg/sunset.jpg"] = bundle._sha256_bytes(
+            b"different-bytes"
+        )
+
+    newer = _rewrite_manifest(pack, bump)
+    newer = _replace_file(newer, "bg/sunset.jpg", b"different-bytes")
+    report = bundle.import_bundle(newer)
+
+    assert len(report.imported) == 1
+    assert report.imported[0] != theme.id  # never overwrites
+    assert any("2.0" in w and "1.0" in w for w in report.warnings)
+    assert library.get_theme(report.imported[0]).version == "2.0"
+
+
+def test_import_same_version_no_version_warning(tmp_path, lib_dir):
+    from theme_store import library
+
+    theme = _make_theme(tmp_path)
+    pack = bundle.export_theme(theme.id, tmp_path / "p.atheme")
+    tampered = _replace_file(pack, "bg/sunset.jpg", b"different-bytes")
+
+    def fix_sha(manifest):
+        import hashlib
+
+        manifest["themes"][0]["files"]["bg/sunset.jpg"] = hashlib.sha256(
+            b"different-bytes"
+        ).hexdigest()
+
+    fixed = _rewrite_manifest(tampered, fix_sha)
+    report = bundle.import_bundle(fixed)
+
+    assert len(report.imported) == 1
+    assert not any("version" in w for w in report.warnings)

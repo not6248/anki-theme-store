@@ -58,7 +58,8 @@ class ImportReport:
 MIGRATIONS: dict[int, Callable[[dict], dict]] = {}
 
 
-def _addon_version() -> str:
+def addon_version() -> str:
+    """Installed add-on version from manifest.json ("?" when unreadable)."""
     try:
         data = json.loads((Path(__file__).parent / "manifest.json").read_text())
     except (OSError, json.JSONDecodeError):
@@ -114,12 +115,15 @@ def export_theme(theme_id: str, dest: Path) -> Path:
         manifest = {
             "format": FORMAT,
             "format_version": FORMAT_VERSION,
-            "created_by": f"theme-store {_addon_version()}",
+            "created_by": f"theme-store {addon_version()}",
             "created_at": _utcnow(),
             "themes": [
                 {
                     "id": theme.id,
                     "name": theme.name,
+                    "version": theme.version,
+                    "created_by": theme.created_by
+                    or f"theme-store {addon_version()}",
                     "assets": theme.assets,
                     "settings": theme.settings,
                     "files": files,
@@ -243,6 +247,12 @@ def _import_entry(
             return
 
     # Duplicate? Same id + identical content -> skip quietly-ish.
+    # Never overwrites: different content installs under a fresh id, and a
+    # newer incoming theme version is reported (not applied over the old).
+    incoming_version = data.get("version", "1.0")
+    incoming_version = (
+        str(incoming_version) if isinstance(incoming_version, str) else "1.0"
+    )
     existing = library.get_theme(wanted_id)
     if existing is not None:
         same = False
@@ -262,6 +272,11 @@ def _import_entry(
         if same:
             report.skipped.append((label, "already installed"))
             return
+        if _parse_version(incoming_version) > _parse_version(existing.version):
+            report.warnings.append(
+                f"{label}: bundle has newer version {incoming_version} "
+                f"(installed: {existing.version}); installed as a separate copy"
+            )
         wanted_id = library._unique_id(wanted_id)
 
     folder = library.LIBRARY_DIR / wanted_id
@@ -276,12 +291,17 @@ def _import_entry(
         report.skipped.append((label, f"cannot write files: {exc}"))
         return
 
+    incoming_created = data.get("created_by", "")
     theme = library.Theme(
         id=wanted_id,
         name=library.clean_name(str(data.get("name") or wanted_id)),
         dir=folder,
         assets=assets,
         settings=settings,
+        version=incoming_version or "1.0",
+        created_by=str(incoming_created)
+        if isinstance(incoming_created, str)
+        else "",
     )
     library.save_theme(theme)
     report.imported.append(wanted_id)
@@ -292,6 +312,15 @@ def _import_entry(
     for slot in assets:
         if slot not in KNOWN_SLOTS:
             report.ignored.append(f"assets.{slot} (theme {wanted_id})")
+
+
+def _parse_version(value: object) -> tuple[int, ...]:
+    """Parse a dotted version string ("1.0") for newer/older comparison."""
+    try:
+        parts = tuple(int(p) for p in str(value).strip().split(".") if p != "")
+    except ValueError:
+        return (0,)
+    return parts or (0,)
 
 
 def _same_files(folder: Path, staged: dict[str, bytes]) -> bool:

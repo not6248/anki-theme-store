@@ -66,6 +66,8 @@ class Theme:
     dir: Path
     assets: dict = field(default_factory=dict)
     settings: dict = field(default_factory=dict)
+    version: str = "1.0"
+    created_by: str = ""
 
     @property
     def background_rel(self) -> str:
@@ -190,12 +192,16 @@ def _read_theme(folder: Path) -> Theme | None:
         if value and _safe_filename(str(value)) is None:
             return None
     settings = data.get("settings", {})
+    version = data.get("version", "1.0")
+    created_by = data.get("created_by", "")
     return Theme(
         id=data.get("id", folder.name),
         name=data.get("name", folder.name),
         dir=folder,
         assets=assets,
         settings=settings if isinstance(settings, dict) else {},
+        version=str(version) if isinstance(version, str) and version else "1.0",
+        created_by=str(created_by) if isinstance(created_by, str) else "",
     )
 
 
@@ -204,7 +210,8 @@ def save_theme(theme: Theme) -> None:
     data = {
         "id": theme.id,
         "name": theme.name,
-        "version": "1.0",
+        "version": theme.version or "1.0",
+        "created_by": theme.created_by,
         "format_version": 1,
         "assets": theme.assets,
         "settings": theme.settings,

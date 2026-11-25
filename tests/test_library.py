@@ -445,3 +445,41 @@ def test_image_enabled_flags_default_on(lib_dir, tmp_path, addon_mgr):
     library.set_image_enabled(theme.id, "hologram", False)
     assert library.get_theme(theme.id).settings.get("hologram_enabled") is None
     library.set_image_enabled("ghost", "background", False)
+
+
+def test_theme_version_and_created_by_round_trip(lib_dir, tmp_path, addon_mgr):
+    import json
+
+    theme = library.create_theme_from_image(_make_src(tmp_path, "bg.png", b"bg"))
+
+    assert theme.version == "1.0"
+    assert theme.created_by == ""
+
+    theme.version = "2.3"
+    theme.created_by = "theme-store 0.4.0"
+    library.save_theme(theme)
+    stored = library.get_theme(theme.id)
+
+    assert stored is not None
+    assert stored.version == "2.3"
+    assert stored.created_by == "theme-store 0.4.0"
+    manifest = json.loads((theme.dir / "theme.json").read_text())
+    assert manifest["version"] == "2.3"
+    assert manifest["created_by"] == "theme-store 0.4.0"
+
+
+def test_theme_version_defaults_when_missing(lib_dir, tmp_path, addon_mgr):
+    import json
+
+    theme = library.create_theme_from_image(_make_src(tmp_path, "bg.png", b"bg"))
+    manifest = theme.dir / "theme.json"
+    data = json.loads(manifest.read_text())
+    del data["version"]
+    del data["created_by"]
+    manifest.write_text(json.dumps(data))
+
+    stored = library.get_theme(theme.id)
+
+    assert stored is not None
+    assert stored.version == "1.0"
+    assert stored.created_by == ""

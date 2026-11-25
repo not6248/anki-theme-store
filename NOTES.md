@@ -28,9 +28,10 @@
 - ชื่อ theme ถูกจำกัด 60 ตัวอักษรทั้งตอนสร้าง/rename/clone/import; ข้อความยืนยันถูกย่อด้วย `…`
 - เกณฑ์ผ่าน: คนไม่เคยใช้ เปิดมาแล้วสร้าง theme แรกได้โดยไม่อ่าน README (รอทดสอบจริงใน Anki)
 
-## 4. เลขเวอร์ชัน [P3]
-- โชว์เวอร์ชัน addon ใน dialog (footer) + บันทึก `created_by` ลง bundle ให้ครบ
-- theme.json มี `version` ของตัว theme เอง — import เจอเวอร์ชันใหม่กว่าให้เตือนก่อนทับ
+## 4. เลขเวอร์ชัน [P3 - ทำแล้ว]
+- ทำแล้ว: footer ของ dialog โชว์แค่เลขเวอร์ชัน addon (`v0.4.0`) ทั้งหน้า Library และ Detail
+- `created_by` = ลายเซ็นว่า theme/bundle นี้มาจาก addon เวอร์ชันไหน — export เขียนทั้งหัว manifest ใหญ่และราย theme (`theme.created_by or theme-store <ปัจจุบัน>`), import เก็บค่าต่อลง theme.json
+- theme.json มี `version` ของตัว theme เอง (default `1.0`) — import เจอ id ซ้ำแต่เนื้อต่าง + เวอร์ชันใหม่กว่า จะเตือนแล้วลงเป็นก๊อปแยก (ไม่เคยทับของเดิม)
 
 ## 5. ช่องทาง donate (แบบ AnKing) [P4 - ท้ายสุด]
 - ส่วน "Support" ใน dialog + README: ปุ่ม/ลิงก์ donate, เครดิตคนทำ

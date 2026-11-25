@@ -33,6 +33,7 @@ from aqt.qt import (
 )
 
 from . import actions, library
+from .bundle import addon_version
 from .const import MAX_NAME_LEN
 from .library import CSS_TARGETS, Theme
 
@@ -389,6 +390,8 @@ class SettingsDialog(QDialog):
         bottom.setContentsMargins(0, 0, 0, 0)
         bottom.setSpacing(GAP)
         layout.addLayout(bottom)
+        self.version_label = QLabel(f"v{addon_version()}")
+        bottom.addWidget(self.version_label)
         bottom.addStretch(1)
         self.btn_close = QPushButton("Close")
         bottom.addWidget(self.btn_close)
@@ -565,6 +568,8 @@ class SettingsDialog(QDialog):
         bottom.setContentsMargins(0, 0, 0, 0)
         bottom.setSpacing(GAP)
         layout.addLayout(bottom)
+        self.version_label_detail = QLabel(f"v{addon_version()}")
+        bottom.addWidget(self.version_label_detail)
         bottom.addStretch(1)
         self.btn_detail_close = QPushButton("Close")
         bottom.addWidget(self.btn_detail_close)
