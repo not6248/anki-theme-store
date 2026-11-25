@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 from dataclasses import dataclass, field
@@ -443,6 +444,12 @@ def delete_theme(theme_id: str) -> bool:
         target = trash / f"{theme_id}-{stamp}-{i}"
         i += 1
     shutil.move(str(folder), str(target))
+    try:
+        # Stamp deletion time: rename() keeps the old mtime, which would
+        # make a just-deleted theme look old to prune_trash().
+        os.utime(target, None)
+    except OSError:
+        pass
     if get_active_id() == theme_id:
         set_active_id("")
     return True

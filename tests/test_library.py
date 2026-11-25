@@ -209,6 +209,24 @@ def test_prune_trash_empty_or_missing(tmp_path, monkeypatch):
     assert library.prune_trash() == 0  # no .trash dir yet
 
 
+def test_delete_stamps_trash_mtime_so_fresh_delete_survives_prune(
+    lib_dir, tmp_path, addon_mgr
+):
+    import time
+
+    theme = library.create_theme_from_image(_make_src(tmp_path, "a.png"))
+    _backdate(theme.dir, 60)  # theme itself is old; deletion is now
+
+    assert library.delete_theme(theme.id) is True
+    trashed = list((lib_dir.parent / ".trash").iterdir())
+    assert len(trashed) == 1
+    # Deletion restamps mtime — otherwise prune would treat a just-deleted
+    # old theme as 60 days old and wipe it on the next startup.
+    assert abs(trashed[0].stat().st_mtime - time.time()) < 60
+    assert library.prune_trash(max_age_days=30) == 0
+    assert trashed[0].exists()
+
+
 def test_create_theme_without_background(lib_dir, tmp_path, addon_mgr):
     theme = library.create_theme("Blank", opacity=0.6)
 
