@@ -1,7 +1,9 @@
 # Changelog
 
 ## Unreleased
-- ถังขยะ `.trash/` ล้างของเกิน 30 วันอัตโนมัติตอนเปิด Anki
+- CSS editor: กด `Edit...` แล้วกด `Cancel` จะไม่สร้างไฟล์ `.css` ทิ้งไว้แล้ว (สร้างไฟล์และขึ้น `✓` เฉพาะตอนกด `Save` และวาดหน้าจอใหม่ทันที)
+- ถังขยะ `.trash/` ล้างของเกิน 30 วันอัตโนมัติตอนเปิด Anki (และประทับเวลา `mtime` ตอนลบจริง ทำให้ธีมเก่าที่เพิ่งลบไม่ถูกล้างทันที)
+- Import & Load: ตรวจชนิดข้อมูลของทุก slot (`background`, `gear`, `cover`, `css`) อย่างเข้มงวดทั้งตอน import และตอนโหลด `theme.json`
 - ปุ่ม Add Theme ใช้ dialog เดียวกับ Rename/Duplicate (ล็อกความสูง + จำกัด 60 ตัวอักษร)
 - แก้ redraw: อยู่หน้า overview/review ให้รีเฟรชหน้านั้น (ไม่เด้งกลับ deck list แล้ว)
 - ข้อมูลผู้ใช้ย้ายเข้า `user_files/` (รอดตอนอัปเดต addon): `user_files/library/`, `.trash/` และ URL `/_addons/.../user_files/library/...`; ย้ายของเดิมให้อัตโนมัติ
