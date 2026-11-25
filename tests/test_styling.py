@@ -54,7 +54,7 @@ def test_build_css_contains_url_and_opacity(monkeypatch, lib_dir, tmp_path):
     theme = _theme(lib_dir, tmp_path, "Milkyway.png", "Milkyway", 0.5)
     _setup(monkeypatch, theme)
     css = styling.build_css()
-    assert f'url("/_addons/theme_store/library/{theme.id}/bg/Milkyway.png")' in css
+    assert f'url("/_addons/theme_store/user_files/library/{theme.id}/bg/Milkyway.png")' in css
     assert "opacity: 0.5" in css
     assert "z-index: -99" in css
     assert "pointer-events: none" in css

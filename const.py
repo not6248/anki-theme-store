@@ -7,7 +7,13 @@ ADDON = "theme_store"
 ADDON_DIR = Path(__file__).parent
 
 # v0.2+ layout: one folder per theme (Theme Store model).
-LIBRARY_DIR = ADDON_DIR / "library"
+# User data lives under user_files/ — Anki wipes everything else in the
+# add-on folder on update (only user_files/ and meta.json survive).
+USER_FILES_DIR = ADDON_DIR / "user_files"
+LIBRARY_DIR = USER_FILES_DIR / "library"
+
+# URL prefix (after /_addons/<addon>/) matching LIBRARY_DIR above.
+LIBRARY_URL_PREFIX = "user_files/library"
 
 # Legacy v0.1 layout: loose images directly in themes/ (migrated on startup).
 LEGACY_THEME_DIR = ADDON_DIR / "themes"
@@ -22,4 +28,4 @@ MAX_NAME_LEN = 60
 LARGE_IMAGE_WARN_BYTES = 15 * 1024 * 1024
 
 # Regex handed to setWebExports so Anki serves installed theme files.
-WEB_EXPORTS_PATTERN = r"library/.*"
+WEB_EXPORTS_PATTERN = r"user_files/library/.*"

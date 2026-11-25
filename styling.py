@@ -4,12 +4,13 @@
 from urllib.parse import quote
 
 from . import library
-from .const import ADDON
+from .const import ADDON, LIBRARY_URL_PREFIX
 
 
 def _addon_file_url(theme_id: str, rel: str) -> str:
     """Public /_addons URL for one file inside an installed theme."""
-    return f"/_addons/{ADDON}/library/{quote(theme_id)}/{quote(rel)}"
+    prefix = LIBRARY_URL_PREFIX
+    return f"/_addons/{ADDON}/{prefix}/{quote(theme_id)}/{quote(rel)}"
 
 
 def build_css() -> str:

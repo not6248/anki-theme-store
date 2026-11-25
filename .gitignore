@@ -1,6 +1,5 @@
 # Anki-generated, ไม่ต้อง commit
 meta.json
-user_files/
 
 # Python
 __pycache__/
@@ -9,12 +8,12 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 
-# Installed themes + trash — user data, never commit (structure only)
-library/*
-!library/.gitkeep
-.trash/*
+# Installed themes + trash — user data, never commit (structure only).
+# (Anki wipes everything outside user_files/ on add-on update.)
+user_files/*
+!user_files/.gitkeep
 
-# Legacy flat themes dir (migrated to library/ on startup)
+# Legacy flat themes dir (migrated to user_files/library/ on startup)
 themes/*
 
 # OS / editor

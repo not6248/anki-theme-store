@@ -58,7 +58,7 @@ ln -s "$PWD/theme_store" ~/anki-sandbox/data/addons21/theme_store
 
 ```
 theme_store/
-├── *.py             # code only — never writes outside library/ (except Anki's own config)
+├── *.py             # code only — never writes outside user_files/ (except Anki's own config)
 │   ├── __init__.py     # entry point (migrate -> web exports -> CSS hook -> menu)
 │   ├── const.py        # ADDON id, paths, category slots
 │   ├── library.py      # Theme Store model: packages, active theme, migrate, trash
@@ -68,10 +68,11 @@ theme_store/
 │   ├── menu.py         # single Tools-menu entry opening the settings window
 │   ├── config_store.py # read/write Anki config (active_theme id + defaults)
 │   └── utils.py        # pure helpers (clamp, unique names)
-├── library/            # USER DATA, gitignored — one folder per theme:
-│   └── <theme-id>/     #   theme.json + bg/ + gear/ + css/ + preview/
+├── user_files/        # USER DATA, gitignored — survives add-on updates:
+│   ├── library/        #   one folder per theme:
+│   │   └── <theme-id>/ #     theme.json + bg/ + gear/ + css/ + preview/
+│   └── .trash/         #   deleted themes rest here (recoverable)
 ├── themes/             # legacy v0.1 loose images, auto-migrated once
-├── .trash/             # deleted themes rest here (recoverable), gitignored
 ├── tests/              # pytest, no Anki install needed (aqt stubbed in conftest)
 ├── typings/            # aqt stubs for the editor (no Anki needed)
 ├── manifest.json / config.json / config.md
@@ -86,7 +87,7 @@ preserved, never dropped. Deletes move to `.trash/` instead of unlinking.
 
 ## หลักการทำงาน
 
-1. `setWebExports("theme_store", r"library/.*")` ให้ Anki เสิร์ฟไฟล์ธีมผ่าน `/_addons/theme_store/library/<id>/bg/<ไฟล์>`
+1. `setWebExports("theme_store", r"user_files/library/.*")` ให้ Anki เสิร์ฟไฟล์ธีมผ่าน `/_addons/theme_store/user_files/library/<id>/bg/<ไฟล์>` (เก็บใต้ `user_files/` ธีมผู้ใช้จึงไม่หายตอนอัปเดต addon)
 2. `gui_hooks.webview_will_set_content` ฉีด CSS `body::before { background-image: ... }` ลงทุกหน้า (Deck list / Overview / Reviewer / Congrats)
 3. ใช้ `z-index: -99` + `pointer-events: none` เลยไม่บังปุ่ม ไม่พัง layout
 4. เปลี่ยนธีม = เขียน `active_theme` + `moveToState("deckBrowser")` วาดใหม่ทันที

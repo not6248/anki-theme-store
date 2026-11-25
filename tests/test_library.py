@@ -132,6 +132,46 @@ def test_migrate_legacy_no_dir(monkeypatch, tmp_path):
     assert library.migrate_legacy() == []
 
 
+def test_migrate_to_user_files_moves_old_dirs(tmp_path, monkeypatch):
+    addon_dir = tmp_path / "addon"
+    addon_dir.mkdir()
+    old_lib = addon_dir / "library"
+    old_lib.mkdir()
+    (old_lib / "a").mkdir()  # fake installed theme folder
+    old_trash = addon_dir / ".trash"
+    old_trash.mkdir()
+    new_lib = addon_dir / "user_files" / "library"
+    monkeypatch.setattr(library, "ADDON_DIR", addon_dir)
+    monkeypatch.setattr(library, "LIBRARY_DIR", new_lib)
+
+    moved = library._migrate_to_user_files()
+
+    assert sorted(moved) == [".trash", "library"]
+    assert (new_lib / "a").is_dir()
+    assert (addon_dir / "user_files" / ".trash").is_dir()
+    assert not old_lib.exists()
+    # Idempotent: second run moves nothing (targets exist now).
+    assert library._migrate_to_user_files() == []
+
+
+def test_migrate_to_user_files_never_overwrites(tmp_path, monkeypatch):
+    addon_dir = tmp_path / "addon"
+    addon_dir.mkdir()
+    old_lib = addon_dir / "library"
+    old_lib.mkdir()
+    (old_lib / "old-theme").mkdir()
+    new_lib = addon_dir / "user_files" / "library"
+    new_lib.mkdir(parents=True)
+    (new_lib / "new-theme").mkdir()
+    monkeypatch.setattr(library, "ADDON_DIR", addon_dir)
+    monkeypatch.setattr(library, "LIBRARY_DIR", new_lib)
+
+    assert library._migrate_to_user_files() == []
+    # Both sides untouched.
+    assert (old_lib / "old-theme").is_dir()
+    assert (new_lib / "new-theme").is_dir()
+
+
 def test_create_theme_without_background(lib_dir, tmp_path, addon_mgr):
     theme = library.create_theme("Blank", opacity=0.6)
 

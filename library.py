@@ -22,7 +22,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import config_store
-from .const import IMAGE_EXTS, LEGACY_THEME_DIR, LIBRARY_DIR, MAX_NAME_LEN
+from .const import ADDON_DIR, IMAGE_EXTS, LEGACY_THEME_DIR, LIBRARY_DIR, MAX_NAME_LEN
 from .utils import clamp_opacity, unique_dest_name
 
 THEME_JSON = "theme.json"
@@ -583,6 +583,28 @@ def set_css_enabled(theme_id: str, enabled: bool) -> None:
     save_theme(theme)
 
 
+def _migrate_to_user_files() -> list[str]:
+    """Move pre-AnkiWeb user data (library/, .trash/) under user_files/.
+
+    Anki deletes everything in the add-on folder on update except
+    user_files/ (and meta.json). Idempotent: only moves when the target
+    does not exist yet, so it never overwrites newer data.
+    """
+    moved = []
+    for old, new in (
+        (ADDON_DIR / "library", LIBRARY_DIR),
+        (ADDON_DIR / ".trash", _trash_dir()),
+    ):
+        try:
+            if old.is_dir() and not new.exists():
+                new.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(old), str(new))
+                moved.append(old.name)
+        except OSError:
+            pass
+    return moved
+
+
 def migrate_legacy() -> list[str]:
     """Convert v0.1 flat themes/*.image files into library packages.
 
@@ -624,6 +646,7 @@ def migrate_legacy() -> list[str]:
 def ensure_migrated() -> None:
     """Run once at startup; safe to call every time."""
     try:
+        _migrate_to_user_files()
         migrate_legacy()
     except OSError:
         pass
