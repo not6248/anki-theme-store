@@ -2,7 +2,7 @@
 
 ระบบธีมพื้นหลังสำหรับ Anki — เลือกรูปพื้นหลังจากเมนู เพิ่มรูปใหม่ได้ เปลี่ยนใจก็ Restore กลับค่าเริ่มต้นได้ในคลิกเดียว
 
-> เก็บรูปไว้ใน `themes/` ไฟล์ละ 1 ธีม ไม่แตะ CSS / การ์ดของผู้ใช้ ลบ addon แล้วกลับปกติทันที
+> เก็บรูปไว้ใน `library/<theme-id>/bg/` ไฟล์ละ 1 ธีม ไม่แตะ CSS / การ์ดของผู้ใช้ ลบ addon แล้วกลับปกติทันที
 
 ## วิธีติดตั้ง (dev / sandbox)
 
@@ -20,12 +20,12 @@ ln -s "$PWD/theme_store" ~/anki-sandbox/data/addons21/theme_store
 `Tools > Theme Store...` เปิดหน้าต่างแยกทันที (ไม่มีเมนูย่อยแล้ว):
 
 **หน้า Library (นอก)** — รายชื่อ theme (`●` = กำลังใช้อยู่): **คลิก = เลือกเฉยๆ** (เปิดปุ่ม Delete/Customize/Apply/Export) ยังไม่ทำอะไรทั้งนั้น, ดับเบิลคลิก/`Customize...` ถึงเข้าหน้าใน:
-- ปุ่ม `Add Theme...` (ตั้งชื่อแล้วสร้างห่อเปล่า) / `Delete` / `Apply` (ใช้ theme ที่เลือก) / `Rename...` / `Restore Default` / `Open Folder` / `Close`
+- ปุ่ม `Add Theme...` (ตั้งชื่อแล้วสร้างห่อเปล่า) / `Delete` / `Apply` (ใช้ theme ที่เลือก — ถ้าเลือกแถว `Default` คือล้างกลับเป็นพื้นหลังปกติเหมือน `Restore Default`) / `Rename...` / `Restore Default` / `Open Folder` / `Close`
 - ปุ่ม `Export...` / `Import...` — แชร์ theme เป็นไฟล์ `.atheme` (ดูหัวข้อ Import / Export)
 
 **หน้า Theme (ใน)** — เปิดมาหน้านี้ก่อนถ้ามี theme ใช้อยู่, ปุ่ม `‹ Themes` กลับออกไป:
 - แถบบนโชว์สถานะ `● Active` (กำลังใช้) หรือ `○ Preview` (แค่ดูอยู่) + ปุ่ม **`Apply Theme`** — กดแล้วถึงจะเปลี่ยนจริง
-- tab `Background`: preview หรือ `Set Background...` (ถ้ายังไม่มีรูป), Opacity (ช่องกรอกซ้าย + สไลด์ขวา, บันทึกเข้า theme ที่ดูอยู่ วาดใหม่ทันทีเฉพาะตอนเป็น active theme)
+- tab `Background`: preview หรือ `Set Background...` (ถ้ายังไม่มีรูป), ไฟล์ >15MB จะมีคำเตือน (เก็บ original ตามเดิม ไม่ย่อ/ไม่แปลง — Export จะใหญ่ตาม), Opacity (ช่องกรอกซ้าย + สไลด์ขวา, บันทึกเข้า theme ที่ดูอยู่ วาดใหม่ทันทีเฉพาะตอนเป็น active theme)
 - tab `CSS`: ติ๊ก `Enable custom CSS`, ลิสต์ไฟล์ครบ 7 หน้าของ Anki (✓ = มี custom แล้ว), `Edit...` เปิด editor ในตัว, `Delete` (ถามยืนยันก่อนลบ), `Open Folder`, `Reset` (คืนไฟล์ที่เลือกเป็น template เดิม)
 
 ## Import / Export (ไฟล์ `.atheme`)

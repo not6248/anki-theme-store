@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Library: กด `Apply` ที่แถว `Default` = ล้างกลับพื้นหลังปกติ (เท่ากับ `Restore Default`); ปุ่มดับเมื่ออยู่ Default อยู่แล้ว
+- `Set Background...`: ไฟล์ >15MB โชว์คำเตือน (เก็บ original ไม่ย่อ/ไม่แปลง)
+
 ## 0.4.0 — custom CSS per Anki page + view-before-apply
 
 - Theme is a package: `library/<id>/` with `theme.json` + categorized
