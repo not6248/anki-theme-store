@@ -1,16 +1,16 @@
 # Theme library — the Theme Store model.
 #
-# Layout (one folder per theme, assets split by category):
-#   library/<theme-id>/
+# Layout (one folder per theme under user_files/, assets split by category):
+#   user_files/library/<theme-id>/
 #     theme.json        <- id/name/version/author + assets + settings
 #     bg/             <- background images (day.jpg, night.jpg, ...)
-#     gear/           <- gear icons (future)
-#     css/            <- custom stylesheets (future)
-#     preview/        <- cover shown in pickers (future)
+#     gear/           <- gear icons
+#     css/            <- custom stylesheets
+#     preview/        <- cover shown in pickers
 #
-# Rules: code never writes outside library/ (except Anki's own config);
+# Rules: code never writes outside user_files/ (except Anki's own config);
 # unknown asset/setting keys are preserved, never dropped; deletes go
-# to .trash/ first so they are recoverable.
+# to user_files/.trash/ first so they are recoverable.
 
 from __future__ import annotations
 
