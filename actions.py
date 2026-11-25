@@ -1,6 +1,8 @@
 # User-facing actions triggered from the menu / settings window.
 # Thin glue: update state (library/config) -> redraw -> notify.
 
+from __future__ import annotations
+
 from pathlib import Path
 
 from aqt import mw
@@ -11,6 +13,11 @@ from . import bundle as bundle_mod
 from . import config_store, library
 from .const import LARGE_IMAGE_WARN_BYTES, MAX_NAME_LEN
 from .utils import clamp_opacity, shorten
+
+IMAGE_FILTER = "Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.svg)"
+
+# Human nouns for the confirm/clear dialogs, keyed by image slot.
+_SLOT_NOUNS = {"background": "background image", "gear": "gear icon"}
 
 
 _active_parent = None
@@ -126,69 +133,56 @@ def add_theme():
 
 def set_theme_background(theme_id: str):
     """Pick an image file and set it as the theme's background."""
-    theme = library.get_theme(theme_id)
-    if theme is None:
-        return None
-    path, _ = QFileDialog.getOpenFileName(
-        _ui_parent(),
-        "Select a background image",
-        str(Path.home()),
-        "Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.svg)",
-    )
-    if not path:
-        return None
-    try:
-        if Path(path).stat().st_size > LARGE_IMAGE_WARN_BYTES:
-            size_mb = Path(path).stat().st_size / (1024 * 1024)
-            showInfo(
-                f"Large image ({size_mb:.1f} MB, over "
-                f"{LARGE_IMAGE_WARN_BYTES // (1024 * 1024)} MB): "
-                "kept as-is (no resize/convert). "
-                "The theme file and exported .atheme will be large.",
-                parent=_ui_parent(),
-            )
-    except OSError:
-        pass
-    updated = library.set_background(theme_id, Path(path))
-    if updated is None:
-        return None
-    # Picking a new image means "use this" — re-enable the slot.
-    library.set_image_enabled(theme_id, "background", True)
-    if library.get_active_id() == theme_id:
-        redraw()
-    return library.get_theme(theme_id)
+    return _set_theme_image(theme_id, "background", "Select a background image")
 
 
 def set_theme_gear(theme_id: str):
     """Pick an image file and set it as the theme's deck-list gear icon."""
-    theme = library.get_theme(theme_id)
-    if theme is None:
-        return None
+    return _set_theme_image(theme_id, "gear", "Select a gear icon")
+
+
+def _pick_image_file(caption: str) -> Path | None:
+    """Ask for an image file. Returns None when the dialog is cancelled."""
     path, _ = QFileDialog.getOpenFileName(
         _ui_parent(),
-        "Select a gear icon",
+        caption,
         str(Path.home()),
-        "Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.svg)",
+        IMAGE_FILTER,
     )
     if not path:
         return None
+    return Path(path)
+
+
+def _warn_if_large_image(path: Path) -> None:
+    """Warn (but proceed) when a single image exceeds the soft size cap."""
     try:
-        if Path(path).stat().st_size > LARGE_IMAGE_WARN_BYTES:
-            size_mb = Path(path).stat().st_size / (1024 * 1024)
-            showInfo(
-                f"Large image ({size_mb:.1f} MB, over "
-                f"{LARGE_IMAGE_WARN_BYTES // (1024 * 1024)} MB): "
-                "kept as-is (no resize/convert). "
-                "The theme file and exported .atheme will be large.",
-                parent=_ui_parent(),
-            )
+        if path.stat().st_size <= LARGE_IMAGE_WARN_BYTES:
+            return
+        size_mb = path.stat().st_size / (1024 * 1024)
     except OSError:
-        pass
-    updated = library.set_gear(theme_id, Path(path))
-    if updated is None:
+        return
+    showInfo(
+        f"Large image ({size_mb:.1f} MB, over "
+        f"{LARGE_IMAGE_WARN_BYTES // (1024 * 1024)} MB): "
+        "kept as-is (no resize/convert). "
+        "The theme file and exported .atheme will be large.",
+        parent=_ui_parent(),
+    )
+
+
+def _set_theme_image(theme_id: str, slot: str, caption: str):
+    """Shared Set ... flow: pick -> warn -> store -> re-enable -> redraw."""
+    if library.get_theme(theme_id) is None:
+        return None
+    path = _pick_image_file(caption)
+    if path is None:
+        return None
+    _warn_if_large_image(path)
+    if library.set_slot_image(theme_id, slot, path) is None:
         return None
     # Picking a new image means "use this" — re-enable the slot.
-    library.set_image_enabled(theme_id, "gear", True)
+    library.set_image_enabled(theme_id, slot, True)
     if library.get_active_id() == theme_id:
         redraw()
     return library.get_theme(theme_id)
@@ -196,34 +190,27 @@ def set_theme_gear(theme_id: str):
 
 def clear_theme_gear(theme_id: str):
     """Remove a theme's custom gear icon (deck list uses the default)."""
-    theme = library.get_theme(theme_id)
-    if theme is None:
-        return None
-    label = shorten(theme.name, MAX_NAME_LEN)
-    if not askUser(f"Remove gear icon for '{label}'?", parent=_ui_parent()):
-        return None
-    updated = library.clear_gear(theme_id)
-    if updated is None:
-        return None
-    if library.get_active_id() == theme_id:
-        redraw()
-    return updated
+    return _clear_theme_image(theme_id, "gear")
 
 
 def clear_theme_background(theme_id: str):
     """Remove a theme's background image (pages use the default)."""
+    return _clear_theme_image(theme_id, "background")
+
+
+def _clear_theme_image(theme_id: str, slot: str):
+    """Shared Clear flow: confirm -> remove file -> redraw if active."""
     theme = library.get_theme(theme_id)
     if theme is None:
         return None
     label = shorten(theme.name, MAX_NAME_LEN)
-    if not askUser(f"Remove background image for '{label}'?", parent=_ui_parent()):
+    if not askUser(f"Remove {_SLOT_NOUNS[slot]} for '{label}'?", parent=_ui_parent()):
         return None
-    updated = library.clear_background(theme_id)
-    if updated is None:
+    if library.clear_slot(theme_id, slot) is None:
         return None
     if library.get_active_id() == theme_id:
         redraw()
-    return updated
+    return library.get_theme(theme_id)
 
 
 def set_image_enabled(theme_id: str, slot: str, enabled: bool) -> None:

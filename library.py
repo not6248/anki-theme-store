@@ -360,20 +360,20 @@ def create_theme_from_image(
 
 def set_background(theme_id: str, src: Path) -> Theme | None:
     """Copy an image into a theme's bg/ and select it (replaces the old one)."""
-    return _set_slot_image(theme_id, "background", src)
+    return set_slot_image(theme_id, "background", src)
 
 
 def set_gear(theme_id: str, src: Path) -> Theme | None:
     """Copy an image into a theme's gear/ and select it (replaces old)."""
-    return _set_slot_image(theme_id, "gear", src)
+    return set_slot_image(theme_id, "gear", src)
 
 
 def set_cover(theme_id: str, src: Path) -> Theme | None:
     """Copy an image into a theme's preview/ and select it (replaces old)."""
-    return _set_slot_image(theme_id, "cover", src)
+    return set_slot_image(theme_id, "cover", src)
 
 
-def _set_slot_image(theme_id: str, slot: str, src: Path) -> Theme | None:
+def set_slot_image(theme_id: str, slot: str, src: Path) -> Theme | None:
     """Copy an outside image into a theme slot (filename-only, like bg/)."""
     category = SLOT_DIRS.get(slot)
     if category is None:
@@ -398,20 +398,21 @@ def _set_slot_image(theme_id: str, slot: str, src: Path) -> Theme | None:
 
 def clear_gear(theme_id: str) -> Theme | None:
     """Remove a theme's custom gear icon (deck list falls back to default)."""
-    return _clear_slot(theme_id, "gear")
+    return clear_slot(theme_id, "gear")
 
 
 def clear_background(theme_id: str) -> Theme | None:
     """Remove a theme's background image (pages fall back to default)."""
-    return _clear_slot(theme_id, "background")
+    return clear_slot(theme_id, "background")
 
 
 def clear_cover(theme_id: str) -> Theme | None:
     """Remove a theme's cover art (pickers fall back to background)."""
-    return _clear_slot(theme_id, "cover")
+    return clear_slot(theme_id, "cover")
 
 
-def _clear_slot(theme_id: str, slot: str) -> Theme | None:
+def clear_slot(theme_id: str, slot: str) -> Theme | None:
+    """Remove the file behind a slot and unset it. Unknown slot -> None."""
     category = SLOT_DIRS.get(slot)
     theme = get_theme(theme_id)
     if theme is None or category is None:

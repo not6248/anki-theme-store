@@ -188,8 +188,6 @@ def import_bundle(zip_path: Path) -> ImportReport:
         payloads = {i.filename: zf.read(i.filename) for i in infos if not i.is_dir()}
         for entry in entries:
             _import_entry(entry, bundle_version, payloads, report)
-    if report.imported:
-        pass
     return report
 
 
@@ -203,8 +201,6 @@ def _import_entry(
     data, notes = _migrate_theme_data(dict(entry), bundle_version)
     report.warnings.extend(f"{label}: {note}" for note in notes)
 
-    raw_id = str(data.get("id") or data.get("name") or "theme")
-    wanted_id = library.slugify(raw_id)
     assets = data.get("assets", {})
     settings = data.get("settings", {})
     if not isinstance(assets, dict) or not isinstance(settings, dict):
@@ -215,77 +211,127 @@ def _import_entry(
         report.skipped.append((label, "no files listed"))
         return
 
-    # Collect + verify payload bytes first; touch nothing on disk until valid.
+    staged = _collect_staged_files(label, files, payloads, report)
+    if staged is None:
+        return
+    if not _require_declared_files(label, assets, staged, report):
+        return
+    target_id = _resolve_target_id(label, data, assets, staged, report)
+    if target_id is None:
+        return  # already installed; skip recorded
+    _install_staged_theme(target_id, label, data, assets, settings, staged, report)
+
+
+def _collect_staged_files(
+    label: str, files: dict, payloads: dict[str, bytes], report: ImportReport
+) -> dict[str, bytes] | None:
+    """Collect + verify payload bytes first; touch nothing on disk until valid."""
     staged: dict[str, bytes] = {}
     for rel, expected_sha in files.items():
         if not _safe_rel(rel):
             report.skipped.append((label, f"unsafe path rejected: {rel}"))
-            return
+            return None
         blob = payloads.get(rel)
         if blob is None:
             report.skipped.append((label, f"missing file: {rel}"))
-            return
+            return None
         if _sha256_bytes(blob) != expected_sha:
             report.skipped.append((label, f"checksum mismatch: {rel}"))
-            return
+            return None
         staged[rel] = blob
+    return staged
 
+
+def _require_declared_files(
+    label: str, assets: dict, staged: dict[str, bytes], report: ImportReport
+) -> bool:
+    """Every file a slot declares must be inside the bundle. True when valid."""
     background = assets.get("background", "")
     if background and not isinstance(background, str):
         report.skipped.append((label, "background slot is not a string"))
-        return
+        return False
     # Background is optional (CSS-only / gear-only themes exist). When a
     # file-backed slot is declared, its file must be inside the bundle.
-    for _slot in ("background", "gear", "cover"):
-        _filename = assets.get(_slot, "")
-        if not _filename:
+    for slot in ("background", "gear", "cover"):
+        filename = assets.get(slot, "")
+        if not filename:
             continue
-        if not isinstance(_filename, str):
-            report.skipped.append((label, f"{_slot} slot is not a string"))
-            return
-        _category = library.SLOT_DIRS.get(_slot)
-        if _category is None:
+        if not isinstance(filename, str):
+            report.skipped.append((label, f"{slot} slot is not a string"))
+            return False
+        category = library.SLOT_DIRS.get(slot)
+        if category is None:
             continue
-        if f"{_category}/{_filename}" not in staged:
-            report.skipped.append((label, f"{_slot} file not in bundle"))
-            return
+        if f"{category}/{filename}" not in staged:
+            report.skipped.append((label, f"{slot} file not in bundle"))
+            return False
+    return True
 
-    # Duplicate? Same id + identical content -> skip quietly-ish.
-    # Never overwrites: different content installs under a fresh id, and a
-    # newer incoming theme version is reported (not applied over the old).
-    incoming_version = data.get("version", "1.0")
-    incoming_version = (
-        str(incoming_version) if isinstance(incoming_version, str) else "1.0"
-    )
+
+def _resolve_target_id(
+    label: str,
+    data: dict,
+    assets: dict,
+    staged: dict[str, bytes],
+    report: ImportReport,
+) -> str | None:
+    """Pick a fresh id for install, or None when already installed.
+
+    Never overwrites: identical content is skipped, anything else installs
+    under a fresh unique id — and a newer incoming theme version is reported
+    (not applied over the old). Stray folders never get merged into either.
+    """
+    raw_id = str(data.get("id") or data.get("name") or "theme")
+    wanted_id = library.slugify(raw_id)
+    incoming_version = _entry_version(data)
+    background = assets.get("background", "")
     existing = library.get_theme(wanted_id)
-    if existing is not None:
-        same = False
-        try:
-            if background:
-                existing_bg = existing.background_path
-                bg_rel = f"{library.CATEGORY_BG}/{background}"
-                same = (
-                    existing_bg is not None
-                    and _sha256_bytes(existing_bg.read_bytes())
-                    == _sha256_bytes(staged[bg_rel])
-                )
-            else:
-                same = _same_files(existing.dir, staged)
-        except OSError:
-            same = False
-        if same:
-            report.skipped.append((label, "already installed"))
-            return
-        if _parse_version(incoming_version) > _parse_version(existing.version):
-            report.warnings.append(
-                f"{label}: bundle has newer version {incoming_version} "
-                f"(installed: {existing.version}); installed as a separate copy"
-            )
-        wanted_id = library._unique_id(wanted_id)
-    elif (library.LIBRARY_DIR / wanted_id).exists():
-        # Stray folder with no readable theme — never merge into it.
-        wanted_id = library._unique_id(wanted_id)
+    if existing is None:
+        if (library.LIBRARY_DIR / wanted_id).exists():
+            return library._unique_id(wanted_id)
+        return wanted_id
+    if _same_theme_content(existing, background, staged):
+        report.skipped.append((label, "already installed"))
+        return None
+    if _parse_version(incoming_version) > _parse_version(existing.version):
+        report.warnings.append(
+            f"{label}: bundle has newer version {incoming_version} "
+            f"(installed: {existing.version}); installed as a separate copy"
+        )
+    return library._unique_id(wanted_id)
 
+
+def _entry_version(data: dict) -> str:
+    version = data.get("version", "1.0")
+    return str(version) if isinstance(version, str) else "1.0"
+
+
+def _same_theme_content(existing, background: object, staged: dict[str, bytes]) -> bool:
+    """True when an installed theme already holds exactly the staged files."""
+    try:
+        if background:
+            existing_bg = existing.background_path
+            bg_rel = f"{library.CATEGORY_BG}/{background}"
+            return (
+                existing_bg is not None
+                and _sha256_bytes(existing_bg.read_bytes())
+                == _sha256_bytes(staged[bg_rel])
+            )
+        return _same_files(existing.dir, staged)
+    except OSError:
+        return False
+
+
+def _install_staged_theme(
+    wanted_id: str,
+    label: str,
+    data: dict,
+    assets: dict,
+    settings: dict,
+    staged: dict[str, bytes],
+    report: ImportReport,
+) -> None:
+    """Write verified files under a fresh id and register the theme."""
     folder = library.LIBRARY_DIR / wanted_id
     folder.mkdir(parents=True, exist_ok=True)
     try:
@@ -305,7 +351,7 @@ def _import_entry(
         dir=folder,
         assets=assets,
         settings=settings,
-        version=incoming_version or "1.0",
+        version=_entry_version(data) or "1.0",
         created_by=str(incoming_created)
         if isinstance(incoming_created, str)
         else "",

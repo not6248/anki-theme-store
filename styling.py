@@ -7,6 +7,11 @@ from . import library
 from .const import ADDON
 
 
+def _addon_file_url(theme_id: str, rel: str) -> str:
+    """Public /_addons URL for one file inside an installed theme."""
+    return f"/_addons/{ADDON}/library/{quote(theme_id)}/{quote(rel)}"
+
+
 def build_css() -> str:
     theme = library.get_active()
     if theme is None or not theme.background_rel:
@@ -14,7 +19,7 @@ def build_css() -> str:
     if not theme.background_enabled:
         return ""
 
-    url = f"/_addons/{ADDON}/library/{quote(theme.id)}/{quote(theme.background_rel)}"
+    url = _addon_file_url(theme.id, theme.background_rel)
     return f"""
     body::before {{
         content: "";
@@ -50,9 +55,7 @@ def css_urls(theme, web_content) -> list[str]:
     urls = []
     for name in library.css_files(theme):
         if name[: -len(".css")] in page:
-            urls.append(
-                f"/_addons/{ADDON}/library/{quote(theme.id)}/css/{quote(name)}"
-            )
+            urls.append(_addon_file_url(theme.id, f"css/{name}"))
     return urls
 
 
@@ -62,7 +65,7 @@ def gear_url(theme) -> str:
         return ""
     if theme.gear_path is None:
         return ""
-    return f"/_addons/{ADDON}/library/{quote(theme.id)}/{quote(theme.gear_rel)}"
+    return _addon_file_url(theme.id, theme.gear_rel)
 
 
 def build_gear_css() -> str:

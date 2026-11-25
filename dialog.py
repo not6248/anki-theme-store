@@ -4,6 +4,8 @@
 # Two pages: the theme LIBRARY (outer, start here when nothing is active)
 # and the theme DETAIL (bg settings + css tab, start here otherwise).
 
+from __future__ import annotations
+
 from pathlib import Path
 
 from aqt import mw
@@ -474,11 +476,51 @@ class SettingsDialog(QDialog):
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs)
 
-        img_tab = QDialog()
-        img_layout = QVBoxLayout()
-        img_layout.setContentsMargins(PAD, PAD, PAD, PAD)
-        img_layout.setSpacing(GAP)
-        img_tab.setLayout(img_layout)
+        self.tabs.addTab(self._build_images_tab(), "Images")
+        self.tabs.addTab(self._build_css_tab(), "CSS")
+
+        bottom = QHBoxLayout()
+        bottom.setContentsMargins(0, 0, 0, 0)
+        bottom.setSpacing(GAP)
+        layout.addLayout(bottom)
+        self.version_label_detail = QLabel(f"v{addon_version()}")
+        bottom.addWidget(self.version_label_detail)
+        bottom.addStretch(1)
+        self.btn_detail_close = QPushButton("Close")
+        bottom.addWidget(self.btn_detail_close)
+
+        self.opacity_slider.valueChanged.connect(self._on_slider_changed)
+        self.opacity_spin.valueChanged.connect(self._on_spin_changed)
+        self.css_list.currentRowChanged.connect(self._on_css_row_changed)
+        self.css_enable.toggled.connect(self._on_css_toggled)
+        self.btn_css_edit.clicked.connect(self._on_css_edit)
+        self.btn_css_delete.clicked.connect(self._on_css_delete)
+        self.btn_css_folder.clicked.connect(self._on_css_folder)
+        self.btn_css_reset.clicked.connect(self._on_css_reset)
+        self.btn_detail_close.clicked.connect(self.accept)
+        return page
+
+    def _padded_tab(self):
+        """A tab page using the window-wide padding/spacing scale."""
+        tab = QDialog()
+        tab_layout = QVBoxLayout()
+        tab_layout.setContentsMargins(PAD, PAD, PAD, PAD)
+        tab_layout.setSpacing(GAP)
+        tab.setLayout(tab_layout)
+        return tab, tab_layout
+
+    def _button_row(self, parent_layout, *buttons):
+        """An equal-width button row. Returns the row layout."""
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(GAP)
+        parent_layout.addLayout(row)
+        for button in buttons:
+            row.addWidget(button, 1)
+        return row
+
+    def _build_images_tab(self):
+        img_tab, img_layout = self._padded_tab()
         # Section pattern is identical for every image slot:
         # enable-checkbox header -> preview -> [Set | Clear] row.
         self.bg_enable = QCheckBox("Background")
@@ -489,14 +531,9 @@ class SettingsDialog(QDialog):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
         )
         img_layout.addWidget(self.preview)
-        bg_btns = QHBoxLayout()
-        bg_btns.setContentsMargins(0, 0, 0, 0)
-        bg_btns.setSpacing(GAP)
-        img_layout.addLayout(bg_btns)
         self.btn_set_bg = QPushButton("Set Background...")
         self.btn_clear_bg = QPushButton("Clear")
-        bg_btns.addWidget(self.btn_set_bg, 1)
-        bg_btns.addWidget(self.btn_clear_bg, 1)
+        self._button_row(img_layout, self.btn_set_bg, self.btn_clear_bg)
         self.btn_set_bg.clicked.connect(self._on_set_background)
         self.btn_clear_bg.clicked.connect(self._on_clear_background)
         img_layout.addWidget(QLabel("Opacity"))
@@ -520,14 +557,9 @@ class SettingsDialog(QDialog):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
         )
         img_layout.addWidget(self.gear_preview)
-        gear_btns = QHBoxLayout()
-        gear_btns.setContentsMargins(0, 0, 0, 0)
-        gear_btns.setSpacing(GAP)
-        img_layout.addLayout(gear_btns)
         self.btn_set_gear = QPushButton("Set Gear...")
         self.btn_clear_gear = QPushButton("Clear")
-        gear_btns.addWidget(self.btn_set_gear, 1)
-        gear_btns.addWidget(self.btn_clear_gear, 1)
+        self._button_row(img_layout, self.btn_set_gear, self.btn_clear_gear)
         self.btn_set_gear.clicked.connect(self._on_set_gear)
         self.btn_clear_gear.clicked.connect(self._on_clear_gear)
         self.bg_enable.toggled.connect(self._on_bg_toggled)
@@ -535,34 +567,21 @@ class SettingsDialog(QDialog):
         # Keep the image controls grouped at the top; extra height (a
         # tall window) becomes empty space below, not gaps between widgets.
         img_layout.addStretch(1)
-        self.tabs.addTab(img_tab, "Images")
+        return img_tab
 
-        css_tab = QDialog()
-        css_layout = QVBoxLayout()
-        css_layout.setContentsMargins(PAD, PAD, PAD, PAD)
-        css_layout.setSpacing(GAP)
-        css_tab.setLayout(css_layout)
+    def _build_css_tab(self):
+        css_tab, css_layout = self._padded_tab()
         self.css_enable = QCheckBox("Enable custom CSS")
         css_layout.addWidget(self.css_enable)
         self.css_list = QListWidget()
         css_layout.addWidget(self.css_list, 1)
-        css_row = QHBoxLayout()
-        css_row.setContentsMargins(0, 0, 0, 0)
-        css_row.setSpacing(GAP)
-        css_layout.addLayout(css_row)
         self.btn_css_edit = QPushButton("Edit...")
         self.btn_css_delete = QPushButton("Delete")
-        css_row.addWidget(self.btn_css_edit)
-        css_row.addWidget(self.btn_css_delete)
-        css_row2 = QHBoxLayout()
-        css_row2.setContentsMargins(0, 0, 0, 0)
-        css_row2.setSpacing(GAP)
-        css_layout.addLayout(css_row2)
+        self._button_row(css_layout, self.btn_css_edit, self.btn_css_delete)
         self.btn_css_folder = QPushButton("Open Folder")
         self.btn_css_reset = QPushButton("Reset")
-        css_row2.addWidget(self.btn_css_folder)
-        css_row2.addWidget(self.btn_css_reset)
-        self.tabs.addTab(css_tab, "CSS")
+        self._button_row(css_layout, self.btn_css_folder, self.btn_css_reset)
+        return css_tab
 
         bottom = QHBoxLayout()
         bottom.setContentsMargins(0, 0, 0, 0)
