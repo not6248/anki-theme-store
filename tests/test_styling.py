@@ -147,6 +147,8 @@ def test_gear_css_overrides_gears_class(monkeypatch, lib_dir, tmp_path):
     css = styling.build_gear_css()
     assert "img.gears" in css
     assert f'content: url("{url}")' in css
+    # Anki inverts .gears in night mode — reset it so the file shows as-is.
+    assert "filter: none" in css
 
     class FakeWeb:
         css = []

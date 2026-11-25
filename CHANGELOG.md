@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Gear: ยกเลิก `filter: invert` ของ Anki ใน night mode ไอคอนที่ใส่จะไม่โดนกลับสีแล้ว
 - Library: กด ‹ Themes กลับจาก Detail แล้ว focus ค้างที่ theme เดิม (ไม่ใช่เด้งไปตัว active)
 - Library: ทุกแถวสูงเท่ากันแล้ว (`setUniformItemSizes`) + รูปย่อครอปกลางเป็นจตุรัส 48px ไม่ยืดตามรูป (cover > background)
 - Gear icon ต่อ theme: `Set Gear...`/`Clear` + preview ใน tab Images, ฉีด `img.gears { content: url(...) }` เมื่อ theme นั้น active; เก็บแบบ filename-only ใน `gear/`

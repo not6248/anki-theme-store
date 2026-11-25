@@ -64,7 +64,11 @@ def gear_url(theme) -> str:
 
 
 def build_gear_css() -> str:
-    """CSS overriding the deck-list gear icon (.gears), or '' when none."""
+    """CSS overriding the deck-list gear icon (.gears), or '' when none.
+
+    Anki inverts .gears in night mode (filter: invert), which would flip
+    a custom icon's colors too — so reset the filter to show the file as-is.
+    """
     theme = library.get_active()
     url = gear_url(theme)
     if not url:
@@ -72,6 +76,7 @@ def build_gear_css() -> str:
     return f"""
     img.gears {{
         content: url("{url}") !important;
+        filter: none !important;
     }}
     """
 
