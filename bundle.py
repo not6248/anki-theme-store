@@ -246,10 +246,6 @@ def _require_declared_files(
     label: str, assets: dict, staged: dict[str, bytes], report: ImportReport
 ) -> bool:
     """Every file a slot declares must be inside the bundle. True when valid."""
-    background = assets.get("background", "")
-    if background and not isinstance(background, str):
-        report.skipped.append((label, "background slot is not a string"))
-        return False
     css = assets.get("css", [])
     if not isinstance(css, list) or any(
         not isinstance(name, str)
@@ -267,11 +263,11 @@ def _require_declared_files(
     # file-backed slot is declared, its file must be inside the bundle.
     for slot in ("background", "gear", "cover"):
         filename = assets.get(slot, "")
-        if not filename:
-            continue
         if not isinstance(filename, str):
             report.skipped.append((label, f"{slot} slot is not a string"))
             return False
+        if not filename:
+            continue
         category = library.SLOT_DIRS.get(slot)
         if category is None:
             continue

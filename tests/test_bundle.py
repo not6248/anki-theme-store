@@ -364,6 +364,16 @@ def test_import_rejects_bad_css_slot(tmp_path, lib_dir):
     report3 = bundle.import_bundle(evil)
     assert report3.imported == [] and len(report3.skipped) == 1
 
+    # Image slots must also reject non-string values even when falsy.
+    for slot in ("background", "gear", "cover"):
+        for bad in (0, False, [], {}, None):
+            bad_slot = _rewrite_manifest(
+                pack2,
+                lambda m, _s=slot, _b=bad: m["themes"][0]["assets"].update({_s: _b}),
+            )
+            bad_slot_report = bundle.import_bundle(bad_slot)
+            assert bad_slot_report.imported == [] and len(bad_slot_report.skipped) == 1
+
 
 def test_round_trip_preserves_image_enabled_flags(tmp_path, lib_dir, addon_mgr):
     from theme_store import library
