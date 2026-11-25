@@ -70,42 +70,6 @@ def test_restore_default_clears_theme(addon_mgr, lib_dir, monkeypatch):
     assert noticed == ["Restored default (no background)"]
 
 
-def test_add_theme_cancel_does_nothing(addon_mgr, lib_dir, monkeypatch):
-    monkeypatch.setattr(actions, "getText", lambda *a, **k: ("", 0))
-
-    assert actions.add_theme() is None
-
-    assert library.list_themes() == []
-    assert config_store.get_cfg()["active_theme"] == ""
-
-
-def test_add_theme_creates_empty_package_without_activating(
-    addon_mgr, lib_dir, monkeypatch
-):
-    monkeypatch.setattr(actions, "getText", lambda *a, **k: ("Sunset", 1))
-    redrawn = []
-    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
-
-    theme = actions.add_theme()
-
-    assert theme is not None
-    assert theme.name == "Sunset"
-    assert theme.assets == {}  # no background yet
-    assert library.get_theme(theme.id) is not None
-    # creating does NOT activate: user applies explicitly later
-    assert config_store.get_cfg()["active_theme"] == ""
-    assert redrawn == []
-
-
-def test_add_theme_blank_name_falls_back(addon_mgr, lib_dir, monkeypatch):
-    monkeypatch.setattr(actions, "getText", lambda *a, **k: ("   ", 1))
-
-    theme = actions.add_theme()
-
-    assert theme is not None
-    assert theme.name == "Untitled Theme"
-
-
 def test_set_theme_background_copies_and_replaces(
     addon_mgr, lib_dir, monkeypatch, tmp_path
 ):
@@ -472,25 +436,6 @@ def test_delete_confirmation_shortens_long_name(addon_mgr, lib_dir, monkeypatch)
     assert "X" * 100 not in asked[0]
 
 
-def test_rename_prompt_default_is_capped(addon_mgr, lib_dir, monkeypatch):
-    from theme_store import library
-    from theme_store.const import MAX_NAME_LEN
-
-    theme = _make_theme(lib_dir, "a.png", name="A")
-    theme.name = "Y" * 120
-    library.save_theme(theme)
-    seen = {}
-
-    def fake_get_text(*args, **kwargs):
-        seen["default"] = kwargs.get("default")
-        return ("", 0)
-
-    monkeypatch.setattr(actions, "getText", fake_get_text)
-
-    assert actions.rename_theme(theme.id) is None
-    assert seen["default"] == "Y" * MAX_NAME_LEN
-
-
 def test_open_theme_folder_opens_library(addon_mgr, lib_dir, monkeypatch):
     opened = []
     monkeypatch.setattr(actions, "openFolder", lambda p: opened.append(p))
@@ -615,38 +560,6 @@ def test_delete_css_file_cancelled_or_missing(addon_mgr, lib_dir, monkeypatch):
     assert actions.delete_css_file(theme.id, "reviewer.css") is False
     assert (theme.dir / "css" / "reviewer.css").exists()
     assert actions.delete_css_file("ghost", "reviewer.css") is False
-
-
-def test_rename_theme_via_dialog(addon_mgr, lib_dir, monkeypatch):
-    from theme_store import library
-
-    theme = _make_theme(lib_dir, "a.png", name="A")
-    monkeypatch.setattr(actions, "getText", lambda *a, **k: ("B", 1))
-    redrawn = []
-    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
-
-    renamed = actions.rename_theme(theme.id)
-
-    assert renamed is not None and renamed.name == "B"
-    stored = library.get_theme(theme.id)
-    assert stored is not None and stored.name == "B"
-    assert redrawn == [True]
-
-
-def test_rename_theme_cancel_or_blank(addon_mgr, lib_dir, monkeypatch):
-    from theme_store import library
-
-    theme = _make_theme(lib_dir, "a.png", name="A")
-    monkeypatch.setattr(actions, "getText", lambda *a, **k: ("", 0))
-    assert actions.rename_theme(theme.id) is None
-    monkeypatch.setattr(actions, "getText", lambda *a, **k: ("   ", 1))
-    noticed = []
-    monkeypatch.setattr(actions, "showInfo", lambda msg, parent=None: noticed.append(msg))
-    assert actions.rename_theme(theme.id) is None
-    assert len(noticed) == 1
-    assert actions.rename_theme("ghost") is None
-    unchanged = library.get_theme(theme.id)
-    assert unchanged is not None and unchanged.name == "A"  # unchanged
 
 
 def test_rename_theme_to_saves_without_prompt(addon_mgr, lib_dir, monkeypatch):

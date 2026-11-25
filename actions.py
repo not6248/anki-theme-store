@@ -7,7 +7,7 @@ from pathlib import Path
 
 from aqt import mw
 from aqt.qt import QFileDialog
-from aqt.utils import askUser, getText, openFolder, showInfo
+from aqt.utils import askUser, openFolder, showInfo
 
 from . import bundle as bundle_mod
 from . import config_store, library
@@ -128,23 +128,6 @@ def restore_default() -> None:
     showInfo("Restored default (no background)", parent=_ui_parent())
 
 
-def add_theme():
-    """Create a new (empty) theme after asking for its name.
-
-    The theme is NOT activated — the user adds a background inside it
-    and applies it explicitly with the Apply button.
-    """
-    name, ok = getText(
-        "Theme name:", parent=_ui_parent(), default="My Theme", title="New Theme"
-    )
-    if not ok:
-        return None
-    name = (name or "").strip() or "Untitled Theme"
-    return library.create_theme(
-        name, opacity=config_store.get_cfg().get("opacity", 1.0)
-    )
-
-
 def add_theme_to(new_name: str):
     """Create a new (empty) theme with an already-collected name.
 
@@ -262,33 +245,6 @@ def delete_theme(theme_id: str) -> bool:
         return False
     redraw()
     return True
-
-
-def rename_theme(theme_id: str):
-    """Rename the theme (display name only) after asking for the new name."""
-    theme = library.get_theme(theme_id)
-    if theme is None:
-        return None
-    name, ok = getText(
-        "Theme name:",
-        parent=_ui_parent(),
-        default=theme.name[:MAX_NAME_LEN],
-        title="Rename Theme",
-    )
-    if not ok:
-        return None
-    entered = (name or "").strip()
-    renamed = library.rename_theme(theme_id, entered)
-    if renamed is None:
-        showInfo("Name cannot be empty", parent=_ui_parent())
-        return None
-    if len(entered) > MAX_NAME_LEN:
-        showInfo(
-            f"Theme name is limited to {MAX_NAME_LEN} characters",
-            parent=_ui_parent(),
-        )
-    redraw()
-    return renamed
 
 
 def rename_theme_to(theme_id: str, new_name: str):
