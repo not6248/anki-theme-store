@@ -29,7 +29,21 @@ def _ui_parent():
 
 
 def redraw() -> None:
-    """Redraw the current view right after a theme change."""
+    """Refresh the current view without kicking the user out of it.
+
+    Stays on overview/review (via reset) so card styling can be tuned
+    in place; anything else falls back to the deck browser.
+    """
+    try:
+        state = mw.state
+    except Exception:
+        state = ""
+    if state in ("overview", "review"):
+        try:
+            mw.reset()
+        except Exception:
+            pass
+        return
     mw.moveToState("deckBrowser")
     try:
         mw.toolbar.draw()

@@ -254,6 +254,65 @@ def test_set_opacity_unknown_theme_does_nothing(addon_mgr, lib_dir, monkeypatch)
     assert redrawn == []
 
 
+def test_redraw_stays_on_reviewer_and_overview(addon_mgr, monkeypatch):
+    class FakeToolbar:
+        def __init__(self):
+            self.drawn = []
+
+        def draw(self):
+            self.drawn.append(True)
+
+    class FakeMw:
+        def __init__(self, state):
+            self.state = state
+            self.reset_called = []
+            self.moved = []
+            self.toolbar = FakeToolbar()
+
+        def reset(self):
+            self.reset_called.append(True)
+
+        def moveToState(self, *args):
+            self.moved.append(args)
+
+    fake = FakeMw("review")
+    monkeypatch.setattr(actions, "mw", fake)
+
+    actions.redraw()
+
+    assert fake.reset_called == [True]
+    assert fake.moved == []
+
+    fake.state = "overview"
+
+    actions.redraw()
+
+    assert fake.reset_called == [True, True]
+    assert fake.moved == []
+
+
+def test_redraw_falls_back_to_deck_browser(addon_mgr, monkeypatch):
+    class FakeToolbar:
+        def draw(self):
+            pass
+
+    class FakeMw:
+        def __init__(self):
+            self.state = "deckBrowser"
+            self.moved = []
+            self.toolbar = FakeToolbar()
+
+        def moveToState(self, *args):
+            self.moved.append(args)
+
+    fake = FakeMw()
+    monkeypatch.setattr(actions, "mw", fake)
+
+    actions.redraw()
+
+    assert fake.moved == [("deckBrowser",)]
+
+
 def test_set_css_enabled_saves_and_redraws(addon_mgr, lib_dir, monkeypatch):
     from theme_store import library
 

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- แก้ redraw: อยู่หน้า overview/review ให้รีเฟรชหน้านั้น (ไม่เด้งกลับ deck list แล้ว)
 - ข้อมูลผู้ใช้ย้ายเข้า `user_files/` (รอดตอนอัปเดต addon): `user_files/library/`, `.trash/` และ URL `/_addons/.../user_files/library/...`; ย้ายของเดิมให้อัตโนมัติ
 - เลขเวอร์ชัน (ข้อ 4): footer dialog โชว์แค่ `vX.Y.Z`, export เขียน `created_by` ครบทุกระดับ, theme.json มี `version` ของตัวเอง — import เจอเวอร์ชันใหม่กว่าเตือนแล้วลงแยกก๊อป (ไม่ทับของเดิมเสมอ แม้เจอโฟลเดอร์ชื่อซ้ำค้างอยู่)
 - Library: จุดบอก theme ที่ใช้อยู่ย้ายไปซ้ายสุดเป็นแถบสี accent (แถวอื่นเว้นที่เท่ากัน ข้อความตรงกันทุกแถว)
