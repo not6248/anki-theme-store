@@ -39,7 +39,9 @@ class AnkiQt:
     addonManager: AddonManager
     toolbar: Toolbar
     form: MainWindowForm
+    state: str
     def moveToState(self, state: str) -> None: ...
+    def reset(self) -> None: ...
 
 
 class _WebviewContentHook:
