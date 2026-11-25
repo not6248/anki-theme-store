@@ -559,6 +559,36 @@ def test_apply_button_on_list_applies_selected(addon_mgr, fake_qt, lib_dir, monk
     assert dlg.btn_apply_list.isEnabled() is False  # already active
 
 
+def test_apply_on_default_row_restores(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    """NOTES #6: Apply on Default row = Restore Default."""
+    from theme_store import library
+
+    monkeypatch.setattr(actions, "redraw", lambda: None)
+    monkeypatch.setattr(actions, "showInfo", lambda *a, **k: None)
+    dlg, theme = _open(addon_mgr, lib_dir)  # active = B
+    assert library.get_active_id() == theme.id
+    dlg.pages.setCurrentIndex(0)
+    dlg.theme_list.setCurrentRow(0)  # Default row
+    assert dlg.btn_apply_list.isEnabled() is True  # something active -> can restore
+
+    dlg.btn_apply_list.clicked.emit()
+
+    assert library.get_active_id() == ""
+    assert dlg.btn_apply_list.isEnabled() is False  # already default
+
+
+def test_apply_on_default_row_disabled_when_already_default(
+    addon_mgr, fake_qt, lib_dir
+):
+    from theme_store import library
+
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+    dlg.theme_list.setCurrentRow(0)
+
+    assert dlg.btn_apply_list.isEnabled() is False
+
+
 def test_rename_button_updates_name(addon_mgr, fake_qt, lib_dir, monkeypatch):
     from theme_store import library
 

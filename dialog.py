@@ -156,9 +156,14 @@ class SettingsDialog(QDialog):
         self.btn_customize.setEnabled(has_theme)
         self.btn_export.setEnabled(has_theme)
         self.btn_rename.setEnabled(has_theme)
-        self.btn_apply_list.setEnabled(
-            has_theme and theme_id != library.get_active_id()
-        )
+        if self.theme_list.currentRow() == 0:
+            # NOTES #6: Default row — Apply = Restore Default.
+            # Enabled only when something is active (otherwise nothing to do).
+            self.btn_apply_list.setEnabled(bool(library.get_active_id()))
+        else:
+            self.btn_apply_list.setEnabled(
+                has_theme and theme_id != library.get_active_id()
+            )
 
     def _on_library_activated(self, _item=None) -> None:
         theme_id = self._selected_id()
@@ -451,6 +456,11 @@ class SettingsDialog(QDialog):
             self._open_detail(theme.id)
 
     def _on_apply_selected(self) -> None:
+        # NOTES #6: row 0 is Default — Apply here = Restore Default.
+        if self.theme_list.currentRow() == 0:
+            actions.restore_default()
+            self.refresh_library()
+            return
         theme_id = self._selected_id()
         if theme_id:
             actions.apply_theme(theme_id)

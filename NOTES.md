@@ -31,10 +31,10 @@
 - ส่วน "Support" ใน dialog + README: ปุ่ม/ลิงก์ donate, เครดิตคนทำ
 - อย่าผูกกับฟีเจอร์ (donate แล้วได้อะไรเพิ่ม = อย่าทำ)
 
-## 6. แถว Default ต้องกด Apply ได้ [P0 - ทำก่อน]
-- ปัจจุบันแถว Default เลือกได้อย่างเดียว ปุ่ม Apply ไม่ติด
-- ที่ควรเป็น: กด Apply ที่แถว Default = ทำงานเหมือนปุ่ม Restore Default (ล้าง theme กลับเป็นปกติ)
-- ระวัง: อย่าให้สับสนกับปุ่ม Restore Default (อาจยุบเหลือปุ่มเดียว)
+## 6. แถว Default ต้องกด Apply ได้ [P0 - ทำแล้ว]
+- ทำแล้ว: แถว Default กด Apply = `restore_default()` (`dialog._on_apply_selected` เช็ค `currentRow()==0`)
+- ปุ่ม Apply ติดเฉพาะตอนมี theme active อยู่ (`_on_library_row_changed`), ถ้าอยู่ Default อยู่แล้วปุ่มดับ
+- ยังเก็บปุ่ม `Restore Default` ไว้แยก (ยังไม่ยุบรวม — รอข้อ 3 UX ตัดสินใจ)
 
 ## 7. Theme ประจำ addon ("Default Addon", ลบ/แก้ไม่ได้) [P3 - ต้องก่อนข้อ 8]
 - แถม theme มาตรฐานติดมากับ addon 1 ตัว (เหมือน Default ของระบบ แต่เป็นของเรา)
@@ -54,7 +54,7 @@
 - UI ที่ต้องเพิ่ม (ยังไม่ทำ): `Set Cover...` / `Clear` ในหน้า Detail, export/import ห่อไฟล์ใน `preview/` ไปด้วย (export ปัจจุบันห่อทั้งโฟลเดอร์อยู่แล้ว)
 - เผื่อคนทำปก / ภาพรวม theme (เช่น theme CSS-only ไม่มี bg, หรืออยากทำปกแยกจาก bg จริง)
 
-## 10. แจ้งเตือนไฟล์ใหญ่ (ไม่ย่อ / ไม่แปลง) [P0 - ทำก่อน]
-- มติ: เก็บ original ตรงๆ ไม่ย่อ ไม่แปลง webp (กันเสีย quality, GIF ตาย, SVG พัง, ไม่อยากลาก Pillow มาเป็น dep)
-- แค่เตือนตอน `Set Background...` ถ้าไฟล์ > **15MB**: แจ้งว่าเปลืองที่ + Export (`.atheme`) ใหญ่ + อาจหน่วง แต่ให้ไปต่อได้ (warn-only, ไม่บล็อก)
+## 10. แจ้งเตือนไฟล์ใหญ่ (ไม่ย่อ / ไม่แปลง) [P0 - ทำแล้ว]
+- ทำแล้ว: เก็บ original ตรงๆ ไม่ย่อ ไม่แปลง webp
+- `const.LARGE_IMAGE_WARN_BYTES = 15MB`, เตือนใน `actions.set_theme_background()` ด้วย `showInfo` (warn-only ไปต่อได้) — ข้อความบอกขนาด + ว่าเก็บตามเดิม + Export จะใหญ่
 - เกณฑ์ 15MB มาจาก bundle guard (`MAX_TOTAL_BYTES 200MB`) — 1 รูปไม่ควรเกิน ~1/10 ของเพดาน

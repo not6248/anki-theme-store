@@ -9,6 +9,7 @@ from aqt.utils import askUser, getText, openFolder, showInfo
 
 from . import bundle as bundle_mod
 from . import config_store, library
+from .const import LARGE_IMAGE_WARN_BYTES
 from .utils import clamp_opacity
 
 
@@ -128,6 +129,18 @@ def set_theme_background(theme_id: str):
     )
     if not path:
         return None
+    try:
+        if Path(path).stat().st_size > LARGE_IMAGE_WARN_BYTES:
+            size_mb = Path(path).stat().st_size / (1024 * 1024)
+            showInfo(
+                f"Large image ({size_mb:.1f} MB, over "
+                f"{LARGE_IMAGE_WARN_BYTES // (1024 * 1024)} MB): "
+                "kept as-is (no resize/convert). "
+                "The theme file and exported .atheme will be large.",
+                parent=mw,
+            )
+    except OSError:
+        pass
     updated = library.set_background(theme_id, Path(path))
     if updated is None:
         return None

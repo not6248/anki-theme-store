@@ -162,6 +162,47 @@ def test_set_theme_background_cancel_or_unknown(
     assert (theme.dir / "bg" / "a.png").exists()  # untouched
 
 
+def test_set_theme_background_warns_on_large_file(
+    addon_mgr, lib_dir, monkeypatch, tmp_path
+):
+    """NOTES #10: >15MB warns (kept as-is) but still sets."""
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    big = tmp_path / "big.jpg"
+    big.write_bytes(b"x" * 20)
+    monkeypatch.setattr(
+        actions.QFileDialog, "getOpenFileName", lambda *a, **k: (str(big), "")
+    )
+    monkeypatch.setattr(actions, "LARGE_IMAGE_WARN_BYTES", 10)
+    noticed = []
+    monkeypatch.setattr(actions, "showInfo", lambda msg, parent=None: noticed.append(msg))
+    monkeypatch.setattr(actions, "redraw", lambda: None)
+
+    updated = actions.set_theme_background(theme.id)
+
+    assert updated is not None
+    assert updated.background_path is not None
+    assert updated.background_path.read_bytes() == b"x" * 20
+    assert any("Large image" in msg for msg in noticed)
+
+
+def test_set_theme_background_no_warn_on_small_file(
+    addon_mgr, lib_dir, monkeypatch, tmp_path
+):
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    small = tmp_path / "small.jpg"
+    small.write_bytes(b"y")
+    monkeypatch.setattr(
+        actions.QFileDialog, "getOpenFileName", lambda *a, **k: (str(small), "")
+    )
+    monkeypatch.setattr(actions, "LARGE_IMAGE_WARN_BYTES", 10 * 1024 * 1024)
+    noticed = []
+    monkeypatch.setattr(actions, "showInfo", lambda msg, parent=None: noticed.append(msg))
+    monkeypatch.setattr(actions, "redraw", lambda: None)
+
+    assert actions.set_theme_background(theme.id) is not None
+    assert noticed == []
+
+
 def test_set_theme_is_silent(addon_mgr, lib_dir, monkeypatch):
     theme = _make_theme(lib_dir)
     redrawn = []
