@@ -583,27 +583,6 @@ class SettingsDialog(QDialog):
         self._button_row(css_layout, self.btn_css_folder, self.btn_css_reset)
         return css_tab
 
-        bottom = QHBoxLayout()
-        bottom.setContentsMargins(0, 0, 0, 0)
-        bottom.setSpacing(GAP)
-        layout.addLayout(bottom)
-        self.version_label_detail = QLabel(f"v{addon_version()}")
-        bottom.addWidget(self.version_label_detail)
-        bottom.addStretch(1)
-        self.btn_detail_close = QPushButton("Close")
-        bottom.addWidget(self.btn_detail_close)
-
-        self.opacity_slider.valueChanged.connect(self._on_slider_changed)
-        self.opacity_spin.valueChanged.connect(self._on_spin_changed)
-        self.css_list.currentRowChanged.connect(self._on_css_row_changed)
-        self.css_enable.toggled.connect(self._on_css_toggled)
-        self.btn_css_edit.clicked.connect(self._on_css_edit)
-        self.btn_css_delete.clicked.connect(self._on_css_delete)
-        self.btn_css_folder.clicked.connect(self._on_css_folder)
-        self.btn_css_reset.clicked.connect(self._on_css_reset)
-        self.btn_detail_close.clicked.connect(self.accept)
-        return page
-
     def _open_detail(self, theme_id: str) -> None:
         """Open a theme for viewing (does NOT apply it)."""
         if library.get_theme(theme_id) is None:
