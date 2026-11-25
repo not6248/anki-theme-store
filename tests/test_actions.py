@@ -217,6 +217,25 @@ def test_set_theme_is_silent(addon_mgr, lib_dir, monkeypatch):
     assert noticed == []
 
 
+def test_add_theme_to_creates_without_activating(addon_mgr, lib_dir, monkeypatch):
+    monkeypatch.setattr(actions, "redraw", lambda: None)
+
+    theme = actions.add_theme_to("  Sunset  ")
+
+    assert theme is not None
+    assert theme.name == "Sunset"
+    assert config_store.get_cfg()["active_theme"] == ""
+
+
+def test_add_theme_to_rejects_blank(addon_mgr, lib_dir, monkeypatch):
+    noticed = []
+    monkeypatch.setattr(actions, "showInfo", lambda msg, parent=None: noticed.append(msg))
+
+    assert actions.add_theme_to("   ") is None
+    assert len(noticed) == 1
+    assert library.list_themes() == []
+
+
 def test_set_opacity_clamps_and_saves(addon_mgr, lib_dir, monkeypatch):
     theme = _make_theme(lib_dir, opacity=1.0)
     library.set_active_id(theme.id)

@@ -996,23 +996,50 @@ def test_primary_button_label_follows_selection(addon_mgr, fake_qt, lib_dir):
     assert dlg.btn_apply_list.text == "Apply Theme"
 
 
-def test_add_button(addon_mgr, fake_qt, lib_dir, monkeypatch):
-    called = []
-    monkeypatch.setattr(actions, "add_theme", lambda: called.append(True))
+def test_add_button_uses_name_dialog(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    created = {}
+
+    class FakeNameDialog:
+        def __init__(self, parent, title, label, initial="", max_length=60):
+            created["parent"] = parent
+            created["title"] = title
+            created["initial"] = initial
+
+        def exec(self):
+            return 1
+
+        def value(self):
+            return "Fresh"
+
+    monkeypatch.setattr(dialog, "TextInputDialog", FakeNameDialog)
     dlg, _ = _open(addon_mgr, lib_dir)
     dlg.pages.setCurrentIndex(0)
 
     dlg.btn_add.clicked.emit()
 
-    assert called == [True]
+    assert created["parent"] is dlg  # owned by the settings window
+    assert created["title"] == "New Theme"
+    assert created["initial"] == "My Theme"
+    assert cast(FakeLabel, dlg.detail_name).text == "Fresh"
 
 
 def test_add_button_creates_and_opens_detail(addon_mgr, fake_qt, lib_dir, monkeypatch):
     from theme_store import library
 
     created = []
+
+    class FakeNameDialog:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def exec(self):
+            return 1
+
+        def value(self):
+            return "Fresh"
+
+    monkeypatch.setattr(dialog, "TextInputDialog", FakeNameDialog)
     real_create = library.create_theme
-    monkeypatch.setattr(actions, "getText", lambda *a, **k: ("Fresh", 1))
     monkeypatch.setattr(
         library, "create_theme", lambda *a, **k: created.append(True) or real_create(*a, **k)
     )
@@ -1029,7 +1056,17 @@ def test_add_button_creates_and_opens_detail(addon_mgr, fake_qt, lib_dir, monkey
 
 
 def test_add_button_cancel_does_nothing(addon_mgr, fake_qt, lib_dir, monkeypatch):
-    monkeypatch.setattr(actions, "getText", lambda *a, **k: ("", 0))
+    class CancelNameDialog:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def exec(self):
+            return 0
+
+        def value(self):
+            return "Should not save"
+
+    monkeypatch.setattr(dialog, "TextInputDialog", CancelNameDialog)
     library.set_active_id("")
     dlg = dialog.show_settings()
 

@@ -145,6 +145,20 @@ def add_theme():
     )
 
 
+def add_theme_to(new_name: str):
+    """Create a new (empty) theme with an already-collected name.
+
+    The theme is NOT activated — the user adds a background inside it
+    and applies it explicitly with the Apply button.
+    """
+    if not (new_name or "").strip():
+        showInfo("Name cannot be empty", parent=_ui_parent())
+        return None
+    return library.create_theme(
+        new_name, opacity=config_store.get_cfg().get("opacity", 1.0)
+    )
+
+
 def set_theme_background(theme_id: str):
     """Pick an image file and set it as the theme's background."""
     return _set_theme_image(theme_id, "background", "Select a background image")

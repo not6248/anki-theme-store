@@ -941,7 +941,12 @@ class SettingsDialog(QDialog):
     # -- library page callbacks ----------------------------------------------
 
     def _on_add(self) -> None:
-        theme = self._run_modal(actions.add_theme)
+        editor = TextInputDialog(
+            self, "New Theme", "Theme name:", "My Theme"
+        )
+        if not editor.exec():
+            return
+        theme = self._run_modal(actions.add_theme_to, editor.value())
         if theme is not None:
             self.refresh_library()
             self._open_detail(theme.id)
