@@ -1,46 +1,47 @@
 # Theme Store
 
-ระบบธีมพื้นหลังสำหรับ Anki — เลือกรูปพื้นหลังจากเมนู เพิ่มรูปใหม่ได้ เปลี่ยนใจก็ Restore กลับค่าเริ่มต้นได้ในคลิกเดียว
+> **English** | [ภาษาไทย](README.th.md)
 
-> เก็บรูปไว้ใน `user_files/library/<theme-id>/bg/` ไฟล์ละ 1 ธีม ไม่แตะ CSS / การ์ดของผู้ใช้ ลบ addon แล้วกลับปกติทันที
+Background theme manager for Anki — pick a background image from the menu, add your own, and restore the default in one click.
 
-## วิธีติดตั้ง (dev / sandbox)
+> Images live in `user_files/library/<theme-id>/bg/`, one theme per folder. Never touches your cards' CSS. Remove the add-on and everything is back to normal.
+
+## Install (dev / sandbox)
 
 ```bash
-# โคลนแล้วลิงก์เข้า sandbox
-git clone <repo-url> theme_store
+git clone https://github.com/not6248/anki-theme-store.git theme_store
 ln -s "$PWD/theme_store" ~/anki-sandbox/data/addons21/theme_store
-# หรือ copy ทั้งโฟลเดอร์ไปวางที่ ~/anki-sandbox/data/addons21/theme_store
+# or copy the whole folder to ~/anki-sandbox/data/addons21/theme_store
 ```
 
-แล้วรีสตาร์ท Anki (`~/anki-sandbox/run.sh`)
+Then restart Anki (`~/anki-sandbox/run.sh`).
 
-## วิธีใช้
+## Usage
 
-`Tools > Theme Store...` เปิดหน้าต่างแยกทันที (ไม่มีเมนูย่อยแล้ว) — หน้าต่างหลักปรับขนาดได้ทั้งกว้าง/สูง; dialog ย่อย (Rename / Delete / เลือกไฟล์) เป็นของหน้าต่างนี้ จึงคลิกหน้าต่างหลักเพื่อเด้งมาบังไม่ได้:
+`Tools > Theme Store...` opens a standalone window directly (no submenu) — the main window is resizable in both dimensions; child dialogs (Rename / Delete / file picker) belong to this window, so clicking the main Anki window can't pop up over them:
 
-**หน้า Library (นอก)** — รายชื่อ theme อยู่ซ้าย (แถบสีซ้ายสุด = theme ที่ใช้อยู่, ทุกแถวเว้นที่เท่ากัน), คอลัมน์ขวารวมปุ่มทั้งหมด: **คลิก = เลือกเฉยๆ** (เปิดปุ่มของ theme นั้น) ยังไม่ทำอะไรทั้งนั้น, ดับเบิลคลิก/`Customize...` ถึงเข้าหน้าใน:
-- กลุ่ม theme ที่เลือก: `Apply Theme` (ใช้ theme ที่เลือก — ถ้าเลือกแถว `Default` ปุ่มนี้จะเปลี่ยนเป็น `Restore Default` = ล้างกลับพื้นหลังปกติ) / `Customize...` / `Rename...` (หน้าต่างแก้ชื่อล็อกความสูง ปรับได้เฉพาะความกว้าง และจำกัด 60 ตัวอักษร) / `Duplicate` (ถามชื่อก่อน ตั้งต้น `<ชื่อ> copy` — ก็อปเป็นชุดใหม่ ไม่ทับของเดิม, ไม่ auto-apply) / `Delete`
-- กลุ่ม library: `Add Theme...` (ตั้งชื่อแล้วสร้างห่อเปล่า) / `Open Folder`
-- ล่างสุด: `Import...` / `Export...` — แชร์ theme เป็นไฟล์ `.atheme` (ดูหัวข้อ Import / Export)
-- มุมขวาล่าง: `Close`; ถ้ายังไม่มี theme ของตัวเองจะเห็นข้อความชวนกด `Add Theme...`
+**Library page (outer)** — theme list on the left (accent bar on the far left = theme in use, all rows evenly spaced), all buttons in the right column: **click = select only** (enables that theme's buttons) without doing anything yet; double-click / `Customize...` opens the inner page:
+- Selected theme group: `Apply Theme` (apply the selected theme — when the `Default` row is selected this button becomes `Restore Default` = clear back to the plain background) / `Customize...` / `Rename...` (rename window locks height, width resizable, 60-character limit) / `Duplicate` (asks for a name first, defaults to `<name> copy` — copies as a new set, never overwrites, no auto-apply) / `Delete`
+- Library group: `Add Theme...` (name it, then create an empty package) / `Open Folder`
+- Bottom: `Import...` / `Export...` — share a theme as one `.atheme` file (see Import / Export)
+- Bottom-right: `Close`; when you have no custom themes yet you'll see a hint inviting you to press `Add Theme...`
 
-**หน้า Theme (ใน)** — เปิดมาหน้านี้ก่อนถ้ามี theme ใช้อยู่, ปุ่ม `‹ Themes` กลับออกไป:
-- แถบบนโชว์สถานะ `● Active` (กำลังใช้) หรือ `○ Preview` (แค่ดูอยู่) + ปุ่ม **`Apply Theme`** — กดแล้วถึงจะเปลี่ยนจริง (ชื่อ theme ยาวเกิน 240px จะถูกตัดด้วย `…` ไม่ดันปุ่ม — เอาเมาส์ชี้เพื่อดูชื่อเต็ม; ชื่อที่บันทึกจำกัด 60 ตัวอักษร)
-- tab `Images`: สอง section แพทเทิร์นเดียวกัน — header เป็น Enable checkbox (`Background` / `Gear icon (deck list)`), preview (bg 420×260 / gear 64px), ปุ่ม `[Set... | Clear]` คู่ขนาดเท่ากัน; Opacity ปรับได้เฉพาะตอน background เปิดใช้อยู่; ปิด Enable = เก็บไฟล์ไว้แต่ไม่แสดงผล, Clear = ลบไฟล์ทิ้ง
-- หน้า Library โชว์รูปย่อ (cover > background) ช่วยแยก theme ที่ชื่อเป็น id
-- tab `CSS`: ติ๊ก `Enable custom CSS`, ลิสต์ไฟล์ครบ 7 หน้าของ Anki (✓ = มี custom แล้ว), `Edit...` เปิด editor ในตัว, `Delete` (ถามยืนยันก่อนลบ), `Open Folder`, `Reset` (คืนไฟล์ที่เลือกเป็น template เดิม)
+**Theme page (inner)** — opens here first when a theme is in use, `‹ Themes` button goes back out:
+- Top bar shows status `● Active` (in use) or `○ Preview` (just viewing) + **`Apply Theme`** button — nothing changes until you press it (theme names longer than 240px are truncated with `…` so buttons don't shift — hover to see the full name; stored names are limited to 60 characters)
+- `Images` tab: two sections with the same pattern — header is an Enable checkbox (`Background` / `Gear icon (deck list)`), preview (bg 420×260 / gear 64px), equal-width `[Set... | Clear]` button pair; Opacity is adjustable only while the background is enabled; turning Enable off keeps the file but hides it, Clear deletes the file
+- The Library page shows thumbnails (cover > background) to tell apart themes whose names are ids
+- `CSS` tab: tick `Enable custom CSS`, file list covering all 7 Anki pages (✓ = already customized), `Edit...` opens the built-in editor, `Delete` (asks for confirmation), `Open Folder`, `Reset` (restores the selected file to its starter template)
 
-## Import / Export (ไฟล์ `.atheme`)
+## Import / Export (`.atheme` files)
 
-ไฟล์ก้อนเดียวจบ: `theme.json` + รูป/asset ทั้งหมดของ theme นั้น
+One self-contained file: `theme.json` + all images/assets of that theme.
 
-- **Export** — เลือก theme ในลิสต์แล้วกด `Export...` เลือกที่เซฟ (default `~/<theme-id>.atheme`)
-- **Import** — กด `Import...` เลือกไฟล์ คน import ได้ของครบเหมือนต้นฉบับ
-- นำเข้าแล้ว**เปิดใช้ theme นั้นให้ทันที** พร้อมกล่องสรุปว่าได้อะไรมาบ้าง
-- กติกา: ไม่เขียนทับของเดิม (ซ้ำแบบไฟล์เหมือนกัน = ข้าม, เนื้อต่าง = ลงเป็นตัวใหม่), ไฟล์เสีย/พาธอันตรายโดนข้ามเป็นรายตัวไม่ล้มทั้งก้อน, ของจากเวอร์ชันใหม่กว่าอ่านเท่าที่เข้าใจแล้วรายงานส่วนที่ข้าม
+- **Export** — select a theme in the list, press `Export...`, choose where to save (default `~/<theme-id>.atheme`)
+- **Import** — press `Import...`, pick a file; the importer gets everything the original had
+- After import the theme is **activated immediately**, with a summary of what was installed
+- Rules: never overwrites (identical files = skipped, different content = installed as a new copy), broken/dangerous paths are skipped per file without failing the whole bundle, newer-version bundles import best-effort with the skipped parts reported
 
-ตั้งค่าละเอียด (ความทึบตั้งต้นของ theme ที่สร้างใหม่) ที่ `Tools > Add-ons > Theme Store > Config`:
+Fine-grained settings (default opacity for newly created themes) at `Tools > Add-ons > Theme Store > Config`:
 
 ```json
 {
@@ -49,12 +50,12 @@ ln -s "$PWD/theme_store" ~/anki-sandbox/data/addons21/theme_store
 }
 ```
 
-| key | ค่า | หมายถึง |
-| --- | --- | --- |
-| `active_theme` | id ของ theme ใน `user_files/library/` หรือ `""` | `""` = ไม่ใส่พื้นหลัง |
-| `opacity` | `0.0 – 1.0` | ความทึบตั้งต้นของ theme ที่สร้างใหม่ |
+| key | value | meaning |
+| --- | ----- | ------- |
+| `active_theme` | theme id in `user_files/library/` or `""` | `""` = no background |
+| `opacity` | `0.0 – 1.0` | default opacity for newly created themes |
 
-## โครงสร้าง
+## Layout
 
 ```
 theme_store/
@@ -76,7 +77,7 @@ theme_store/
 ├── tests/              # pytest, no Anki install needed (aqt stubbed in conftest)
 ├── typings/            # aqt stubs for the editor (no Anki needed)
 ├── manifest.json / config.json / config.md
-├── README.md / CHANGELOG.md / LICENSE
+├── README.md / README.th.md / CHANGELOG.md / LICENSE
 └── .gitignore / pyrightconfig.json
 ```
 
@@ -85,12 +86,12 @@ fixed by the slot (`background` -> `bg/`, `gear` -> `gear/`, ...), so a
 manifest can never point outside its theme. Unknown asset/setting keys are
 preserved, never dropped. Deletes move to `.trash/` instead of unlinking.
 
-## หลักการทำงาน
+## How it works
 
-1. `setWebExports("theme_store", r"user_files/library/.*")` ให้ Anki เสิร์ฟไฟล์ธีมผ่าน `/_addons/theme_store/user_files/library/<id>/bg/<ไฟล์>` (เก็บใต้ `user_files/` ธีมผู้ใช้จึงไม่หายตอนอัปเดต addon)
-2. `gui_hooks.webview_will_set_content` ฉีด CSS `body::before { background-image: ... }` ลงทุกหน้า (Deck list / Overview / Reviewer / Congrats)
-3. ใช้ `z-index: -99` + `pointer-events: none` เลยไม่บังปุ่ม ไม่พัง layout
-4. เปลี่ยนธีม = เขียน `active_theme` แล้ววาดใหม่ทันที (อยู่หน้า overview/review ให้รีเฟรชหน้านั้น ไม่เด้งกลับ deck list)
+1. `setWebExports("theme_store", r"user_files/library/.*")` lets Anki serve theme files via `/_addons/theme_store/user_files/library/<id>/bg/<file>` (stored under `user_files/`, so user themes survive add-on updates)
+2. `gui_hooks.webview_will_set_content` injects `body::before { background-image: ... }` CSS into every page (Deck list / Overview / Reviewer / Congrats)
+3. `z-index: -99` + `pointer-events: none` means it never covers buttons or breaks layouts
+4. Switching themes = writing `active_theme`, then redrawing immediately (stays on the overview/review page to refresh it in place instead of jumping back to the deck list)
 
 ## Dev
 
@@ -99,15 +100,15 @@ python3 -m py_compile const.py utils.py config_store.py library.py bundle.py sty
 python3 -m pytest tests/ -q   # unit tests, no Anki install needed (aqt is stubbed)
 ```
 
-แก้โค้ดแล้วรีสตาร์ท Anki ทุกครั้ง (Anki โหลด addon แค่ตอนเปิด)
+Restart Anki after every code change (Anki loads add-ons only at startup).
 
 ### Editor setup (no Anki needed)
 
-`from aqt import ...` จะขึ้น warning ใน editor เพราะ `aqt` มีแค่ในตัว Anki
-repo นี้เลยมี stub ไว้ที่ `typings/aqt/*.pyi` + `pyrightconfig.json` —
-เปิดโฟลเดอร์นี้ใน VS Code แล้ว warning จะหายโดยไม่ต้องลง Anki
-ถ้าใช้ Anki API ตัวใหม่ที่ยังไม่มีใน stub ให้เพิ่มลง `.pyi` ก่อนใช้
+`from aqt import ...` shows a warning in editors because `aqt` only exists inside Anki.
+This repo ships stubs at `typings/aqt/*.pyi` + `pyrightconfig.json` —
+open this folder in VS Code and the warnings go away without installing Anki.
+If you use a newer Anki API that isn't in the stubs yet, add it to the `.pyi` first.
 
 ## License
 
-MIT — ดู [LICENSE](LICENSE)
+MIT — see [LICENSE](LICENSE)

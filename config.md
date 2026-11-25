@@ -8,4 +8,4 @@ Edit via **Tools → Add-ons → Theme Store → Config** (or edit `config.json`
 | `opacity` | `0.0 – 1.0` | default opacity for newly added themes |
 
 Per-theme settings (including opacity) live in each theme's own
-`library/<id>/theme.json`, so every theme remembers its own look.
+`user_files/library/<id>/theme.json`, so every theme remembers its own look.
