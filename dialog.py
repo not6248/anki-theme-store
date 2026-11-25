@@ -6,8 +6,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from aqt import mw
 from aqt.qt import (
     QCheckBox,
@@ -885,21 +883,30 @@ class SettingsDialog(QDialog):
         target = self._css_target_at_row(self.css_list.currentRow())
         if not target:
             return
+        theme = library.get_theme(self._detail_id)
+        if theme is None:
+            return
+        existing = library.css_path(theme, f"{target}.css")
+        if existing is not None:
+            try:
+                initial = existing.read_text(encoding="utf-8")
+            except OSError:
+                initial = ""
+        else:
+            # Preview the starter without creating anything — the file is
+            # only written when the user presses Save (Cancel = no-op).
+            initial = library.CSS_STARTER.format(target=target)
+        editor = CssEditorDialog(
+            self, f"{target}.css", initial, lambda text: self._save_css(target, text)
+        )
+        editor.exec()
+
+    def _save_css(self, target, text: str) -> None:
         path = library.add_css_file(self._detail_id, target)
         if path is None:
             return
         try:
-            initial = path.read_text(encoding="utf-8")
-        except OSError:
-            initial = ""
-        editor = CssEditorDialog(
-            self, f"{target}.css", initial, lambda text: self._save_css(path, text)
-        )
-        editor.exec()
-
-    def _save_css(self, path, text: str) -> None:
-        try:
-            Path(path).write_text(text, encoding="utf-8")
+            path.write_text(text, encoding="utf-8")
         except OSError:
             return
         actions.redraw()

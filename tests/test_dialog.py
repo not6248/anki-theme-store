@@ -1468,6 +1468,12 @@ def test_css_edit_creates_file_and_saves(addon_mgr, fake_qt, lib_dir, monkeypatc
 
     assert created["title"] == "reviewer.css"
     assert "reviewer" in created["initial"]  # starter template
+    # Opening the editor must not touch disk — Cancel leaves no file behind.
+    assert not (theme.dir / "css" / "reviewer.css").exists()
+    stored_before = library.get_theme(theme.id)
+    assert stored_before is not None
+    assert "reviewer.css" not in stored_before.assets.get("css", [])
+    assert cast(FakeList, dlg.css_list).rows[3] == "reviewer"  # no checkmark yet
     created["on_save"]("body { color: red; }")
     assert redrawn == [True]
     assert (theme.dir / "css" / "reviewer.css").read_text() == "body { color: red; }"
@@ -1475,6 +1481,39 @@ def test_css_edit_creates_file_and_saves(addon_mgr, fake_qt, lib_dir, monkeypatc
     assert stored is not None
     assert "reviewer.css" in stored.assets["css"]
     assert cast(FakeList, dlg.css_list).rows[3] == "reviewer \u2713"
+
+
+def test_css_edit_cancel_creates_nothing(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    from theme_store import library
+
+    opened = {}
+
+    class CancelEditor:
+        def __init__(self, parent, title, initial, on_save):
+            opened["title"] = title
+            opened["initial"] = initial
+            # Cancel: exec returns without ever calling on_save.
+
+        def exec(self):
+            return 0
+
+    monkeypatch.setattr(dialog, "CssEditorDialog", CancelEditor)
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+    dlg, theme = _open_css(addon_mgr, fake_qt, lib_dir)
+    dlg.css_list.setCurrentRow(3)  # reviewer (no custom file yet)
+
+    dlg.btn_css_edit.clicked.emit()
+
+    assert opened["title"] == "reviewer.css"
+    assert "reviewer" in opened["initial"]  # starter preview, not a file
+    assert not (theme.dir / "css" / "reviewer.css").exists()
+    stored = library.get_theme(theme.id)
+    assert stored is not None
+    assert "reviewer.css" not in stored.assets.get("css", [])
+    assert redrawn == []
+    dlg.refresh_css_list()
+    assert cast(FakeList, dlg.css_list).rows[3] == "reviewer"  # still no checkmark
 
 
 def test_css_edit_opens_existing_content(addon_mgr, fake_qt, lib_dir, monkeypatch):
