@@ -324,6 +324,39 @@ def test_import_css_only_theme_without_background(tmp_path, lib_dir, addon_mgr):
     assert "reviewer.css" in library.css_files(restored)
 
 
+def test_import_rejects_bad_css_slot(tmp_path, lib_dir):
+    theme = _make_theme(tmp_path)
+    pack = bundle.export_theme(theme.id, tmp_path / "p.atheme")
+
+    def break_css(manifest):
+        manifest["themes"][0]["assets"]["css"] = "reviewer.css"  # not a list
+
+    broken = _rewrite_manifest(pack, break_css)
+    report = bundle.import_bundle(broken)
+    assert report.imported == [] and len(report.skipped) == 1
+
+    # CSS-declaring theme whose file is missing / escapes the folder.
+    from theme_store import library
+
+    css_theme = library.create_theme("Has CSS")
+    library.add_css_file(css_theme.id, "reviewer")
+    pack2 = bundle.export_theme(css_theme.id, tmp_path / "c.atheme")
+
+    def point_missing(manifest):
+        manifest["themes"][0]["assets"]["css"] = ["ghost.css"]
+
+    missing = _rewrite_manifest(pack2, point_missing)
+    report2 = bundle.import_bundle(missing)
+    assert report2.imported == [] and len(report2.skipped) == 1
+
+    def traversal(manifest):
+        manifest["themes"][0]["assets"]["css"] = ["../evil.css"]
+
+    evil = _rewrite_manifest(pack2, traversal)
+    report3 = bundle.import_bundle(evil)
+    assert report3.imported == [] and len(report3.skipped) == 1
+
+
 def test_round_trip_preserves_image_enabled_flags(tmp_path, lib_dir, addon_mgr):
     from theme_store import library
 
