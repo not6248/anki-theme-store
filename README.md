@@ -2,7 +2,7 @@
 
 ระบบธีมพื้นหลังสำหรับ Anki — เลือกรูปพื้นหลังจากเมนู เพิ่มรูปใหม่ได้ เปลี่ยนใจก็ Restore กลับค่าเริ่มต้นได้ในคลิกเดียว
 
-> เก็บรูปไว้ใน `library/<theme-id>/bg/` ไฟล์ละ 1 ธีม ไม่แตะ CSS / การ์ดของผู้ใช้ ลบ addon แล้วกลับปกติทันที
+> เก็บรูปไว้ใน `user_files/library/<theme-id>/bg/` ไฟล์ละ 1 ธีม ไม่แตะ CSS / การ์ดของผู้ใช้ ลบ addon แล้วกลับปกติทันที
 
 ## วิธีติดตั้ง (dev / sandbox)
 
@@ -90,7 +90,7 @@ preserved, never dropped. Deletes move to `.trash/` instead of unlinking.
 1. `setWebExports("theme_store", r"user_files/library/.*")` ให้ Anki เสิร์ฟไฟล์ธีมผ่าน `/_addons/theme_store/user_files/library/<id>/bg/<ไฟล์>` (เก็บใต้ `user_files/` ธีมผู้ใช้จึงไม่หายตอนอัปเดต addon)
 2. `gui_hooks.webview_will_set_content` ฉีด CSS `body::before { background-image: ... }` ลงทุกหน้า (Deck list / Overview / Reviewer / Congrats)
 3. ใช้ `z-index: -99` + `pointer-events: none` เลยไม่บังปุ่ม ไม่พัง layout
-4. เปลี่ยนธีม = เขียน `active_theme` + `moveToState("deckBrowser")` วาดใหม่ทันที
+4. เปลี่ยนธีม = เขียน `active_theme` แล้ววาดใหม่ทันที (อยู่หน้า overview/review ให้รีเฟรชหน้านั้น ไม่เด้งกลับ deck list)
 
 ## Dev
 
