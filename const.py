@@ -14,6 +14,9 @@ LEGACY_THEME_DIR = ADDON_DIR / "themes"
 
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg")
 
+# Longest stored theme name (display/confirmations are shortened further).
+MAX_NAME_LEN = 60
+
 # Warn-only threshold for Set Background (NOTES #10): keep original,
 # no resize/webp — just notify when a single image is this big.
 LARGE_IMAGE_WARN_BYTES = 15 * 1024 * 1024

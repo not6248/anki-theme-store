@@ -37,3 +37,19 @@ def unique_dest_name(folder: Path, filename: str) -> str:
         candidate = f"{src.stem} ({i}){src.suffix.lower()}"
         i += 1
     return candidate
+
+
+def shorten(text: str, limit: int) -> str:
+    """Trim text to `limit` chars, ending with an ellipsis when cut.
+
+    Used for dialogs/confirmations so a long theme name cannot make a
+    message box wider than the screen.
+    """
+    text = str(text)
+    if len(text) <= limit:
+        return text
+    if limit <= 0:
+        return ""
+    if limit == 1:
+        return "\u2026"
+    return text[: limit - 1].rstrip() + "\u2026"

@@ -4,7 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from theme_store.utils import clamp_opacity, is_image_file, unique_dest_name
+from theme_store.utils import (
+    clamp_opacity,
+    is_image_file,
+    shorten,
+    unique_dest_name,
+)
 
 
 @pytest.mark.parametrize(
@@ -63,3 +68,15 @@ def test_unique_dest_name_collision(tmp_path):
 def test_unique_dest_name_lowercases_suffix(tmp_path):
     (tmp_path / "bg.PNG").write_bytes(b"x")
     assert unique_dest_name(tmp_path, "bg.PNG") == "bg (2).png"
+
+
+def test_shorten_keeps_short_text():
+    assert shorten("abc", 5) == "abc"
+    assert shorten("abcde", 5) == "abcde"
+    assert shorten("", 5) == ""
+
+
+def test_shorten_elides_long_text():
+    assert shorten("abcdef", 5) == "abcd\u2026"
+    assert len(shorten("x" * 100, 10)) == 10
+    assert shorten("x" * 100, 1) == "\u2026"

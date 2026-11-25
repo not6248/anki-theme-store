@@ -9,8 +9,16 @@ from aqt.utils import askUser, getText, openFolder, showInfo
 
 from . import bundle as bundle_mod
 from . import config_store, library
-from .const import LARGE_IMAGE_WARN_BYTES
-from .utils import clamp_opacity
+from .const import LARGE_IMAGE_WARN_BYTES, MAX_NAME_LEN
+from .utils import clamp_opacity, shorten
+
+
+_active_parent = None
+
+
+def _ui_parent():
+    """Parent for dialogs: the active Theme Store window when set, else mw."""
+    return _active_parent or mw
 
 
 def redraw() -> None:
@@ -28,7 +36,7 @@ def apply_theme(theme_id: str) -> None:
         return
     library.set_active_id(theme_id)
     redraw()
-    showInfo(f"Theme applied: {theme.name}", parent=mw)
+    showInfo(f"Theme applied: {shorten(theme.name, MAX_NAME_LEN)}", parent=_ui_parent())
 
 
 def set_theme(theme_id: str) -> None:
@@ -61,10 +69,10 @@ def delete_css_file(theme_id: str, filename: str) -> bool:
     theme = library.get_theme(theme_id)
     if theme is None:
         return False
-    if not askUser(f"Delete custom CSS '{filename}'?", parent=mw):
+    if not askUser(f"Delete custom CSS '{filename}'?", parent=_ui_parent()):
         return False
     if not library.remove_css_file(theme_id, filename):
-        showInfo(f"Could not delete {filename} (file not found)", parent=mw)
+        showInfo(f"Could not delete {filename} (file not found)", parent=_ui_parent())
         return False
     redraw()
     return True
@@ -74,7 +82,7 @@ def open_css_folder(theme_id: str) -> None:
     """Open the theme's css/ folder in the file manager."""
     folder = library.css_dir(theme_id)
     if folder is None:
-        showInfo("Select a theme first", parent=mw)
+        showInfo("Select a theme first", parent=_ui_parent())
         return
     openFolder(str(folder))
 
@@ -84,10 +92,10 @@ def reset_css_file(theme_id: str, filename: str) -> bool:
     theme = library.get_theme(theme_id)
     if theme is None:
         return False
-    if not askUser(f"Reset '{filename}' to the starter template?", parent=mw):
+    if not askUser(f"Reset '{filename}' to the starter template?", parent=_ui_parent()):
         return False
     if not library.reset_css_file(theme_id, filename):
-        showInfo(f"Could not reset {filename} (file not found)", parent=mw)
+        showInfo(f"Could not reset {filename} (file not found)", parent=_ui_parent())
         return False
     redraw()
     return True
@@ -96,7 +104,7 @@ def reset_css_file(theme_id: str, filename: str) -> bool:
 def restore_default() -> None:
     library.set_active_id("")
     redraw()
-    showInfo("Restored default (no background)", parent=mw)
+    showInfo("Restored default (no background)", parent=_ui_parent())
 
 
 def add_theme():
@@ -106,7 +114,7 @@ def add_theme():
     and applies it explicitly with the Apply button.
     """
     name, ok = getText(
-        "Theme name:", parent=mw, default="My Theme", title="New Theme"
+        "Theme name:", parent=_ui_parent(), default="My Theme", title="New Theme"
     )
     if not ok:
         return None
@@ -122,7 +130,7 @@ def set_theme_background(theme_id: str):
     if theme is None:
         return None
     path, _ = QFileDialog.getOpenFileName(
-        mw,
+        _ui_parent(),
         "Select a background image",
         str(Path.home()),
         "Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.svg)",
@@ -137,7 +145,7 @@ def set_theme_background(theme_id: str):
                 f"{LARGE_IMAGE_WARN_BYTES // (1024 * 1024)} MB): "
                 "kept as-is (no resize/convert). "
                 "The theme file and exported .atheme will be large.",
-                parent=mw,
+                parent=_ui_parent(),
             )
     except OSError:
         pass
@@ -154,10 +162,11 @@ def delete_theme(theme_id: str) -> bool:
     theme = library.get_theme(theme_id)
     if theme is None:
         return False
-    if not askUser(f"Delete theme '{theme.name}'?", parent=mw):
+    label = shorten(theme.name, MAX_NAME_LEN)
+    if not askUser(f"Delete theme '{label}'?", parent=_ui_parent()):
         return False
     if not library.delete_theme(theme_id):
-        showInfo(f"Could not delete {theme.name}", parent=mw)
+        showInfo(f"Could not delete {label}", parent=_ui_parent())
         return False
     redraw()
     return True
@@ -168,13 +177,35 @@ def rename_theme(theme_id: str):
     theme = library.get_theme(theme_id)
     if theme is None:
         return None
-    name, ok = getText("Theme name:", parent=mw, default=theme.name,
-                       title="Rename Theme")
+    name, ok = getText(
+        "Theme name:",
+        parent=_ui_parent(),
+        default=theme.name[:MAX_NAME_LEN],
+        title="Rename Theme",
+    )
     if not ok:
         return None
-    renamed = library.rename_theme(theme_id, name)
+    entered = (name or "").strip()
+    renamed = library.rename_theme(theme_id, entered)
     if renamed is None:
-        showInfo("Name cannot be empty", parent=mw)
+        showInfo("Name cannot be empty", parent=_ui_parent())
+        return None
+    if len(entered) > MAX_NAME_LEN:
+        showInfo(
+            f"Theme name is limited to {MAX_NAME_LEN} characters",
+            parent=_ui_parent(),
+        )
+    redraw()
+    return renamed
+
+
+def rename_theme_to(theme_id: str, new_name: str):
+    """Rename with an already-collected name (used by the custom dialog)."""
+    if not (new_name or "").strip():
+        showInfo("Name cannot be empty", parent=_ui_parent())
+        return None
+    renamed = library.rename_theme(theme_id, new_name)
+    if renamed is None:
         return None
     redraw()
     return renamed
@@ -189,9 +220,12 @@ def clone_theme(theme_id: str):
     clone = library.clone_theme(theme_id)
     if clone is None:
         if library.get_theme(theme_id) is not None:
-            showInfo("Could not duplicate theme", parent=mw)
+            showInfo("Could not duplicate theme", parent=_ui_parent())
         return None
-    showInfo(f"Duplicated as '{clone.name}'", parent=mw)
+    showInfo(
+        f"Duplicated as '{shorten(clone.name, MAX_NAME_LEN)}'",
+        parent=_ui_parent(),
+    )
     return clone
 
 
@@ -206,10 +240,10 @@ def export_theme_file(theme_id: str):
     """Export one installed theme to a .atheme bundle (asks where)."""
     theme = library.get_theme(theme_id)
     if theme is None:
-        showInfo("Select a theme first", parent=mw)
+        showInfo("Select a theme first", parent=_ui_parent())
         return None
     path, _ = QFileDialog.getSaveFileName(
-        mw,
+        _ui_parent(),
         "Export theme",
         str(Path.home() / f"{theme.id}{bundle_mod.BUNDLE_EXT}"),
         f"Theme Store (*{bundle_mod.BUNDLE_EXT})",
@@ -219,16 +253,16 @@ def export_theme_file(theme_id: str):
     try:
         dest = bundle_mod.export_theme(theme_id, Path(path))
     except bundle_mod.BundleError as exc:
-        showInfo(f"Export failed: {exc}", parent=mw)
+        showInfo(f"Export failed: {exc}", parent=_ui_parent())
         return None
-    showInfo(f"Exported theme '{theme.name}'", parent=mw)
+    showInfo(f"Exported theme '{shorten(theme.name, MAX_NAME_LEN)}'", parent=_ui_parent())
     return dest
 
 
 def import_theme_file():
     """Import a .atheme bundle (asks which file), then show a summary."""
     path, _ = QFileDialog.getOpenFileName(
-        mw,
+        _ui_parent(),
         "Import theme",
         str(Path.home()),
         f"Theme Store (*{bundle_mod.BUNDLE_EXT})",
@@ -238,12 +272,12 @@ def import_theme_file():
     try:
         report = bundle_mod.import_bundle(Path(path))
     except bundle_mod.BundleError as exc:
-        showInfo(f"Import failed: {exc}", parent=mw)
+        showInfo(f"Import failed: {exc}", parent=_ui_parent())
         return None
     if report.imported:
         # Activate the first imported theme so the user sees it right away.
         set_theme(report.imported[0])
-    showInfo(_format_report(report), parent=mw)
+    showInfo(_format_report(report), parent=_ui_parent())
     return report
 
 
@@ -251,7 +285,8 @@ def _format_report(report) -> str:
     lines = []
     for theme_id in report.imported:
         theme = library.get_theme(theme_id)
-        lines.append(f"Installed: {theme.name if theme else theme_id}")
+        name = shorten(theme.name, MAX_NAME_LEN) if theme else theme_id
+        lines.append(f"Installed: {name}")
     for label, reason in report.skipped:
         lines.append(f"Skipped {label}: {reason}")
     for item in report.ignored:

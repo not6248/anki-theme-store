@@ -56,9 +56,11 @@ setattr(aqt, "utils", aqt_utils)
 setattr(aqt_qt, "QAction", MagicMock(name="QAction"))
 setattr(aqt_qt, "QMenu", MagicMock(name="QMenu"))
 setattr(aqt_qt, "QDialog", MagicMock(name="QDialog"))
+setattr(aqt_qt, "QWidget", MagicMock(name="QWidget"))
 setattr(aqt_qt, "QVBoxLayout", MagicMock(name="QVBoxLayout"))
 setattr(aqt_qt, "QHBoxLayout", MagicMock(name="QHBoxLayout"))
 setattr(aqt_qt, "QLabel", MagicMock(name="QLabel"))
+setattr(aqt_qt, "QLineEdit", MagicMock(name="QLineEdit"))
 setattr(aqt_qt, "QListWidget", MagicMock(name="QListWidget"))
 setattr(aqt_qt, "QStackedWidget", MagicMock(name="QStackedWidget"))
 setattr(aqt_qt, "QTabWidget", MagicMock(name="QTabWidget"))
@@ -66,6 +68,9 @@ setattr(aqt_qt, "QCheckBox", MagicMock(name="QCheckBox"))
 setattr(aqt_qt, "QPlainTextEdit", MagicMock(name="QPlainTextEdit"))
 setattr(aqt_qt, "QSlider", MagicMock(name="QSlider"))
 setattr(aqt_qt, "QSpinBox", MagicMock(name="QSpinBox"))
+setattr(aqt_qt, "QStyle", MagicMock(name="QStyle"))
+setattr(aqt_qt, "QStyleOptionSlider", MagicMock(name="QStyleOptionSlider"))
+setattr(aqt_qt, "QTimer", MagicMock(name="QTimer"))
 setattr(aqt_qt, "QPushButton", MagicMock(name="QPushButton"))
 setattr(aqt_qt, "QPixmap", MagicMock(name="QPixmap"))
 setattr(aqt_qt, "Qt", MagicMock(name="Qt"))
@@ -102,3 +107,13 @@ def addon_mgr():
     aqt_qt.QFileDialog.reset_mock()
     yield mgr
     mgr._configs.clear()
+
+
+@pytest.fixture(autouse=True)
+def reset_action_parent():
+    """Keep the UI-parent context from leaking between tests."""
+    from theme_store import actions
+
+    actions._active_parent = None
+    yield
+    actions._active_parent = None

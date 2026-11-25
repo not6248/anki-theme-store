@@ -22,7 +22,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import config_store
-from .const import IMAGE_EXTS, LEGACY_THEME_DIR, LIBRARY_DIR
+from .const import IMAGE_EXTS, LEGACY_THEME_DIR, LIBRARY_DIR, MAX_NAME_LEN
 from .utils import clamp_opacity, unique_dest_name
 
 THEME_JSON = "theme.json"
@@ -101,6 +101,12 @@ class Theme:
 def slugify(name: str) -> str:
     slug = re.sub(r"[^a-z0-9-_]+", "-", name.lower()).strip("-")
     return slug or "theme"
+
+
+def clean_name(name: str, fallback: str = "Untitled Theme") -> str:
+    """Trim a display name and cap it at MAX_NAME_LEN."""
+    text = (name or "").strip()
+    return (text or fallback)[:MAX_NAME_LEN].rstrip()
 
 
 def _unique_id(base: str) -> str:
@@ -184,21 +190,23 @@ def get_theme(theme_id: str) -> Theme | None:
 def rename_theme(theme_id: str, new_name: str) -> Theme | None:
     """Rename a theme (display name only — the id stays stable)."""
     theme = get_theme(theme_id)
-    name = (new_name or "").strip()
-    if theme is None or not name:
+    text = (new_name or "").strip()
+    if theme is None or not text:
         return None
-    theme.name = name
+    theme.name = clean_name(text, fallback="")
     save_theme(theme)
     return theme
 
 
 def _unique_display_name(base: str) -> str:
-    """Return a display name no installed theme is using yet."""
+    """Return a display name no installed theme is using yet (len-capped)."""
+    base = clean_name(base)
     names = {t.name for t in list_themes()}
     candidate = base
     i = 2
     while candidate in names:
-        candidate = f"{base} {i}"
+        suffix = f" {i}"
+        candidate = base[: max(0, MAX_NAME_LEN - len(suffix))].rstrip() + suffix
         i += 1
     return candidate
 
@@ -253,7 +261,7 @@ def get_active() -> Theme | None:
 def create_theme(name: str, opacity: float = 1.0) -> Theme:
     """Create an empty theme package (no background yet)."""
     LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
-    stem = name.strip() or "Untitled Theme"
+    stem = clean_name(name)
     theme_id = _unique_id(slugify(stem))
     folder = LIBRARY_DIR / theme_id
     folder.mkdir(parents=True, exist_ok=True)
@@ -273,7 +281,7 @@ def create_theme_from_image(
 ) -> Theme:
     """Copy an outside image in as a new theme package (asset -> bg/)."""
     LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
-    stem = Path(name).stem if name else src.stem
+    stem = clean_name(Path(name).stem if name else src.stem)
     theme_id = _unique_id(slugify(stem))
     folder = LIBRARY_DIR / theme_id
     bg_dir = folder / CATEGORY_BG

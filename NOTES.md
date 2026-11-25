@@ -19,10 +19,13 @@
 - slot ใหม่ `gear` -> โฟลเดอร์ `gear/` (แทนที่ icon ฟันเฟืองหน้า deck list)
 - เก็บ path แบบ filename-only เหมือน slot อื่น, preview ใน dialog ได้เลย
 
-## 3. ปรับปรุง UX/UI ให้ใช้ง่ายขึ้น [P1]
-- เปิด dialog ครั้งแรกต้องรู้ทันทีว่าอยู่หน้าไหน / กดอะไรต่อ (ตอนนี้ต้องเดา)
-- ทบทวนคำบนปุ่มให้เป็นภาษาคน (เช่น Add Image -> Add Theme ที่ทำไปแล้ว ทำแบบนี้กับที่เหลือ)
-- เกณฑ์ผ่าน: คนไม่เคยใช้ เปิดมาแล้วสร้าง theme แรกได้โดยไม่อ่าน README
+## 3. ปรับปรุง UX/UI ให้ใช้ง่ายขึ้น [P1 - ทำแล้ว]
+- ทำแล้ว: หน้า Library เป็นคอลัมน์ซ้าย (ปุ่มจัดกลุ่ม: theme ที่เลือก -> library -> import/export) + list ขวา
+- ปุ่มหลักตัวเดียว: `Apply Theme` เปลี่ยนเป็น `Restore Default` อัตโนมัติเมื่อเลือกแถว Default (ปุ่ม Restore แยกถูกเอาออกแล้ว)
+- `Close` มุมขวาล่าง, empty state ชวนกด `Add Theme...` เมื่อยังไม่มี theme ของตัวเอง
+- Rename ใช้ dialog ของ addon: ล็อกความสูง ปรับได้เฉพาะความกว้าง, จำกัดชื่อ 60 ตัวอักษร, เป็น modal ของหน้าต่าง Theme Store
+- ชื่อ theme ถูกจำกัด 60 ตัวอักษรทั้งตอนสร้าง/rename/clone/import; ข้อความยืนยันถูกย่อด้วย `…`
+- เกณฑ์ผ่าน: คนไม่เคยใช้ เปิดมาแล้วสร้าง theme แรกได้โดยไม่อ่าน README (รอทดสอบจริงใน Anki)
 
 ## 4. เลขเวอร์ชัน [P3]
 - โชว์เวอร์ชัน addon ใน dialog (footer) + บันทึก `created_by` ลง bundle ให้ครบ
@@ -33,9 +36,7 @@
 - อย่าผูกกับฟีเจอร์ (donate แล้วได้อะไรเพิ่ม = อย่าทำ)
 
 ## 6. แถว Default ต้องกด Apply ได้ [P0 - ทำแล้ว]
-- ทำแล้ว: แถว Default กด Apply = `restore_default()` (`dialog._on_apply_selected` เช็ค `currentRow()==0`)
-- ปุ่ม Apply ติดเฉพาะตอนมี theme active อยู่ (`_on_library_row_changed`), ถ้าอยู่ Default อยู่แล้วปุ่มดับ
-- ยังเก็บปุ่ม `Restore Default` ไว้แยก (ยังไม่ยุบรวม — รอข้อ 3 UX ตัดสินใจ)
+- ทำแล้ว: แถว Default กดปุ่มหลัก = `restore_default()`; ปุ่มเปลี่ยนชื่อเป็น `Restore Default` อัตโนมัติ และปุ่ม Restore แยกถูกเอาออกแล้ว (ยุบเหลือปุ่มเดียว)
 
 ## 7. Theme ประจำ addon ("Default Addon", ลบ/แก้ไม่ได้) [P3 - ต้องก่อนข้อ 8]
 - แถม theme มาตรฐานติดมากับ addon 1 ตัว (เหมือน Default ของระบบ แต่เป็นของเรา)

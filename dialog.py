@@ -12,19 +12,25 @@ from aqt.qt import (
     QDialog,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QListWidget,
     QPlainTextEdit,
     QPushButton,
     QSlider,
     QSpinBox,
     QStackedWidget,
+    QStyle,
+    QStyleOptionSlider,
     QTabWidget,
+    QTimer,
     QVBoxLayout,
+    QWidget,
     QPixmap,
     Qt,
 )
 
 from . import actions, library
+from .const import MAX_NAME_LEN
 from .library import CSS_TARGETS, Theme
 
 TITLE = "Theme Store Settings"
@@ -32,8 +38,80 @@ DEFAULT_LABEL = "Default (no background)"
 PREVIEW_W, PREVIEW_H = 420, 260
 PAGE_LIBRARY = 0
 PAGE_DETAIL = 1
+# One spacing scale for the whole window: outer padding and gaps.
+PAD = 12
+GAP = 8
+BUTTON_H = 30
+WINDOW_W = 640
+WINDOW_H = 600
+# Max width of the theme name in the detail header; longer names are elided.
+NAME_MAX_W = 240
+# Wait this long after the last opacity change before saving + redrawing.
+OPACITY_DEBOUNCE_MS = 250
 
 _instance: "SettingsDialog | None" = None
+
+
+class JumpSlider(QSlider):
+    """QSlider that jumps the handle to the clicked position.
+
+    Stock Qt pages by one step when the groove is clicked; users expect the
+    handle to land under the cursor. Dragging afterwards keeps working.
+    """
+
+    def _value_at(self, x: int, y: int) -> int:
+        opt = QStyleOptionSlider()
+        self.initStyleOption(opt)
+        style = self.style()
+        groove = style.subControlRect(
+            QStyle.ComplexControl.CC_Slider,
+            opt,
+            QStyle.SubControl.SC_SliderGroove,
+            self,
+        )
+        handle = style.subControlRect(
+            QStyle.ComplexControl.CC_Slider,
+            opt,
+            QStyle.SubControl.SC_SliderHandle,
+            self,
+        )
+        if self.orientation() == Qt.Orientation.Horizontal:
+            low, high, pos = groove.x(), groove.right() - handle.width() + 1, x
+        else:
+            low, high, pos = groove.y(), groove.bottom() - handle.height() + 1, y
+        span = max(1, high - low)
+        return QStyle.sliderValueFromPosition(
+            self.minimum(),
+            self.maximum(),
+            pos - low,
+            span,
+            opt.upsideDown,
+        )
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            point = event.position().toPoint()
+            self.setValue(self._value_at(point.x(), point.y()))
+            self.setSliderDown(True)
+            self.setFocus(Qt.FocusReason.MouseFocusReason)
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        if self.isSliderDown():
+            point = event.position().toPoint()
+            self.setValue(self._value_at(point.x(), point.y()))
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if self.isSliderDown():
+            self.setSliderDown(False)
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
 
 
 class CssEditorDialog(QDialog):
@@ -65,17 +143,73 @@ class CssEditorDialog(QDialog):
         self.accept()
 
 
+class TextInputDialog(QDialog):
+    """One-line prompt with a fixed height and a resizable width.
+
+    Anki's stock getText dialog can be resized vertically; this one cannot,
+    and the line edit enforces the theme-name length limit.
+    """
+
+    def __init__(
+        self,
+        parent,
+        title: str,
+        label: str,
+        initial: str = "",
+        max_length: int = MAX_NAME_LEN,
+    ) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        layout = QVBoxLayout()
+        layout.setContentsMargins(PAD, PAD, PAD, PAD)
+        layout.setSpacing(GAP)
+        self.setLayout(layout)
+
+        layout.addWidget(QLabel(label))
+        self.edit = QLineEdit()
+        self.edit.setMaxLength(max_length)
+        self.edit.setText(initial[:max_length])
+        self.edit.selectAll()
+        self.edit.returnPressed.connect(self.accept)
+        layout.addWidget(self.edit)
+
+        buttons = QHBoxLayout()
+        buttons.setContentsMargins(0, 0, 0, 0)
+        buttons.setSpacing(GAP)
+        layout.addLayout(buttons)
+        buttons.addStretch(1)
+        self.btn_ok = QPushButton("OK")
+        self.btn_cancel = QPushButton("Cancel")
+        buttons.addWidget(self.btn_ok)
+        buttons.addWidget(self.btn_cancel)
+        self.btn_ok.clicked.connect(self.accept)
+        self.btn_cancel.clicked.connect(self.reject)
+
+        # Lock the height to whatever the content needs; width stays resizable.
+        # adjustSize() forces the layout to compute first — sizeHint() alone
+        # is unreliable here (it can return the parent's height).
+        self.adjustSize()
+        self.resize(440, self.height())
+        self.setFixedHeight(self.height())
+        self.edit.setFocus()
+
+    def value(self) -> str:
+        return self.edit.text()
+
+
 class SettingsDialog(QDialog):
     """Theme Store window: library list outside, theme detail inside."""
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent or mw)
         self.setWindowTitle(TITLE)
-        self.resize(640, 480)
+        self.resize(WINDOW_W, WINDOW_H)
         self._themes: list[Theme] = []
         self._detail_id = ""
 
         root = QVBoxLayout()
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
         self.setLayout(root)
         self.pages = QStackedWidget()
         root.addWidget(self.pages)
@@ -84,6 +218,12 @@ class SettingsDialog(QDialog):
         self.page_detail = self._build_detail_page()
         self.pages.addWidget(self.page_library)
         self.pages.addWidget(self.page_detail)
+
+        self._pending_opacity: int | None = None
+        self._opacity_timer = QTimer(self)
+        self._opacity_timer.setSingleShot(True)
+        self._opacity_timer.setInterval(OPACITY_DEBOUNCE_MS)
+        self._opacity_timer.timeout.connect(self._flush_opacity)
 
         self.refresh()
         if library.get_active() is None:
@@ -96,40 +236,79 @@ class SettingsDialog(QDialog):
     def _build_library_page(self):
         page = QDialog()
         layout = QVBoxLayout()
+        layout.setContentsMargins(PAD, PAD, PAD, PAD)
+        layout.setSpacing(GAP)
         page.setLayout(layout)
 
         layout.addWidget(QLabel("Themes"))
+
+        content = QHBoxLayout()
+        content.setContentsMargins(0, 0, 0, 0)
+        content.setSpacing(PAD)
+        layout.addLayout(content, 1)
+
+        # Left: actions for the selected theme, then library + sharing.
+        left_widget = QWidget()
+        left = QVBoxLayout()
+        left.setContentsMargins(0, 0, 0, 0)
+        left.setSpacing(GAP)
+        left_widget.setLayout(left)
+        left_widget.setFixedWidth(210)
+        content.addWidget(left_widget)
+
+        self.btn_apply_list = QPushButton("Apply Theme")
+        self.btn_customize = QPushButton("Customize...")
+        self.btn_rename = QPushButton("Rename...")
+        self.btn_duplicate = QPushButton("Duplicate")
+        self.btn_delete = QPushButton("Delete")
+        for button in (
+            self.btn_apply_list,
+            self.btn_customize,
+            self.btn_rename,
+            self.btn_duplicate,
+            self.btn_delete,
+        ):
+            button.setMinimumHeight(BUTTON_H)
+            left.addWidget(button)
+
+        self.btn_add = QPushButton("Add Theme...")
+        self.btn_folder = QPushButton("Open Folder")
+        for button in (self.btn_add, self.btn_folder):
+            button.setMinimumHeight(BUTTON_H)
+            left.addWidget(button)
+
+        left.addStretch(1)
+        self.btn_import = QPushButton("Import...")
+        self.btn_export = QPushButton("Export...")
+        for button in (self.btn_import, self.btn_export):
+            button.setMinimumHeight(BUTTON_H)
+            left.addWidget(button)
+
+        # Right: the theme list, plus a hint while only Default exists.
+        right = QVBoxLayout()
+        right.setContentsMargins(0, 0, 0, 0)
+        right.setSpacing(GAP)
+        content.addLayout(right, 1)
         self.theme_list = QListWidget()
-        layout.addWidget(self.theme_list)
+        self.theme_list.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        right.addWidget(self.theme_list, 1)
+        self.empty_hint = QLabel(
+            "No custom themes yet \u2014 click Add Theme... to create one."
+        )
+        self.empty_hint.setVisible(False)
+        right.addWidget(self.empty_hint)
         self.theme_list.itemDoubleClicked.connect(self._on_library_activated)
         self.theme_list.currentRowChanged.connect(self._on_library_row_changed)
 
-        row1 = QHBoxLayout()
-        layout.addLayout(row1)
-        self.btn_add = QPushButton("Add Theme...")
-        self.btn_customize = QPushButton("Customize...")
-        self.btn_apply_list = QPushButton("Apply")
-        self.btn_duplicate = QPushButton("Duplicate")
-        self.btn_rename = QPushButton("Rename...")
-        self.btn_delete = QPushButton("Delete")
-        for button in (self.btn_add, self.btn_customize, self.btn_apply_list,
-                       self.btn_duplicate, self.btn_rename, self.btn_delete):
-            row1.addWidget(button)
-
-        row2 = QHBoxLayout()
-        layout.addLayout(row2)
-        self.btn_restore = QPushButton("Restore Default")
-        self.btn_folder = QPushButton("Open Folder")
-        for button in (self.btn_restore, self.btn_folder):
-            row2.addWidget(button)
-
-        row3 = QHBoxLayout()
-        layout.addLayout(row3)
-        self.btn_export = QPushButton("Export...")
-        self.btn_import = QPushButton("Import...")
+        bottom = QHBoxLayout()
+        bottom.setContentsMargins(0, 0, 0, 0)
+        bottom.setSpacing(GAP)
+        layout.addLayout(bottom)
+        bottom.addStretch(1)
         self.btn_close = QPushButton("Close")
-        for button in (self.btn_export, self.btn_import, self.btn_close):
-            row3.addWidget(button)
+        bottom.addWidget(self.btn_close)
 
         self.btn_add.clicked.connect(self._on_add)
         self.btn_customize.clicked.connect(self._on_customize)
@@ -137,7 +316,6 @@ class SettingsDialog(QDialog):
         self.btn_duplicate.clicked.connect(self._on_duplicate)
         self.btn_rename.clicked.connect(self._on_rename)
         self.btn_delete.clicked.connect(self._on_delete)
-        self.btn_restore.clicked.connect(self._on_restore)
         self.btn_export.clicked.connect(self._on_export)
         self.btn_import.clicked.connect(self._on_import)
         self.btn_folder.clicked.connect(actions.open_theme_folder)
@@ -160,10 +338,12 @@ class SettingsDialog(QDialog):
         self.btn_rename.setEnabled(has_theme)
         self.btn_duplicate.setEnabled(has_theme)
         if self.theme_list.currentRow() == 0:
-            # NOTES #6: Default row — Apply = Restore Default.
-            # Enabled only when something is active (otherwise nothing to do).
+            # Default row: the primary button becomes Restore Default and is
+            # only active while a theme is applied (NOTES #6 — one button).
+            self.btn_apply_list.setText("Restore Default")
             self.btn_apply_list.setEnabled(bool(library.get_active_id()))
         else:
+            self.btn_apply_list.setText("Apply Theme")
             self.btn_apply_list.setEnabled(
                 has_theme and theme_id != library.get_active_id()
             )
@@ -183,14 +363,21 @@ class SettingsDialog(QDialog):
     def _build_detail_page(self):
         page = QDialog()
         layout = QVBoxLayout()
+        layout.setContentsMargins(PAD, PAD, PAD, PAD)
+        layout.setSpacing(GAP)
         page.setLayout(layout)
 
         top = QHBoxLayout()
+        top.setContentsMargins(0, 0, 0, 0)
+        top.setSpacing(GAP)
         layout.addLayout(top)
         self.btn_back = QPushButton("\u2039 Themes")
         self.detail_name = QLabel("")
+        self.detail_name.setMinimumWidth(0)
+        self.detail_name.setMaximumWidth(NAME_MAX_W)
         top.addWidget(self.btn_back)
-        top.addWidget(self.detail_name, 1)
+        top.addWidget(self.detail_name)
+        top.addStretch(1)
         self.detail_status = QLabel("")
         top.addWidget(self.detail_status)
         self.btn_apply = QPushButton("Apply Theme")
@@ -203,41 +390,57 @@ class SettingsDialog(QDialog):
 
         bg_tab = QDialog()
         bg_layout = QVBoxLayout()
+        bg_layout.setContentsMargins(PAD, PAD, PAD, PAD)
+        bg_layout.setSpacing(GAP)
         bg_tab.setLayout(bg_layout)
         bg_layout.addWidget(QLabel("Preview"))
         self.preview = QLabel()
         self.preview.setMinimumSize(PREVIEW_W, PREVIEW_H)
+        self.preview.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+        )
         bg_layout.addWidget(self.preview)
         self.btn_set_bg = QPushButton("Set Background...")
         bg_layout.addWidget(self.btn_set_bg)
         self.btn_set_bg.clicked.connect(self._on_set_background)
         bg_layout.addWidget(QLabel("Opacity"))
         opacity_row = QHBoxLayout()
+        opacity_row.setContentsMargins(0, 0, 0, 0)
+        opacity_row.setSpacing(GAP)
         bg_layout.addLayout(opacity_row)
         self.opacity_spin = QSpinBox()
         self.opacity_spin.setRange(0, 100)
         self.opacity_spin.setSuffix(" %")
         opacity_row.addWidget(self.opacity_spin)
-        self.opacity_slider = QSlider()
+        self.opacity_slider = JumpSlider()
         self.opacity_slider.setOrientation(Qt.Orientation.Horizontal)
         self.opacity_slider.setRange(0, 100)
         opacity_row.addWidget(self.opacity_slider, 1)
+        # Keep the background controls grouped at the top; extra height (a
+        # tall window) becomes empty space below, not gaps between widgets.
+        bg_layout.addStretch(1)
         self.tabs.addTab(bg_tab, "Background")
 
         css_tab = QDialog()
         css_layout = QVBoxLayout()
+        css_layout.setContentsMargins(PAD, PAD, PAD, PAD)
+        css_layout.setSpacing(GAP)
         css_tab.setLayout(css_layout)
         self.css_enable = QCheckBox("Enable custom CSS")
         css_layout.addWidget(self.css_enable)
         self.css_list = QListWidget()
-        css_layout.addWidget(self.css_list)
+        css_layout.addWidget(self.css_list, 1)
         css_row = QHBoxLayout()
+        css_row.setContentsMargins(0, 0, 0, 0)
+        css_row.setSpacing(GAP)
         css_layout.addLayout(css_row)
         self.btn_css_edit = QPushButton("Edit...")
         self.btn_css_delete = QPushButton("Delete")
         css_row.addWidget(self.btn_css_edit)
         css_row.addWidget(self.btn_css_delete)
         css_row2 = QHBoxLayout()
+        css_row2.setContentsMargins(0, 0, 0, 0)
+        css_row2.setSpacing(GAP)
         css_layout.addLayout(css_row2)
         self.btn_css_folder = QPushButton("Open Folder")
         self.btn_css_reset = QPushButton("Reset")
@@ -246,7 +449,10 @@ class SettingsDialog(QDialog):
         self.tabs.addTab(css_tab, "CSS")
 
         bottom = QHBoxLayout()
+        bottom.setContentsMargins(0, 0, 0, 0)
+        bottom.setSpacing(GAP)
         layout.addLayout(bottom)
+        bottom.addStretch(1)
         self.btn_detail_close = QPushButton("Close")
         bottom.addWidget(self.btn_detail_close)
 
@@ -265,17 +471,43 @@ class SettingsDialog(QDialog):
         """Open a theme for viewing (does NOT apply it)."""
         if library.get_theme(theme_id) is None:
             return
+        if theme_id != self._detail_id:
+            self._flush_opacity()
         self._detail_id = theme_id
         self.refresh_detail()
         self.pages.setCurrentIndex(PAGE_DETAIL)
 
     def _on_apply(self) -> None:
-        actions.apply_theme(self._detail_id)
+        self._flush_opacity()
+        self._run_modal(actions.apply_theme, self._detail_id)
         self.refresh_detail()
 
     def _on_back(self) -> None:
+        self._flush_opacity()
         self.pages.setCurrentIndex(PAGE_LIBRARY)
         self.refresh_library()
+
+    def accept(self) -> None:
+        self._flush_opacity()
+        super().accept()
+
+    def closeEvent(self, event) -> None:
+        self._flush_opacity()
+        super().closeEvent(event)
+
+    def _run_modal(self, func, *args, **kwargs):
+        """Run an action with this window as the dialog parent.
+
+        Child dialogs (rename/delete/file pickers) then belong to this
+        window, so clicking underneath cannot raise it over them and focus
+        returns here when they close.
+        """
+        previous = actions._active_parent
+        actions._active_parent = self
+        try:
+            return func(*args, **kwargs)
+        finally:
+            actions._active_parent = previous
 
     # -- refresh ---------------------------------------------------------
 
@@ -292,6 +524,7 @@ class SettingsDialog(QDialog):
         self._themes = library.list_themes()
         active = library.get_active_id()
 
+        self.empty_hint.setVisible(not self._themes)
         self.theme_list.blockSignals(True)
         self.theme_list.clear()
         self.theme_list.addItem(
@@ -314,13 +547,22 @@ class SettingsDialog(QDialog):
             self.pages.setCurrentIndex(PAGE_LIBRARY)
             self.refresh_library()
             return
-        self.detail_name.setText(theme.name)
+        self._apply_detail_name(theme.name)
         is_active = theme.id == library.get_active_id()
         self.detail_status.setText("● Active" if is_active else "○ Preview")
         self.btn_apply.setEnabled(not is_active)
         self._sync_opacity_widgets(int(theme.opacity * 100))
         self._update_preview()
         self.refresh_css_list()
+
+    def _apply_detail_name(self, name: str) -> None:
+        """Show a short, elided name so the header never grows with it."""
+        self.detail_name.setToolTip(name)
+        self.detail_name.setText(
+            self.detail_name.fontMetrics().elidedText(
+                name, Qt.TextElideMode.ElideRight, NAME_MAX_W
+            )
+        )
 
     def refresh_css_list(self) -> None:
         theme = library.get_theme(self._detail_id)
@@ -345,17 +587,31 @@ class SettingsDialog(QDialog):
     # -- background tab callbacks -----------------------------------------
 
     def _on_slider_changed(self, value: int) -> None:
-        self._apply_opacity(value)
+        self._sync_opacity_widgets(value)
+        self._schedule_opacity(value)
 
     def _on_spin_changed(self, value: int) -> None:
-        self._apply_opacity(value)
-
-    def _apply_opacity(self, value: int) -> None:
-        actions.set_opacity(self._detail_id, value / 100)
         self._sync_opacity_widgets(value)
+        self._schedule_opacity(value)
+
+    def _schedule_opacity(self, value: int) -> None:
+        """Remember the value; save + redraw once the user pauses."""
+        self._pending_opacity = value
+        self._opacity_timer.start()
+
+    def _flush_opacity(self) -> None:
+        """Apply the last pending opacity value now (no-op when idle)."""
+        self._opacity_timer.stop()
+        value = self._pending_opacity
+        self._pending_opacity = None
+        if value is None or not self._detail_id:
+            return
+        actions.set_opacity(self._detail_id, value / 100)
 
     def _on_set_background(self) -> None:
-        if actions.set_theme_background(self._detail_id) is not None:
+        if self._run_modal(
+            actions.set_theme_background, self._detail_id
+        ) is not None:
             self.refresh_detail()
 
     def _sync_opacity_widgets(self, value: int) -> None:
@@ -425,7 +681,9 @@ class SettingsDialog(QDialog):
         target = self._css_target_at_row(self.css_list.currentRow())
         if not target:
             return
-        if actions.delete_css_file(self._detail_id, f"{target}.css"):
+        if self._run_modal(
+            actions.delete_css_file, self._detail_id, f"{target}.css"
+        ):
             self.refresh_css_list()
 
     def _on_css_folder(self) -> None:
@@ -435,7 +693,9 @@ class SettingsDialog(QDialog):
         target = self._css_target_at_row(self.css_list.currentRow())
         if not target:
             return
-        if actions.reset_css_file(self._detail_id, f"{target}.css"):
+        if self._run_modal(
+            actions.reset_css_file, self._detail_id, f"{target}.css"
+        ):
             self.refresh_css_list()
 
     def _update_css_reset_button(self) -> None:
@@ -453,7 +713,7 @@ class SettingsDialog(QDialog):
     # -- library page callbacks ----------------------------------------------
 
     def _on_add(self) -> None:
-        theme = actions.add_theme()
+        theme = self._run_modal(actions.add_theme)
         if theme is not None:
             self.refresh_library()
             self._open_detail(theme.id)
@@ -461,24 +721,36 @@ class SettingsDialog(QDialog):
     def _on_apply_selected(self) -> None:
         # NOTES #6: row 0 is Default — Apply here = Restore Default.
         if self.theme_list.currentRow() == 0:
-            actions.restore_default()
+            self._run_modal(actions.restore_default)
             self.refresh_library()
             return
         theme_id = self._selected_id()
         if theme_id:
-            actions.apply_theme(theme_id)
+            self._run_modal(actions.apply_theme, theme_id)
             self.refresh_library()
 
     def _on_rename(self) -> None:
         theme_id = self._selected_id()
-        if theme_id and actions.rename_theme(theme_id) is not None:
+        if not theme_id:
+            return
+        theme = library.get_theme(theme_id)
+        if theme is None:
+            return
+        editor = TextInputDialog(
+            self, "Rename Theme", "Theme name:", theme.name
+        )
+        if not editor.exec():
+            return
+        if self._run_modal(
+            actions.rename_theme_to, theme_id, editor.value()
+        ) is not None:
             self.refresh_library()
 
     def _on_duplicate(self) -> None:
         theme_id = self._selected_id()
         if not theme_id:
             return
-        clone = actions.clone_theme(theme_id)
+        clone = self._run_modal(actions.clone_theme, theme_id)
         if clone is not None:
             self.refresh_library()
             self._select_theme(clone.id)
@@ -495,19 +767,17 @@ class SettingsDialog(QDialog):
         theme_id = self._selected_id()
         if not theme_id:
             return
-        if actions.delete_theme(theme_id):
+        if self._run_modal(actions.delete_theme, theme_id):
             self.refresh_library()
 
-    def _on_restore(self) -> None:
-        actions.restore_default()
-        self.refresh_library()
-
     def _on_export(self) -> None:
-        if actions.export_theme_file(self._selected_id()) is not None:
+        if self._run_modal(
+            actions.export_theme_file, self._selected_id()
+        ) is not None:
             self.refresh_library()
 
     def _on_import(self) -> None:
-        if actions.import_theme_file() is not None:
+        if self._run_modal(actions.import_theme_file) is not None:
             self.refresh_library()
 
 

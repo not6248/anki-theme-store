@@ -7,6 +7,7 @@
 
 from pathlib import Path
 from typing import cast
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -25,12 +26,25 @@ class FakeSignal:
             cb(*args)
 
 
+class FakeSize:
+    def __init__(self, w, h):
+        self._w = w
+        self._h = h
+
+    def width(self):
+        return self._w
+
+    def height(self):
+        return self._h
+
+
 class FakeDialogBase:
     def __init__(self, parent=None):
         self.parent = parent
         self.destroyed = FakeSignal()
         self.title = ""
         self.shown = False
+        self._enabled = True
 
     def setWindowTitle(self, title):
         self.title = title
@@ -40,6 +54,27 @@ class FakeDialogBase:
 
     def resize(self, w, h):
         self.size = (w, h)
+
+    def adjustSize(self):
+        # Fake layout: fixed content height like a real compact dialog.
+        if not hasattr(self, "size") or self.size is None:
+            self.size = (440, 140)
+
+    def height(self):
+        size = getattr(self, "size", None)
+        return size[1] if size else 140
+
+    def sizeHint(self):
+        return FakeSize(640, 560)
+
+    def setFixedHeight(self, height):
+        self.fixed_height = height
+
+    def setEnabled(self, enabled):
+        self._enabled = bool(enabled)
+
+    def isEnabled(self):
+        return self._enabled
 
     def show(self):
         self.shown = True
@@ -56,6 +91,9 @@ class FakeDialogBase:
     def reject(self):
         self.accepted = False
 
+    def closeEvent(self, event):
+        self.closed = True
+
     def exec(self):
         return 1
 
@@ -63,12 +101,42 @@ class FakeDialogBase:
 class FakeLayout:
     def __init__(self, parent=None):
         self.children = []
+        self.spacings = []
+        self.stretches = []
+        self.margins = None
+        self.gap = None
 
     def addWidget(self, widget, stretch=0):
         self.children.append(widget)
 
-    def addLayout(self, layout):
+    def addLayout(self, layout, stretch=0):
         self.children.append(layout)
+
+    def addSpacing(self, size):
+        self.spacings.append(size)
+
+    def addStretch(self, stretch=1):
+        self.stretches.append(stretch)
+
+    def setFixedWidth(self, width):
+        self.fixed_width = width
+
+    def setContentsMargins(self, left, top, right, bottom):
+        self.margins = (left, top, right, bottom)
+
+    def setSpacing(self, spacing):
+        self.gap = spacing
+
+
+class FakeWidget:
+    def __init__(self, parent=None):
+        self.layout = None
+
+    def setLayout(self, layout):
+        self.layout = layout
+
+    def setFixedWidth(self, width):
+        self.fixed_width = width
 
 
 class FakeList:
@@ -97,11 +165,19 @@ class FakeList:
     def currentRow(self):
         return self._row
 
+    def setHorizontalScrollBarPolicy(self, policy):
+        self.h_scroll_policy = policy
+
 
 class FakeLabel:
     def __init__(self, text="", parent=None):
         self.text = text
         self.pixmap = None
+        self._visible = True
+        self.tooltip = None
+        self.min_width = None
+        self.max_width = None
+        self.alignment = None
 
     def setText(self, text):
         self.text = text
@@ -111,6 +187,38 @@ class FakeLabel:
 
     def setMinimumSize(self, w, h):
         self.min_size = (w, h)
+
+    def setMinimumWidth(self, width):
+        self.min_width = width
+
+    def setMaximumWidth(self, width):
+        self.max_width = width
+
+    def setAlignment(self, alignment):
+        self.alignment = alignment
+
+    def setToolTip(self, text):
+        self.tooltip = text
+
+    def text(self):
+        return self.text
+
+    def fontMetrics(self):
+        return FakeFontMetrics()
+
+    def setVisible(self, visible):
+        self._visible = bool(visible)
+
+    def isVisible(self):
+        return self._visible
+
+
+class FakeFontMetrics:
+    def elidedText(self, text, mode, width, flags=0):
+        max_chars = max(1, width // 7)
+        if len(text) <= max_chars:
+            return text
+        return text[: max_chars - 1] + "\u2026"
 
 
 class FakeSlider:
@@ -140,6 +248,60 @@ class FakeSlider:
     def blockSignals(self, block):
         self._blocked = block
         return True
+
+
+class FakeTimer:
+    def __init__(self, parent=None):
+        self.timeout = FakeSignal()
+        self.interval = 0
+        self.single_shot = False
+        self._active = False
+
+    def setSingleShot(self, single):
+        self.single_shot = bool(single)
+
+    def setInterval(self, msec):
+        self.interval = msec
+
+    def start(self):
+        self._active = True
+
+    def stop(self):
+        self._active = False
+
+    def isActive(self):
+        return self._active
+
+    def fire(self):
+        if not self._active:
+            return False
+        self._active = False
+        self.timeout.emit()
+        return True
+
+
+class FakeLineEdit:
+    def __init__(self, parent=None):
+        self._text = ""
+        self.max_length = None
+        self.selected = False
+        self.focused = False
+        self.returnPressed = FakeSignal()
+
+    def setText(self, text):
+        self._text = text[: self.max_length] if self.max_length else text
+
+    def text(self):
+        return self._text
+
+    def setMaxLength(self, length):
+        self.max_length = length
+
+    def selectAll(self):
+        self.selected = True
+
+    def setFocus(self):
+        self.focused = True
 
 
 class FakeStack:
@@ -235,6 +397,12 @@ class FakeButton:
     def isEnabled(self):
         return self._enabled
 
+    def setText(self, text):
+        self.text = text
+
+    def setMinimumHeight(self, height):
+        self.min_height = height
+
 
 class FakePixmap:
     def __init__(self, path=""):
@@ -261,10 +429,26 @@ class FakeOrientation:
     Vertical = "vertical"
 
 
+class FakeAlignment:
+    AlignLeft = 1
+    AlignTop = 2
+
+
+class FakeElide:
+    ElideRight = "right"
+
+
+class FakeScrollBarPolicy:
+    ScrollBarAlwaysOff = "off"
+
+
 class FakeQt:
     AspectRatioMode = FakeAspect
     TransformationMode = FakeTransform
     Orientation = FakeOrientation
+    AlignmentFlag = FakeAlignment
+    TextElideMode = FakeElide
+    ScrollBarPolicy = FakeScrollBarPolicy
 
 
 @pytest.fixture
@@ -280,11 +464,16 @@ def fake_qt(monkeypatch):
     stub_qt = sys.modules["aqt.qt"]
     fakes = {
         "QDialog": FakeDialogBase,
+        "QWidget": FakeWidget,
         "QVBoxLayout": FakeLayout,
         "QHBoxLayout": FakeLayout,
         "QLabel": FakeLabel,
+        "QLineEdit": FakeLineEdit,
         "QListWidget": FakeList,
         "QSlider": FakeSlider,
+        "QStyle": MagicMock(name="QStyle"),
+        "QStyleOptionSlider": MagicMock(name="QStyleOptionSlider"),
+        "QTimer": FakeTimer,
         "QSpinBox": FakeSpin,
         "QPushButton": FakeButton,
         "QStackedWidget": FakeStack,
@@ -344,7 +533,53 @@ def test_starts_on_detail_when_active(addon_mgr, fake_qt, lib_dir):
     assert dlg.opacity_slider.value() == 80
     assert cast(FakeSpin, dlg.opacity_spin).value() == 80
     assert dlg.opacity_slider.orientation() == "horizontal"
+    assert isinstance(dlg.opacity_slider, dialog.JumpSlider)
     assert cast(FakeLabel, dlg.preview).pixmap is not None
+
+
+def test_settings_window_is_not_height_locked(addon_mgr, fake_qt, lib_dir):
+    dlg, _ = _open(addon_mgr, lib_dir)
+
+    assert not hasattr(dlg, "fixed_height")  # both dimensions stay resizable
+
+
+def test_text_input_dialog_fixed_height_width_resizable(
+    addon_mgr, fake_qt, lib_dir
+):
+    from theme_store.const import MAX_NAME_LEN
+
+    editor = dialog.TextInputDialog(
+        None, "Rename Theme", "Theme name:", "X" * 120
+    )
+
+    assert editor.fixed_height == editor.height() == 140  # content height
+    assert editor.size[0] == 440  # sensible default width
+    assert not hasattr(editor, "fixed_width")
+    assert editor.edit.max_length == MAX_NAME_LEN
+    assert len(editor.edit.text()) == MAX_NAME_LEN
+
+
+def test_long_theme_name_elides_without_widening_header(
+    addon_mgr, fake_qt, lib_dir
+):
+    from theme_store import library
+    from theme_store.const import MAX_NAME_LEN
+
+    _, theme = lib_dir
+    long_name = "V" * 120
+    library.rename_theme(theme.id, long_name)
+    library.set_active_id(theme.id)
+    dlg = dialog.show_settings()
+
+    label = cast(FakeLabel, dlg.detail_name)
+    assert label.max_width == dialog.NAME_MAX_W
+    assert label.min_width == 0
+    assert label.tooltip == long_name[:MAX_NAME_LEN]  # full stored name
+    assert label.text.endswith("\u2026")
+    assert len(label.text) < MAX_NAME_LEN
+    assert cast(FakeLabel, dlg.preview).alignment == (
+        FakeQt.AlignmentFlag.AlignLeft | FakeQt.AlignmentFlag.AlignTop
+    )
 
 
 def test_starts_on_library_when_no_active(addon_mgr, fake_qt, lib_dir):
@@ -355,6 +590,32 @@ def test_starts_on_library_when_no_active(addon_mgr, fake_qt, lib_dir):
 
     assert dlg.pages.currentIndex() == 0
     assert dlg.theme_list.currentRow() == 0
+
+
+def test_empty_hint_visible_without_custom_themes(
+    addon_mgr, fake_qt, tmp_path, monkeypatch
+):
+    from theme_store import library
+
+    empty = tmp_path / "library"
+    empty.mkdir()
+    monkeypatch.setattr(library, "LIBRARY_DIR", empty)
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+
+    assert cast(FakeLabel, dlg.empty_hint).isVisible() is True
+    assert cast(FakeList, dlg.theme_list).rows == [
+        "● " + dialog.DEFAULT_LABEL
+    ]
+
+
+def test_empty_hint_hidden_with_custom_themes(addon_mgr, fake_qt, lib_dir):
+    from theme_store import library
+
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+
+    assert cast(FakeLabel, dlg.empty_hint).isVisible() is False
 
 
 def test_click_row_opens_detail_without_applying(
@@ -449,37 +710,101 @@ def test_active_theme_shows_active_status(addon_mgr, fake_qt, lib_dir):
     assert dlg.btn_apply.isEnabled() is False
 
 
-def test_slider_change_updates_opacity(addon_mgr, fake_qt, lib_dir, monkeypatch):
+def test_slider_change_updates_opacity_after_debounce(
+    addon_mgr, fake_qt, lib_dir, monkeypatch
+):
     seen = []
     monkeypatch.setattr(actions, "set_opacity", lambda tid, v: seen.append((tid, v)))
     dlg, _ = _open(addon_mgr, lib_dir)
 
     dlg.opacity_slider.setValue(50)
 
+    assert seen == []  # debounced: nothing saved mid-drag
+    assert cast(FakeSpin, dlg.opacity_spin).value() == 50  # UI still synced
+    timer = cast(FakeTimer, dlg._opacity_timer)
+    assert timer.single_shot is True
+    assert timer.interval == dialog.OPACITY_DEBOUNCE_MS
+
+    timer.fire()
+
     assert seen == [(dlg._detail_id, 0.5)]
-    assert cast(FakeSpin, dlg.opacity_spin).value() == 50  # synced
 
 
-def test_spin_change_updates_opacity(addon_mgr, fake_qt, lib_dir, monkeypatch):
+def test_spin_change_updates_opacity_after_debounce(
+    addon_mgr, fake_qt, lib_dir, monkeypatch
+):
     seen = []
     monkeypatch.setattr(actions, "set_opacity", lambda tid, v: seen.append((tid, v)))
     dlg, _ = _open(addon_mgr, lib_dir)
 
     dlg.opacity_spin.setValue(25)
 
-    assert seen == [(dlg._detail_id, 0.25)]
+    assert seen == []
     assert dlg.opacity_slider.value() == 25  # synced
+    cast(FakeTimer, dlg._opacity_timer).fire()
+    assert seen == [(dlg._detail_id, 0.25)]
 
 
-def test_restore_button(addon_mgr, fake_qt, lib_dir, monkeypatch):
+def test_opacity_debounce_keeps_only_last_value(
+    addon_mgr, fake_qt, lib_dir, monkeypatch
+):
+    seen = []
+    monkeypatch.setattr(actions, "set_opacity", lambda tid, v: seen.append((tid, v)))
+    dlg, _ = _open(addon_mgr, lib_dir)
+
+    dlg.opacity_slider.setValue(40)
+    dlg.opacity_slider.setValue(60)
+    cast(FakeTimer, dlg._opacity_timer).fire()
+
+    assert seen == [(dlg._detail_id, 0.6)]
+
+
+def test_close_flushes_pending_opacity(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    seen = []
+    monkeypatch.setattr(actions, "set_opacity", lambda tid, v: seen.append((tid, v)))
+    dlg, _ = _open(addon_mgr, lib_dir)
+
+    dlg.opacity_slider.setValue(30)
+    assert seen == []
+
+    dlg.btn_detail_close.clicked.emit()  # accept()
+
+    assert seen == [(dlg._detail_id, 0.3)]
+    assert dlg.accepted is True
+
+
+def test_back_flushes_pending_opacity(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    seen = []
+    monkeypatch.setattr(actions, "set_opacity", lambda tid, v: seen.append((tid, v)))
+    dlg, _ = _open(addon_mgr, lib_dir)
+
+    dlg.opacity_slider.setValue(30)
+    dlg.btn_back.clicked.emit()
+
+    assert seen == [(dlg._detail_id, 0.3)]
+
+
+def test_restore_default_via_primary_button(addon_mgr, fake_qt, lib_dir, monkeypatch):
     called = []
     monkeypatch.setattr(actions, "restore_default", lambda: called.append(True))
     dlg, _ = _open(addon_mgr, lib_dir)
     dlg.pages.setCurrentIndex(0)
+    dlg.theme_list.setCurrentRow(0)
 
-    dlg.btn_restore.clicked.emit()
+    assert dlg.btn_apply_list.text == "Restore Default"
+    dlg.btn_apply_list.clicked.emit()
 
     assert called == [True]
+
+
+def test_primary_button_label_follows_selection(addon_mgr, fake_qt, lib_dir):
+    dlg, _ = _open(addon_mgr, lib_dir)
+    dlg.pages.setCurrentIndex(0)
+    dlg.theme_list.setCurrentRow(0)
+    assert dlg.btn_apply_list.text == "Restore Default"
+
+    dlg.theme_list.setCurrentRow(1)
+    assert dlg.btn_apply_list.text == "Apply Theme"
 
 
 def test_add_button(addon_mgr, fake_qt, lib_dir, monkeypatch):
@@ -592,7 +917,20 @@ def test_apply_on_default_row_disabled_when_already_default(
 def test_rename_button_updates_name(addon_mgr, fake_qt, lib_dir, monkeypatch):
     from theme_store import library
 
-    monkeypatch.setattr(actions, "getText", lambda *a, **k: ("Renamed", 1))
+    created = {}
+
+    class FakeNameDialog:
+        def __init__(self, parent, title, label, initial="", max_length=60):
+            created["parent"] = parent
+            created["initial"] = initial
+
+        def exec(self):
+            return 1
+
+        def value(self):
+            return "Renamed"
+
+    monkeypatch.setattr(dialog, "TextInputDialog", FakeNameDialog)
     monkeypatch.setattr(actions, "redraw", lambda: None)
     library.set_active_id("")
     dlg = dialog.show_settings()
@@ -601,9 +939,37 @@ def test_rename_button_updates_name(addon_mgr, fake_qt, lib_dir, monkeypatch):
 
     dlg.btn_rename.clicked.emit()
 
+    assert created["parent"] is dlg  # owned by the settings window
+    assert created["initial"] == "B"
     renamed = library.get_theme(dlg._themes[0].id)
     assert renamed is not None and renamed.name == "Renamed"
     assert cast(FakeList, dlg.theme_list).rows[1] == "Renamed"
+
+
+def test_rename_dialog_cancel_keeps_name(
+    addon_mgr, fake_qt, lib_dir, monkeypatch
+):
+    from theme_store import library
+
+    class CancelNameDialog:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def exec(self):
+            return 0
+
+        def value(self):
+            return "Should not save"
+
+    monkeypatch.setattr(dialog, "TextInputDialog", CancelNameDialog)
+    library.set_active_id("")
+    dlg = dialog.show_settings()
+    dlg.theme_list.setCurrentRow(1)
+
+    dlg.btn_rename.clicked.emit()
+
+    unchanged = library.get_theme(dlg._themes[0].id)
+    assert unchanged is not None and unchanged.name == "B"
 
 
 def test_duplicate_button_creates_and_selects_clone(
@@ -707,6 +1073,25 @@ def test_delete_button_disabled_without_active(addon_mgr, fake_qt, lib_dir):
     dlg.refresh_library()
 
     assert dlg.btn_delete.isEnabled() is True
+
+
+def test_actions_parent_dialogs_to_settings_window(
+    addon_mgr, fake_qt, lib_dir, monkeypatch
+):
+    dlg, _ = _open(addon_mgr, lib_dir)
+    dlg.pages.setCurrentIndex(0)
+    dlg.theme_list.setCurrentRow(1)
+    seen = []
+
+    def fake_delete(_theme_id):
+        seen.append(actions._active_parent)
+        return False
+
+    monkeypatch.setattr(actions, "delete_theme", fake_delete)
+    dlg.btn_delete.clicked.emit()
+
+    assert seen == [dlg]
+    assert actions._active_parent is None  # restored afterwards
 
 
 def test_delete_button_confirmed_removes_file(

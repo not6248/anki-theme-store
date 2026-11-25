@@ -375,6 +375,44 @@ def test_delete_theme_unknown_id_is_silent(addon_mgr, lib_dir, monkeypatch):
     assert noticed == []  # nothing to confirm, nothing to report
 
 
+def test_delete_confirmation_shortens_long_name(addon_mgr, lib_dir, monkeypatch):
+    from theme_store import library
+
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    # Simulate a theme stored by an older/newer version with a long name.
+    theme.name = "X" * 120
+    library.save_theme(theme)
+    asked = []
+    monkeypatch.setattr(
+        actions, "askUser", lambda msg, **k: asked.append(msg) or False
+    )
+
+    assert actions.delete_theme(theme.id) is False
+
+    assert len(asked) == 1
+    assert "\u2026" in asked[0]
+    assert "X" * 100 not in asked[0]
+
+
+def test_rename_prompt_default_is_capped(addon_mgr, lib_dir, monkeypatch):
+    from theme_store import library
+    from theme_store.const import MAX_NAME_LEN
+
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    theme.name = "Y" * 120
+    library.save_theme(theme)
+    seen = {}
+
+    def fake_get_text(*args, **kwargs):
+        seen["default"] = kwargs.get("default")
+        return ("", 0)
+
+    monkeypatch.setattr(actions, "getText", fake_get_text)
+
+    assert actions.rename_theme(theme.id) is None
+    assert seen["default"] == "Y" * MAX_NAME_LEN
+
+
 def test_open_theme_folder_opens_library(addon_mgr, lib_dir, monkeypatch):
     opened = []
     monkeypatch.setattr(actions, "openFolder", lambda p: opened.append(p))
@@ -531,6 +569,31 @@ def test_rename_theme_cancel_or_blank(addon_mgr, lib_dir, monkeypatch):
     assert actions.rename_theme("ghost") is None
     unchanged = library.get_theme(theme.id)
     assert unchanged is not None and unchanged.name == "A"  # unchanged
+
+
+def test_rename_theme_to_saves_without_prompt(addon_mgr, lib_dir, monkeypatch):
+    from theme_store import library
+
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    renamed = actions.rename_theme_to(theme.id, "  New Name  ")
+
+    assert renamed is not None and renamed.name == "New Name"
+    stored = library.get_theme(theme.id)
+    assert stored is not None and stored.name == "New Name"
+    assert redrawn == [True]
+
+
+def test_rename_theme_to_rejects_blank(addon_mgr, lib_dir, monkeypatch):
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    noticed = []
+    monkeypatch.setattr(actions, "showInfo", lambda msg, **k: noticed.append(msg))
+
+    assert actions.rename_theme_to(theme.id, "   ") is None
+    assert len(noticed) == 1
+    assert actions.rename_theme_to("ghost", "X") is None
 
 
 def test_clone_theme_notifies(addon_mgr, lib_dir, monkeypatch):

@@ -263,7 +263,7 @@ def _import_entry(
 
     theme = library.Theme(
         id=wanted_id,
-        name=str(data.get("name") or wanted_id),
+        name=library.clean_name(str(data.get("name") or wanted_id)),
         dir=folder,
         assets=assets,
         settings=settings,

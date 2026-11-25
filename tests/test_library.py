@@ -266,6 +266,18 @@ def test_rename_theme_changes_display_name_only(lib_dir, tmp_path, addon_mgr):
     assert library.rename_theme("ghost", "X") is None
 
 
+def test_theme_names_are_capped(lib_dir, addon_mgr):
+    from theme_store.const import MAX_NAME_LEN
+
+    theme = library.create_theme("T" * 100)
+    assert len(theme.name) == MAX_NAME_LEN
+
+    renamed = library.rename_theme(theme.id, "R" * 100)
+    assert renamed is not None
+    assert len(renamed.name) == MAX_NAME_LEN
+    assert renamed.name == "R" * MAX_NAME_LEN
+
+
 def test_clone_theme_copies_package(lib_dir, tmp_path, addon_mgr):
     theme = library.create_theme_from_image(_make_src(tmp_path, "Sunset.jpg", b"img"))
     library.add_css_file(theme.id, "reviewer")
@@ -304,3 +316,13 @@ def test_clone_theme_never_overwrites(lib_dir, tmp_path, addon_mgr):
 
 def test_clone_theme_unknown_returns_none(lib_dir, addon_mgr):
     assert library.clone_theme("ghost") is None
+
+
+def test_clone_name_respects_length_cap(lib_dir, addon_mgr):
+    from theme_store.const import MAX_NAME_LEN
+
+    theme = library.create_theme("N" * MAX_NAME_LEN)
+    clone = library.clone_theme(theme.id)
+
+    assert clone is not None
+    assert len(clone.name) <= MAX_NAME_LEN
