@@ -85,6 +85,7 @@ def build_gear_css() -> str:
     img.gears {{
         content: url("{url}") !important;
         filter: none !important;
+        opacity: 1 !important;
     }}
     """
 

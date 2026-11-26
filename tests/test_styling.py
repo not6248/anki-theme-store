@@ -149,6 +149,8 @@ def test_gear_css_overrides_gears_class(monkeypatch, lib_dir, tmp_path):
     assert f'content: url("{url}")' in css
     # Anki inverts .gears in night mode — reset it so the file shows as-is.
     assert "filter: none" in css
+    # Anki dims every .gears to opacity .5 — custom icon stays full bright.
+    assert "opacity: 1" in css
 
     class FakeWeb:
         css = []
