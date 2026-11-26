@@ -129,6 +129,34 @@ def test_inject_css_skips_background_on_toolbars(monkeypatch, lib_dir, tmp_path)
     assert "body::before" in web2.head  # main view keeps it
 
 
+def _toolbar_page(css_name):
+    web = FakeWebContent()
+    web.css = [f"css/{css_name}"]
+    return web
+
+
+def test_inject_css_detects_toolbars_by_stylesheet(monkeypatch, lib_dir, tmp_path):
+    """Real Anki toolbar pages load toolbar.css / toolbar-bottom.css."""
+    theme = _theme(lib_dir, tmp_path)
+    _setup(monkeypatch, theme)
+    assert theme.background_areas == "main"
+
+    # No context object at all — the stylesheet alone must be enough.
+    for css_name in ("toolbar.css", "toolbar-bottom.css"):
+        web = _toolbar_page(css_name)
+        styling.inject_css(web, None)
+        assert "body::before" not in web.head, css_name
+
+    web = _toolbar_page("deckbrowser.css")
+    styling.inject_css(web, None)
+    assert "body::before" in web.head
+
+    theme.settings["background_areas"] = "all"
+    web = _toolbar_page("toolbar.css")
+    styling.inject_css(web, None)
+    assert "body::before" in web.head
+
+
 def test_inject_css_appends_style(monkeypatch, lib_dir, tmp_path):
     _setup(monkeypatch, _theme(lib_dir, tmp_path))
     web = FakeWebContent()

@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Images: `Show on` เลือก `All areas` (ทั้ง 3 จอ บน/กลาง/ล่าง) หรือ `Main area only` (แค่จอกลาง toolbar เรียบ) — แก้แถบยืดบนล่างเพราะแต่ละ webview คำนวณ cover ของตัวเอง; default กลางอย่างเดียว ต่อ theme (`background_areas`)
+- Images: `Show on` จับ toolbar จากชื่อ stylesheet จริงของ Anki (`toolbar.css`/`toolbar-bottom.css`) ไม่ใช่แค่ context object
 - Images: ปรับ Blur พื้นหลัง (`filter: blur()` 0–20px, slider+spin แบบเดียวกับ Opacity บันทึกหลังหยุด 250ms) + เลือก Fit `cover`/`contain`/`fill` (dropdown `background-size`); เก็บใน theme.json ต่อ theme (`blur`, `background_fit`) ค่าไม่รู้จักย้อนกลับเป็น default
 - Refactor (no behavior change): image-slot sections (Background/Gear) share one builder + slot dispatch — Cover plugs in the same way; both footers share one builder
 - Library: `Open Folder` เปิดโฟลเดอร์ของ theme ที่เลือก (แถว `Default` เปิดโฟลเดอร์ library เหมือนเดิม)

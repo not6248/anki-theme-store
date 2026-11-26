@@ -16,12 +16,26 @@ def _addon_file_url(theme_id: str, rel: str) -> str:
 # Top/bottom toolbar webviews render their own copy of the background,
 # which looks like detached bands (cover is computed per webview).
 # "main" area themes skip these so only the content view shows the image.
+# Detected by webview class (when Anki passes it) and by the toolbar
+# stylesheets (ground truth from Anki's own toolbar.draw calls).
 _TOOLBAR_CONTEXTS = frozenset({"aqt.toolbar.Toolbar", "aqt.toolbar.BottomBar"})
+_TOOLBAR_CSS = frozenset({"toolbar.css", "toolbar-bottom.css"})
 
 
 def _is_toolbar_context(context) -> bool:
     cls = type(context)
     return f"{cls.__module__}.{cls.__name__}" in _TOOLBAR_CONTEXTS
+
+
+def _is_toolbar_page(web_content, context) -> bool:
+    if _is_toolbar_context(context):
+        return True
+    try:
+        css = getattr(web_content, "css", None) or []
+        names = {str(path).split("/")[-1] for path in css}
+    except Exception:
+        return False
+    return not _TOOLBAR_CSS.isdisjoint(names)
 
 
 def build_css(theme=None, context=None) -> str:
@@ -31,9 +45,9 @@ def build_css(theme=None, context=None) -> str:
         return ""
     if not theme.background_enabled:
         return ""
-
     if theme.background_areas == "main" and _is_toolbar_context(context):
         return ""
+
     url = _addon_file_url(theme.id, theme.background_rel)
     size = FIT_CSS_SIZE.get(theme.background_fit, "cover")
     return f"""
@@ -112,7 +126,9 @@ def inject_css(web_content, context) -> None:
         return
     for url in css_urls(theme, web_content):
         web_content.css.append(url)
-    if theme.background_areas == "main" and _is_toolbar_context(context):
+    if theme.background_areas == "main" and _is_toolbar_page(
+        web_content, context
+    ):
         return
     css = build_css(theme, context)
     if css:
