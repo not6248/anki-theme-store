@@ -227,26 +227,57 @@ class AboutDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("About Theme Store")
         layout = QVBoxLayout()
-        layout.setContentsMargins(PAD, PAD, PAD, PAD)
+        layout.setContentsMargins(PAD * 2, PAD * 2, PAD * 2, PAD)
         layout.setSpacing(GAP)
         self.setLayout(layout)
 
-        self.header = QLabel(f"<b>Theme Store v{addon_version()}</b>")
+        self.icon_label = QLabel()
+        try:
+            logo = QPixmap(str(KOFI_SYMBOL))
+            if not logo.isNull():
+                self.icon_label.setPixmap(
+                    logo.scaled(
+                        64,
+                        64,
+                        Qt.AspectRatioMode.KeepAspectRatio,
+                        Qt.TransformationMode.SmoothTransformation,
+                    )
+                )
+        except Exception:
+            pass
+        self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.icon_label)
+
+        self.header = QLabel('<b><font size="+2">Theme Store</font></b>')
+        self.header.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.header)
+
+        self.version_label = QLabel(f"v{addon_version()}")
+        self.version_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.version_label)
 
         self.desc = QLabel("Background theme manager for Anki.")
         self.desc.setWordWrap(True)
+        self.desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.desc)
 
         # Same look as the footer Support button (shared factory).
+        support_row = QHBoxLayout()
+        support_row.setContentsMargins(0, 0, 0, 0)
+        support_row.setSpacing(0)
+        support_row.addStretch(1)
         self.btn_support_inner = _support_button()
         self.btn_support_inner.clicked.connect(self._open_support)
-        layout.addWidget(self.btn_support_inner)
+        support_row.addWidget(self.btn_support_inner)
+        support_row.addStretch(1)
+        layout.addLayout(support_row)
 
         self.credits = QLabel("Made by not6248 · MIT")
+        self.credits.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.credits)
 
         self.repo = QLabel(f'<a href="{REPO_URL}">GitHub repository</a>')
+        self.repo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.repo.setOpenExternalLinks(True)
         layout.addWidget(self.repo)
 

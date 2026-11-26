@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- About: จัดกลางสไตล์ About box มาตรฐาน (ไอคอน 64px + ชื่อใหญ่ + เวอร์ชัน + คำอธิบาย + ปุ่ม Support + เครดิต + ลิงก์ repo) อ่านสวยทั้งจอแคบ/กว้าง
 - Library: กด `F2` เปิดหน้าต่าง Rename ของ theme ที่เลือก (เหมือนปุ่ม `Rename...`)
 - Library: `Duplicate...` เติม `...` ให้ครบตาม convention (ปุ่มที่เปิด dialog ต่อต้องมี …)
 - Library: `Add Theme...` ย้ายลงไปอยู่เหนือ `Import...`

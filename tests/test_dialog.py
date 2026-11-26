@@ -633,6 +633,7 @@ class FakeOrientation:
 class FakeAlignment:
     AlignLeft = 1
     AlignTop = 2
+    AlignCenter = 3
 
 
 class FakeElide:
@@ -2216,7 +2217,8 @@ def test_about_dialog_content(addon_mgr, fake_qt):
     about = dialog_mod.AboutDialog(parent=None)
 
     assert about.title == "About Theme Store"
-    assert bundle_mod.addon_version() in about.header.text
+    assert "Theme Store" in about.header.text
+    assert bundle_mod.addon_version() in about.version_label.text
     assert "not6248" in about.credits.text
     assert const_mod.REPO_URL in about.repo.text
 
