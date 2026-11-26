@@ -9,6 +9,8 @@ from __future__ import annotations
 from aqt import mw
 from aqt.qt import (
     QCheckBox,
+    QColor,
+    QDesktopServices,
     QDialog,
     QHBoxLayout,
     QIcon,
@@ -25,16 +27,18 @@ from aqt.qt import (
     QStyleOptionSlider,
     QTabWidget,
     QTimer,
+    QUrl,
     QVBoxLayout,
     QWidget,
     QPainter,
     QPixmap,
     Qt,
 )
+from aqt.utils import showInfo
 
 from . import actions, library
 from .bundle import addon_version
-from .const import MAX_NAME_LEN
+from .const import KOFI_SYMBOL, MAX_NAME_LEN, REPO_URL, SUPPORT_URL
 from .library import CSS_TARGETS, Theme
 
 TITLE = "Theme Store Settings"
@@ -208,6 +212,104 @@ class TextInputDialog(QDialog):
 
     def value(self) -> str:
         return self.edit.text()
+
+
+class AboutDialog(QDialog):
+    """Small About box: version + support + credits (NOTES #5).
+
+    Reached from the About / Support buttons in either page footer —
+    one quiet line of text until opened.
+    """
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("About Theme Store")
+        layout = QVBoxLayout()
+        layout.setContentsMargins(PAD, PAD, PAD, PAD)
+        layout.setSpacing(GAP)
+        self.setLayout(layout)
+
+        self.header = QLabel(f"<b>Theme Store v{addon_version()}</b>")
+        layout.addWidget(self.header)
+
+        self.desc = QLabel("Background theme manager for Anki.")
+        self.desc.setWordWrap(True)
+        layout.addWidget(self.desc)
+
+        # Same look as the footer Support button (shared factory).
+        self.btn_support_inner = _support_button()
+        self.btn_support_inner.clicked.connect(self._open_support)
+        layout.addWidget(self.btn_support_inner)
+
+        self.credits = QLabel("Made by not6248 · MIT")
+        layout.addWidget(self.credits)
+
+        self.repo = QLabel(f'<a href="{REPO_URL}">GitHub repository</a>')
+        self.repo.setOpenExternalLinks(True)
+        layout.addWidget(self.repo)
+
+        buttons = QHBoxLayout()
+        buttons.setContentsMargins(0, 0, 0, 0)
+        buttons.setSpacing(GAP)
+        layout.addLayout(buttons)
+        buttons.addStretch(1)
+        self.btn_close = QPushButton("Close")
+        self.btn_close.setMinimumHeight(BUTTON_H)
+        buttons.addWidget(self.btn_close)
+        self.btn_close.clicked.connect(self.accept)
+
+    def _open_support(self) -> None:
+        if SUPPORT_URL:
+            QDesktopServices.openUrl(QUrl(SUPPORT_URL))
+        else:
+            showInfo("Donate link coming soon.", parent=self)
+
+
+SUPPORT_BUTTON_STYLE = "QPushButton { color: palette(link); border: none; }"
+SUPPORT_ICON_PX = 16
+
+
+def _coffee_icon() -> QIcon:
+    """Fallback cup glyph (drawn in code) when the bundled symbol is missing."""
+    px = SUPPORT_ICON_PX
+    canvas = QPixmap(px, px)
+    canvas.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(canvas)
+    try:
+        painter.setPen(Qt.PenStyle.NoPen)
+        # Saucer.
+        painter.setBrush(QColor("#8a5a2b"))
+        painter.drawRoundedRect(1, px - 4, px - 2, 3, 1, 1)
+        # Cup body.
+        painter.setBrush(QColor("#c98f4e"))
+        painter.drawRoundedRect(3, 5, px - 8, px - 9, 2, 2)
+        # Coffee surface.
+        painter.setBrush(QColor("#5a3a1e"))
+        painter.drawRoundedRect(4, 6, px - 10, 3, 1, 1)
+        # Handle.
+        painter.setBrush(QColor("#c98f4e"))
+        painter.drawRoundedRect(px - 5, 7, 3, 5, 1, 1)
+    finally:
+        painter.end()
+    return QIcon(canvas)
+
+
+def _support_icon() -> QIcon:
+    """Official Ko-fi cup symbol, drawn fallback when the file is missing."""
+    icon = QIcon(str(KOFI_SYMBOL))
+    if icon.isNull():
+        return _coffee_icon()
+    return icon
+
+
+def _support_button() -> QPushButton:
+    """One shared Support look: footer buttons + the About dialog inner one."""
+    button = QPushButton("Support")
+    button.setFlat(True)
+    button.setIcon(_support_icon())
+    button.setCursor(Qt.CursorShape.PointingHandCursor)
+    button.setStyleSheet(SUPPORT_BUTTON_STYLE)
+    return button
 
 
 def _square_thumb(pixmap: QPixmap, size: int) -> QPixmap:
@@ -390,11 +492,17 @@ class SettingsDialog(QDialog):
         bottom.setContentsMargins(0, 0, 0, 0)
         bottom.setSpacing(GAP)
         layout.addLayout(bottom)
-        self.version_label = QLabel(f"v{addon_version()}")
-        bottom.addWidget(self.version_label)
+        # Footer holds entry points only; the version lives in About.
+        self.btn_about = QPushButton("About")
+        bottom.addWidget(self.btn_about)
+        self.btn_support = _support_button()
+        bottom.addWidget(self.btn_support)
         bottom.addStretch(1)
         self.btn_close = QPushButton("Close")
         bottom.addWidget(self.btn_close)
+
+        self.btn_about.clicked.connect(self._show_about)
+        self.btn_support.clicked.connect(self._show_about)
 
         self.btn_add.clicked.connect(self._on_add)
         self.btn_customize.clicked.connect(self._on_customize)
@@ -481,11 +589,16 @@ class SettingsDialog(QDialog):
         bottom.setContentsMargins(0, 0, 0, 0)
         bottom.setSpacing(GAP)
         layout.addLayout(bottom)
-        self.version_label_detail = QLabel(f"v{addon_version()}")
-        bottom.addWidget(self.version_label_detail)
+        self.btn_about_detail = QPushButton("About")
+        bottom.addWidget(self.btn_about_detail)
+        self.btn_support_detail = _support_button()
+        bottom.addWidget(self.btn_support_detail)
         bottom.addStretch(1)
         self.btn_detail_close = QPushButton("Close")
         bottom.addWidget(self.btn_detail_close)
+
+        self.btn_about_detail.clicked.connect(self._show_about)
+        self.btn_support_detail.clicked.connect(self._show_about)
 
         self.opacity_slider.valueChanged.connect(self._on_slider_changed)
         self.opacity_spin.valueChanged.connect(self._on_spin_changed)
@@ -604,6 +717,9 @@ class SettingsDialog(QDialog):
         # Stay on the theme we just came from, not the active one.
         if detail_id and library.get_theme(detail_id) is not None:
             self._select_theme(detail_id)
+
+    def _show_about(self) -> None:
+        AboutDialog(self).exec()
 
     def accept(self) -> None:
         self._flush_opacity()

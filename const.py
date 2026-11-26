@@ -29,3 +29,11 @@ LARGE_IMAGE_WARN_BYTES = 15 * 1024 * 1024
 
 # Regex handed to setWebExports so Anki serves installed theme files.
 WEB_EXPORTS_PATTERN = r"user_files/library/.*"
+
+# About dialog (NOTES #5): links shown there.
+REPO_URL = "https://github.com/not6248/anki-theme-store"
+SUPPORT_URL = "https://ko-fi.com/A8T22BBACQ"
+
+# Bundled artwork (shipped with the add-on, not user data).
+ICONS_DIR = ADDON_DIR / "icons"
+KOFI_SYMBOL = ICONS_DIR / "kofi_symbol.png"

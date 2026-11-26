@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- About: footer ทั้งสองหน้ามีปุ่ม `About` + `Support` (ไอคอนถ้วย Ko-fi official) เปิดกล่อง About; ปุ่ม Support เปิด https://ko-fi.com/A8T22BBACQ ในเบราว์เซอร์; ไม่ผูก donate กับฟีเจอร์
 - CSS editor: กด `Edit...` แล้วกด `Cancel` จะไม่สร้างไฟล์ `.css` ทิ้งไว้แล้ว (สร้างไฟล์และขึ้น `✓` เฉพาะตอนกด `Save` และวาดหน้าจอใหม่ทันที)
 - ถังขยะ `.trash/` ล้างของเกิน 30 วันอัตโนมัติตอนเปิด Anki (และประทับเวลา `mtime` ตอนลบจริง ทำให้ธีมเก่าที่เพิ่งลบไม่ถูกล้างทันที)
 - Import & Load: ตรวจชนิดข้อมูลของทุก slot (`background`, `gear`, `cover`, `css`) อย่างเข้มงวดทั้งตอน import และตอนโหลด `theme.json`

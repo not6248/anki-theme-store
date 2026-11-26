@@ -2,6 +2,8 @@
 
 > **English** | [ภาษาไทย](README.th.md)
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/A8T22BBACQ)
+
 Background theme manager for Anki — pick a background image from the menu, add your own, and restore the default in one click.
 
 > Images live in `user_files/library/<theme-id>/bg/`, one theme per folder. Never touches your cards' CSS. Remove the add-on and everything is back to normal.
@@ -112,3 +114,7 @@ If you use a newer Anki API that isn't in the stubs yet, add it to the `.pyi` fi
 ## License
 
 MIT — see [LICENSE](LICENSE)
+
+## Support
+
+The footer of any page has `About` and `Support` (Ko-fi cup icon) buttons opening the About box (version, Support button linking to https://ko-fi.com/A8T22BBACQ, credits). Donations are never tied to features.

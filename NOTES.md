@@ -33,8 +33,10 @@
 - `created_by` = ลายเซ็นว่า theme/bundle นี้มาจาก addon เวอร์ชันไหน — export เขียนทั้งหัว manifest ใหญ่และราย theme (`theme.created_by or theme-store <ปัจจุบัน>`), import เก็บค่าต่อลง theme.json
 - theme.json มี `version` ของตัว theme เอง (default `1.0`) — import เจอ id ซ้ำแต่เนื้อต่าง + เวอร์ชันใหม่กว่า จะเตือนแล้วลงเป็นก๊อปแยก (ไม่เคยทับของเดิม)
 
-## 5. ช่องทาง donate (แบบ AnKing) [P4 - ท้ายสุด]
-- ส่วน "Support" ใน dialog + README: ปุ่ม/ลิงก์ donate, เครดิตคนทำ
+## 5. ช่องทาง donate (แบบ AnKing) [P4 - ทำแล้ว]
+- footer ทั้งสองหน้า: ปุ่ม `About` + ปุ่ม `Support` (ไอคอนถ้วยกาแฟวาดในโค้ด `_coffee_icon`, ไม่มีไฟล์รูป) — สองปุ่มเปิด `AboutDialog` (modal), เลขเวอร์ชันอยู่ใน About อย่างเดียว
+- About มี: ชื่อ + เวอร์ชัน, ปุ่ม `☕ Support` ตัวเดียวกับ footer (factory `_support_button` + style `SUPPORT_BUTTON_STYLE` อันเดียวกัน), เครดิต `not6248 · MIT`, ลิงก์ GitHub (`const.REPO_URL`)
+- `const.SUPPORT_URL = https://ko-fi.com/A8T22BBACQ` — ปุ่ม Support นอก/ในเปิดเบราว์เซอร์ผ่าน `QDesktopServices`; ไอคอนถ้วย official (`icons/kofi_symbol.png`, fallback วาดในโค้ด `_coffee_icon`); README สองภาษาติด badge Ko-fi แล้ว
 - อย่าผูกกับฟีเจอร์ (donate แล้วได้อะไรเพิ่ม = อย่าทำ)
 
 ## 6. แถว Default ต้องกด Apply ได้ [P0 - ทำแล้ว]

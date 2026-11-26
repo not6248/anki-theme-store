@@ -143,6 +143,9 @@ class FakeIcon:
     def __init__(self, pixmap=None):
         self.pixmap = pixmap
 
+    def isNull(self):
+        return self.pixmap is None
+
 
 class FakeItem:
     def __init__(self, text=""):
@@ -235,6 +238,12 @@ class FakeLabel:
 
     def setToolTip(self, text):
         self.tooltip = text
+
+    def setWordWrap(self, wrap):
+        self.word_wrap = bool(wrap)
+
+    def setOpenExternalLinks(self, open_links):
+        self.open_links = bool(open_links)
 
     def text(self):
         return self.text
@@ -460,6 +469,18 @@ class FakeButton:
     def setMinimumHeight(self, height):
         self.min_height = height
 
+    def setFlat(self, flat):
+        self.flat = bool(flat)
+
+    def setCursor(self, cursor):
+        self.cursor = cursor
+
+    def setIcon(self, icon):
+        self.icon = icon
+
+    def setStyleSheet(self, style):
+        self.style_sheet = style
+
 
 class FakePixmap:
     def __init__(self, path="", w=None, h=None):
@@ -583,11 +604,18 @@ class FakeGlobalColor:
     transparent = "transparent"
 
 
+class FakeCursorShape:
+    PointingHandCursor = "pointing_hand"
+
+
 class FakeQt:
     AspectRatioMode = FakeAspect
     TransformationMode = FakeTransform
     Orientation = FakeOrientation
     AlignmentFlag = FakeAlignment
+    CursorShape = FakeCursorShape
+    PenStyle = FakePenStyle
+    GlobalColor = FakeGlobalColor
     TextElideMode = FakeElide
     ScrollBarPolicy = FakeScrollBarPolicy
     PenStyle = FakePenStyle
@@ -1996,11 +2024,97 @@ def test_square_thumb_center_crops(fake_qt):
     assert (thumb2.width(), thumb2.height()) == (48, 48)
 
 
-def test_footer_shows_version_only(addon_mgr, fake_qt, lib_dir):
-    from theme_store import bundle as bundle_mod
-
+def test_footer_has_about_and_support_buttons(addon_mgr, fake_qt, lib_dir):
     dlg, _ = _open(addon_mgr, lib_dir)
 
-    expected = f"v{bundle_mod.addon_version()}"
-    assert cast(FakeLabel, dlg.version_label).text == expected
-    assert cast(FakeLabel, dlg.version_label_detail).text == expected
+    # No version text in the footer — it lives in the About dialog.
+    assert not hasattr(dlg, "version_label")
+    assert not hasattr(dlg, "version_label_detail")
+    assert cast(FakeButton, dlg.btn_about).text == "About"
+    assert cast(FakeButton, dlg.btn_about_detail).text == "About"
+    assert cast(FakeButton, dlg.btn_support).text == "Support"
+    assert cast(FakeButton, dlg.btn_support_detail).text == "Support"
+
+
+def test_support_buttons_open_about(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    import theme_store.dialog as dialog_mod
+
+    opened = []
+
+    class FakeAbout:
+        def __init__(self, parent=None):
+            self.parent = parent
+
+        def exec(self):
+            opened.append(self.parent)
+            return 1
+
+    monkeypatch.setattr(dialog_mod, "AboutDialog", FakeAbout)
+    dlg, _ = _open(addon_mgr, lib_dir)
+
+    dlg.btn_about.clicked.emit()
+    dlg.btn_support.clicked.emit()
+    dlg.btn_about_detail.clicked.emit()
+    dlg.btn_support_detail.clicked.emit()
+
+    assert opened == [dlg, dlg, dlg, dlg]
+
+
+def test_about_dialog_content(addon_mgr, fake_qt):
+    import theme_store.dialog as dialog_mod
+    from theme_store import bundle as bundle_mod
+    from theme_store import const as const_mod
+
+    about = dialog_mod.AboutDialog(parent=None)
+
+    assert about.title == "About Theme Store"
+    assert bundle_mod.addon_version() in about.header.text
+    assert "not6248" in about.credits.text
+    assert const_mod.REPO_URL in about.repo.text
+
+
+def test_about_inner_support_shares_outer_style(addon_mgr, fake_qt, lib_dir):
+    import theme_store.dialog as dialog_mod
+
+    dlg, _ = _open(addon_mgr, lib_dir)
+    about = dialog_mod.AboutDialog(parent=dlg)
+
+    outer = cast(FakeButton, dlg.btn_support)
+    inner = cast(FakeButton, about.btn_support_inner)
+    assert inner.text == outer.text == "Support"
+    assert inner.style_sheet == outer.style_sheet
+    assert inner.style_sheet == dialog_mod.SUPPORT_BUTTON_STYLE
+    # Real coffee-cup glyph on both (drawn in code, no asset file).
+    assert outer.icon is not None and outer.icon.pixmap is not None
+    assert inner.icon is not None and inner.icon.pixmap is not None
+
+
+def test_about_inner_support_without_url_shows_info(addon_mgr, fake_qt, monkeypatch):
+    import theme_store.dialog as dialog_mod
+
+    monkeypatch.setattr(dialog_mod, "SUPPORT_URL", "")
+    noticed = []
+    monkeypatch.setattr(
+        dialog_mod, "showInfo", lambda msg, parent=None: noticed.append(msg)
+    )
+    about = dialog_mod.AboutDialog(parent=None)
+
+    about.btn_support_inner.clicked.emit()
+
+    assert noticed == ["Donate link coming soon."]
+
+
+def test_about_inner_support_with_url_opens_browser(
+    addon_mgr, fake_qt, monkeypatch
+):
+    import theme_store.dialog as dialog_mod
+
+    monkeypatch.setattr(dialog_mod, "SUPPORT_URL", "https://ko-fi.com/test")
+    about = dialog_mod.AboutDialog(parent=None)
+
+    about.btn_support_inner.clicked.emit()
+
+    dialog_mod.QUrl.assert_called_once_with("https://ko-fi.com/test")
+    dialog_mod.QDesktopServices.openUrl.assert_called_once_with(
+        dialog_mod.QUrl.return_value
+    )

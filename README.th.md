@@ -2,6 +2,8 @@
 
 > [English](README.md) | **ภาษาไทย**
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/A8T22BBACQ)
+
 ระบบธีมพื้นหลังสำหรับ Anki — เลือกรูปพื้นหลังจากเมนู เพิ่มรูปใหม่ได้ เปลี่ยนใจก็ Restore กลับค่าเริ่มต้นได้ในคลิกเดียว
 
 > เก็บรูปไว้ใน `user_files/library/<theme-id>/bg/` ไฟล์ละ 1 ธีม ไม่แตะ CSS / การ์ดของผู้ใช้ ลบ addon แล้วกลับปกติทันที
@@ -113,3 +115,7 @@ repo นี้เลยมี stub ไว้ที่ `typings/aqt/*.pyi` + `pyr
 ## License
 
 MIT — ดู [LICENSE](LICENSE)
+
+## Support
+
+footer ทุกหน้ามีปุ่ม `About` กับ `Support` (ไอคอนถ้วย Ko-fi) กดเปิดกล่อง About (เวอร์ชัน, ปุ่ม Support ลิงก์ไป https://ko-fi.com/A8T22BBACQ, เครดิต) ไม่ผูก donate กับฟีเจอร์ใดๆ

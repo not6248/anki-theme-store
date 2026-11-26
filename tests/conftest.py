@@ -79,6 +79,9 @@ setattr(aqt_qt, "QSize", MagicMock(name="QSize"))
 setattr(aqt_qt, "QListWidgetItem", MagicMock(name="QListWidgetItem"))
 setattr(aqt_qt, "Qt", MagicMock(name="Qt"))
 setattr(aqt_qt, "QFileDialog", MagicMock(name="QFileDialog"))
+setattr(aqt_qt, "QColor", MagicMock(name="QColor"))
+setattr(aqt_qt, "QDesktopServices", MagicMock(name="QDesktopServices"))
+setattr(aqt_qt, "QUrl", MagicMock(name="QUrl"))
 setattr(
     aqt_qt.QFileDialog,
     "getOpenFileName",
