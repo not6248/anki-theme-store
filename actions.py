@@ -12,6 +12,7 @@ from aqt.utils import askUser, openFolder, showInfo
 from . import bundle as bundle_mod
 from . import config_store, library
 from .const import (
+    AREA_LEGACY_KEYS,
     AREA_MAIN,
     BACKGROUND_AREAS,
     BACKGROUND_FITS,
@@ -24,13 +25,6 @@ from .const import (
 from .utils import clamp_blur_px, clamp_opacity, shorten
 
 IMAGE_FILTER = "Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.svg)"
-
-# Effect key -> legacy top-level settings key used by the main area.
-_AREA_LEGACY_SETTING = {
-    "opacity": "opacity",
-    "blur": "blur",
-    "fit": "background_fit",
-}
 
 # Human nouns for the confirm/clear dialogs, keyed by image slot.
 _SLOT_NOUNS = {
@@ -97,7 +91,7 @@ def _set_area_effect(theme_id: str, area: str, key: str, value) -> None:
     if theme is None:
         return
     if area == AREA_MAIN:
-        theme.settings[_AREA_LEGACY_SETTING[key]] = value
+        theme.settings[AREA_LEGACY_KEYS[key]] = value
     else:
         areas = theme.settings.setdefault("areas", {})
         blocks = areas.setdefault(area, {})

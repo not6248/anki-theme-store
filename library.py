@@ -25,6 +25,7 @@ from pathlib import Path
 from . import config_store
 from .const import (
     ADDON_DIR,
+    AREA_LEGACY_KEYS,
     AREA_MAIN,
     AREA_SETTING_DEFAULTS,
     AREA_SLOTS,
@@ -38,10 +39,6 @@ from .const import (
     MAX_NAME_LEN,
 )
 from .utils import clamp_blur_px, clamp_opacity, unique_dest_name
-
-# Area -> legacy top-level settings key (main effects live at the top
-# level for older theme.json files; per-area overrides use settings["areas"]).
-_AREA_LEGACY_KEY = {"opacity": "opacity", "blur": "blur", "fit": "background_fit"}
 
 THEME_JSON = "theme.json"
 
@@ -102,20 +99,17 @@ class Theme:
     @property
     def background_rel(self) -> str:
         """Category-relative location, e.g. 'bg/day.jpg' (for URLs)."""
-        bg = self.assets.get("background", "")
-        return f"{CATEGORY_BG}/{bg}" if bg else ""
+        return self.slot_rel("background")
 
     @property
     def gear_rel(self) -> str:
         """Category-relative location, e.g. 'gear/gears.png' (for URLs)."""
-        gear = self.assets.get("gear", "")
-        return f"{CATEGORY_GEAR}/{gear}" if gear else ""
+        return self.slot_rel("gear")
 
     @property
     def cover_rel(self) -> str:
         """Category-relative location, e.g. 'preview/cover.jpg' (for URLs)."""
-        cover = self.assets.get("cover", "")
-        return f"{CATEGORY_COVER}/{cover}" if cover else ""
+        return self.slot_rel("cover")
 
     def asset_path(self, slot: str) -> Path | None:
         """Resolve a slot to a file, or None if missing/invalid.
@@ -190,14 +184,15 @@ class Theme:
         return block if isinstance(block, dict) else {}
 
     def area_setting(self, area: str, key: str):
-        """Resolve one effect for an area: own value -> main -> default."""
-        if key in self.area_block(area):
-            return self.area_block(area)[key]
-        if area != AREA_MAIN and key in self.area_block(AREA_MAIN):
-            # Future-proof: an explicit main-area override wins over legacy.
-            value = self.area_block(AREA_MAIN)[key]
-        else:
-            value = self.settings.get(_AREA_LEGACY_KEY.get(key, key), None)
+        """Resolve one effect: own value -> main override -> legacy -> default."""
+        blocks = [self.area_block(area)]
+        if area != AREA_MAIN:
+            # An explicit main-area override wins over the legacy keys.
+            blocks.append(self.area_block(AREA_MAIN))
+        for block in blocks:
+            if key in block:
+                return block[key]
+        value = self.settings.get(AREA_LEGACY_KEYS.get(key, key), None)
         return AREA_SETTING_DEFAULTS[key] if value is None else value
 
     def area_opacity(self, area: str | None = None) -> float:

@@ -52,6 +52,8 @@ AREA_SLOTS = {
 TOOLBAR_AREAS = (AREA_TOOLBAR, AREA_TOOLBAR_BOTTOM)
 # Per-area effect keys and their defaults (all inherit from "main").
 AREA_SETTING_DEFAULTS = {"opacity": 1.0, "blur": 0, "fit": "cover"}
+# Effect key -> legacy top-level settings key used by the main area.
+AREA_LEGACY_KEYS = {"opacity": "opacity", "blur": "blur", "fit": "background_fit"}
 
 # Blur slider range for the background image (px, integers).
 BLUR_MIN_PX = 0

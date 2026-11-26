@@ -785,6 +785,23 @@ class SettingsDialog(QDialog):
         self._button_row(layout, set_button, clear_button)
         return enable, preview, set_button, clear_button
 
+    def _build_toolbar_section(self, layout, area: str, title: str, set_text: str):
+        """One per-toolbar image section, fully wired (NOTES #14).
+
+        Returns (enable, preview, set, clear) like _build_image_section.
+        New toolbar areas only add one call site — the three signal
+        connections cannot be forgotten one by one.
+        """
+        section = self._build_image_section(
+            layout, title, set_text,
+            TOOLBAR_PREVIEW_W, TOOLBAR_PREVIEW_H,
+        )
+        enable, _preview, set_button, clear_button = section
+        set_button.clicked.connect(partial(self._on_set_slot, area))
+        clear_button.clicked.connect(partial(self._on_clear_slot, area))
+        enable.toggled.connect(partial(self._on_slot_toggled, area))
+        return section
+
     def _build_images_tab(self):
         img_tab, img_layout = self._padded_tab()
         # Section pattern is identical for every image slot (NOTES #9:
@@ -850,28 +867,16 @@ class SettingsDialog(QDialog):
         # Per-toolbar images (NOTES #14): each section may carry its own
         # image; unset/inherit means "use the main background".
         self.tb_enable, self.tb_preview, self.btn_set_tb, self.btn_clear_tb = (
-            self._build_image_section(
-                img_layout, "Top toolbar image", "Set Top Toolbar...",
-                TOOLBAR_PREVIEW_W, TOOLBAR_PREVIEW_H,
+            self._build_toolbar_section(
+                img_layout, "toolbar",
+                "Top toolbar image", "Set Top Toolbar...",
             )
         )
-        self.btn_set_tb.clicked.connect(partial(self._on_set_slot, "toolbar"))
-        self.btn_clear_tb.clicked.connect(partial(self._on_clear_slot, "toolbar"))
-        self.tb_enable.toggled.connect(partial(self._on_slot_toggled, "toolbar"))
         self.tb_bottom_enable, self.tb_bottom_preview, self.btn_set_tb_bottom, self.btn_clear_tb_bottom = (
-            self._build_image_section(
-                img_layout, "Bottom toolbar image", "Set Bottom Toolbar...",
-                TOOLBAR_PREVIEW_W, TOOLBAR_PREVIEW_H,
+            self._build_toolbar_section(
+                img_layout, "toolbar_bottom",
+                "Bottom toolbar image", "Set Bottom Toolbar...",
             )
-        )
-        self.btn_set_tb_bottom.clicked.connect(
-            partial(self._on_set_slot, "toolbar_bottom")
-        )
-        self.btn_clear_tb_bottom.clicked.connect(
-            partial(self._on_clear_slot, "toolbar_bottom")
-        )
-        self.tb_bottom_enable.toggled.connect(
-            partial(self._on_slot_toggled, "toolbar_bottom")
         )
         self.gear_enable, self.gear_preview, self.btn_set_gear, self.btn_clear_gear = (
             self._build_image_section(
