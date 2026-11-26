@@ -27,8 +27,10 @@ MAX_NAME_LEN = 60
 # no resize/webp — just notify when a single image is this big.
 LARGE_IMAGE_WARN_BYTES = 15 * 1024 * 1024
 
-# Background fit modes offered in the Images tab (CSS background-size).
-BACKGROUND_FITS = ("cover", "contain")
+# Background fit choices in the Images tab. "fill" stretches the image to
+# the full page (CSS background-size has no "fill" — it maps to 100% 100%).
+BACKGROUND_FITS = ("cover", "contain", "fill")
+FIT_CSS_SIZE = {"cover": "cover", "contain": "contain", "fill": "100% 100%"}
 
 # Blur slider range for the background image (px, integers).
 BLUR_MIN_PX = 0

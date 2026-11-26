@@ -87,6 +87,9 @@ def test_build_css_blur_and_fit(monkeypatch, lib_dir, tmp_path):
     assert "background-size: contain" in css
     assert "filter: blur(20px)" in css
 
+    theme.settings["background_fit"] = "fill"  # stretch full page
+    assert "background-size: 100% 100%" in styling.build_css()
+
     theme.settings["background_fit"] = "stretch"  # unknown -> cover
     assert "background-size: cover" in styling.build_css()
 

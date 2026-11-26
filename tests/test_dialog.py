@@ -1085,6 +1085,10 @@ def test_fit_combo_change_calls_action(addon_mgr, fake_qt, lib_dir, monkeypatch)
 
     assert seen == [(dlg._detail_id, "contain")]
 
+    dlg.fit_combo.setCurrentText("fill")
+
+    assert seen == [(dlg._detail_id, "contain"), (dlg._detail_id, "fill")]
+
 
 def test_refresh_syncs_blur_and_fit_widgets(addon_mgr, fake_qt, lib_dir):
     from theme_store import library

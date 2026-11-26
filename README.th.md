@@ -30,7 +30,7 @@ ln -s "$PWD/theme_store" ~/anki-sandbox/data/addons21/theme_store
 
 **หน้า Theme (ใน)** — เปิดมาหน้านี้ก่อนถ้ามี theme ใช้อยู่, ปุ่ม `‹ Themes` กลับออกไป:
 - แถบบนโชว์สถานะ `● Active` (กำลังใช้) หรือ `○ Preview` (แค่ดูอยู่) + ปุ่ม **`Apply Theme`** — กดแล้วถึงจะเปลี่ยนจริง (ชื่อ theme ยาวเกิน 240px จะถูกตัดด้วย `…` ไม่ดันปุ่ม — เอาเมาส์ชี้เพื่อดูชื่อเต็ม; ชื่อที่บันทึกจำกัด 60 ตัวอักษร)
-- tab `Images`: สอง section แพทเทิร์นเดียวกัน — header เป็น Enable checkbox (`Background` / `Gear icon (deck list)`), preview (bg 420×260 / gear 64px), ปุ่ม `[Set... | Clear]` คู่ขนาดเท่ากัน; Opacity กับ Blur ปรับได้เฉพาะตอน background เปิดใช้อยู่ (เลื่อนแล้วเห็นทันที บันทึกหลังหยุด 250ms; Blur ใช้ `filter: blur()` 0–20px), Fit เลือก `cover`/`contain` (`background-size`); ปิด Enable = เก็บไฟล์ไว้แต่ไม่แสดงผล, Clear = ลบไฟล์ทิ้ง
+- tab `Images`: สอง section แพทเทิร์นเดียวกัน — header เป็น Enable checkbox (`Background` / `Gear icon (deck list)`), preview (bg 420×260 / gear 64px), ปุ่ม `[Set... | Clear]` คู่ขนาดเท่ากัน; Opacity กับ Blur ปรับได้เฉพาะตอน background เปิดใช้อยู่ (เลื่อนแล้วเห็นทันที บันทึกหลังหยุด 250ms; Blur ใช้ `filter: blur()` 0–20px), Fit เลือก `cover`/`contain`/`fill` (`background-size`); ปิด Enable = เก็บไฟล์ไว้แต่ไม่แสดงผล, Clear = ลบไฟล์ทิ้ง
 - หน้า Library โชว์รูปย่อ (cover > background) ช่วยแยก theme ที่ชื่อเป็น id
 - tab `CSS`: ติ๊ก `Enable custom CSS`, ลิสต์ไฟล์ครบ 7 หน้าของ Anki (✓ = มี custom แล้ว), `Edit...` เปิด editor ในตัว, `Delete` (ถามยืนยันก่อนลบ), `Open Folder`, `Reset` (คืนไฟล์ที่เลือกเป็น template เดิม)
 

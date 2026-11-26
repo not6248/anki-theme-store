@@ -67,7 +67,7 @@
 - เกณฑ์ 15MB มาจาก bundle guard (`MAX_TOTAL_BYTES 200MB`) — 1 รูปไม่ควรเกิน ~1/10 ของเพดาน
 
 ## 12. เอฟเฟกต์พื้นหลัง: blur + fit [ทำแล้ว]
-- Blur 0–20px (`filter: blur()`) ผ่าน slider+spin + debounce แบบเดียวกับ Opacity; Fit dropdown `cover`/`contain` (`background-size`)
+- Blur 0–20px (`filter: blur()`) ผ่าน slider+spin + debounce แบบเดียวกับ Opacity; Fit dropdown `cover`/`contain`/`fill` (`background-size`, `fill` = ยืดเต็มจอ `100% 100%`)
 - เก็บต่อ theme ใน `theme.json` (`blur`, `background_fit`), ค่าแปลกย้อนเป็น default; ปิด Enable เก็บไฟล์ไว้แต่ไม่แสดงผลเหมือนเดิม
 - เกณฑ์ผ่าน: ปรับ blur/fit แล้วเห็นผลใน Anki ทันทีหลังหยุดลาก (redraw เฉพาะ theme ที่ active)
 

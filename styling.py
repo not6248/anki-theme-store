@@ -4,7 +4,7 @@
 from urllib.parse import quote
 
 from . import library
-from .const import ADDON, LIBRARY_URL_PREFIX
+from .const import ADDON, FIT_CSS_SIZE, LIBRARY_URL_PREFIX
 
 
 def _addon_file_url(theme_id: str, rel: str) -> str:
@@ -21,13 +21,14 @@ def build_css() -> str:
         return ""
 
     url = _addon_file_url(theme.id, theme.background_rel)
+    size = FIT_CSS_SIZE.get(theme.background_fit, "cover")
     return f"""
     body::before {{
         content: "";
         position: fixed;
         top: 0; left: 0; bottom: 0; right: 0;
         background-image: url("{url}");
-        background-size: {theme.background_fit};
+        background-size: {size};
         background-position: center;
         background-repeat: no-repeat;
         background-attachment: fixed;
