@@ -13,13 +13,27 @@ def _addon_file_url(theme_id: str, rel: str) -> str:
     return f"/_addons/{ADDON}/{prefix}/{quote(theme_id)}/{quote(rel)}"
 
 
-def build_css() -> str:
-    theme = library.get_active()
+# Top/bottom toolbar webviews render their own copy of the background,
+# which looks like detached bands (cover is computed per webview).
+# "main" area themes skip these so only the content view shows the image.
+_TOOLBAR_CONTEXTS = frozenset({"aqt.toolbar.Toolbar", "aqt.toolbar.BottomBar"})
+
+
+def _is_toolbar_context(context) -> bool:
+    cls = type(context)
+    return f"{cls.__module__}.{cls.__name__}" in _TOOLBAR_CONTEXTS
+
+
+def build_css(theme=None, context=None) -> str:
+    if theme is None:
+        theme = library.get_active()
     if theme is None or not theme.background_rel:
         return ""
     if not theme.background_enabled:
         return ""
 
+    if theme.background_areas == "main" and _is_toolbar_context(context):
+        return ""
     url = _addon_file_url(theme.id, theme.background_rel)
     size = FIT_CSS_SIZE.get(theme.background_fit, "cover")
     return f"""
@@ -98,7 +112,9 @@ def inject_css(web_content, context) -> None:
         return
     for url in css_urls(theme, web_content):
         web_content.css.append(url)
-    css = build_css()
+    if theme.background_areas == "main" and _is_toolbar_context(context):
+        return
+    css = build_css(theme, context)
     if css:
         web_content.head += f"<style>{css}</style>"
     gear_css = build_gear_css()

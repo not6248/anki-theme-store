@@ -32,6 +32,10 @@ LARGE_IMAGE_WARN_BYTES = 15 * 1024 * 1024
 BACKGROUND_FITS = ("cover", "contain", "fill")
 FIT_CSS_SIZE = {"cover": "cover", "contain": "contain", "fill": "100% 100%"}
 
+# Where the background image is shown: every webview ("all"), or the
+# main content view only ("main", toolbars stay plain).
+BACKGROUND_AREAS = ("all", "main")
+
 # Blur slider range for the background image (px, integers).
 BLUR_MIN_PX = 0
 BLUR_MAX_PX = 20

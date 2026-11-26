@@ -2269,6 +2269,29 @@ def test_about_dialog_has_fixed_size(addon_mgr, fake_qt):
     assert about.fixed_height == about.height()
 
 
+def test_areas_combo_change_calls_action(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    seen = []
+    monkeypatch.setattr(actions, "set_background_areas", lambda tid, v: seen.append((tid, v)))
+    dlg, _ = _open(addon_mgr, lib_dir)
+
+    assert dlg.areas_combo.currentText() == "Main area only"
+    dlg.areas_combo.setCurrentText("All areas")
+
+    assert seen == [(dlg._detail_id, "all")]
+
+
+def test_refresh_syncs_areas_widget(addon_mgr, fake_qt, lib_dir):
+    from theme_store import library
+
+    dlg, theme = _open(addon_mgr, lib_dir)
+    theme.settings["background_areas"] = "all"
+    library.save_theme(theme)
+
+    dlg.refresh_detail()
+
+    assert dlg.areas_combo.currentText() == "All areas"
+
+
 def test_footer_has_about_and_support_buttons(addon_mgr, fake_qt, lib_dir):
     dlg, _ = _open(addon_mgr, lib_dir)
 

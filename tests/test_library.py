@@ -542,6 +542,17 @@ def test_image_enabled_flags_default_on(lib_dir, tmp_path, addon_mgr):
     library.set_image_enabled("ghost", "background", False)
 
 
+def test_background_areas_defaults_to_main(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme_from_image(_make_src(tmp_path, "bg.png", b"bg"))
+
+    assert theme.background_areas == "main"
+
+    theme.settings["background_areas"] = "all"
+    assert theme.background_areas == "all"
+    theme.settings["background_areas"] = "everywhere"  # unknown -> main
+    assert theme.background_areas == "main"
+
+
 def test_theme_version_and_created_by_round_trip(lib_dir, tmp_path, addon_mgr):
     import json
 

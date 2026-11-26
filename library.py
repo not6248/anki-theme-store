@@ -25,6 +25,7 @@ from pathlib import Path
 from . import config_store
 from .const import (
     ADDON_DIR,
+    BACKGROUND_AREAS,
     BACKGROUND_FITS,
     BLUR_MAX_PX,
     BLUR_MIN_PX,
@@ -69,6 +70,7 @@ DEFAULT_SETTINGS = {
     "css_enabled": True,
     "blur": 0,
     "background_fit": "cover",
+    "background_areas": "main",
 }
 
 
@@ -155,6 +157,12 @@ class Theme:
         """CSS background-size for the image (cover/contain)."""
         fit = str(self.settings.get("background_fit", BACKGROUND_FITS[0]))
         return fit if fit in BACKGROUND_FITS else BACKGROUND_FITS[0]
+
+    @property
+    def background_areas(self) -> str:
+        """Where the image shows: every webview ("all") or main view only."""
+        areas = str(self.settings.get("background_areas", "main"))
+        return areas if areas in BACKGROUND_AREAS else "main"
 
     @property
     def background_enabled(self) -> bool:

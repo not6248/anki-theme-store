@@ -12,6 +12,7 @@ from aqt.utils import askUser, openFolder, showInfo
 from . import bundle as bundle_mod
 from . import config_store, library
 from .const import (
+    BACKGROUND_AREAS,
     BACKGROUND_FITS,
     BLUR_MAX_PX,
     BLUR_MIN_PX,
@@ -101,6 +102,19 @@ def set_background_fit(theme_id: str, fit: str) -> None:
         return
     theme.settings["background_fit"] = (
         fit if fit in BACKGROUND_FITS else BACKGROUND_FITS[0]
+    )
+    library.save_theme(theme)
+    if library.get_active_id() == theme_id:
+        redraw()
+
+
+def set_background_areas(theme_id: str, areas: str) -> None:
+    """Set where the background shows (all webviews or main view only)."""
+    theme = library.get_theme(theme_id)
+    if theme is None:
+        return
+    theme.settings["background_areas"] = (
+        areas if areas in BACKGROUND_AREAS else "main"
     )
     library.save_theme(theme)
     if library.get_active_id() == theme_id:

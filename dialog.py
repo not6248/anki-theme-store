@@ -56,6 +56,7 @@ from .library import CSS_TARGETS, Theme
 
 TITLE = "Theme Store Settings"
 DEFAULT_LABEL = "Default (no background)"
+_AREA_LABELS = {"main": "Main area only", "all": "All areas"}
 PREVIEW_W, PREVIEW_H = 420, 260
 THUMB_SIZE = 48
 GEAR_PREVIEW_SIZE = 64
@@ -726,6 +727,7 @@ class SettingsDialog(QDialog):
         self.blur_slider.valueChanged.connect(self._on_blur_slider_changed)
         self.blur_spin.valueChanged.connect(self._on_blur_spin_changed)
         self.fit_combo.currentTextChanged.connect(self._on_fit_changed)
+        self.areas_combo.currentTextChanged.connect(self._on_areas_changed)
         self.css_list.currentRowChanged.connect(self._on_css_row_changed)
         self.css_enable.toggled.connect(self._on_css_toggled)
         self.btn_css_edit.clicked.connect(self._on_css_edit)
@@ -815,6 +817,11 @@ class SettingsDialog(QDialog):
         self.fit_combo = QComboBox()
         self.fit_combo.addItems(list(BACKGROUND_FITS))
         img_layout.addWidget(self.fit_combo)
+        img_layout.addWidget(QLabel("Show on"))
+        self.areas_combo = QComboBox()
+        self.areas_combo.addItems(list(_AREA_LABELS.values()))
+        img_layout.addWidget(self.areas_combo)
+
         self.gear_enable, self.gear_preview, self.btn_set_gear, self.btn_clear_gear = (
             self._build_image_section(
                 img_layout, "Gear icon (deck list)", "Set Gear...",
@@ -977,6 +984,9 @@ class SettingsDialog(QDialog):
         self.fit_combo.blockSignals(True)
         self.fit_combo.setCurrentText(theme.background_fit)
         self.fit_combo.blockSignals(False)
+        self.areas_combo.blockSignals(True)
+        self.areas_combo.setCurrentText(_AREA_LABELS[theme.background_areas])
+        self.areas_combo.blockSignals(False)
         has_bg = theme.background_path is not None
         bg_on = has_bg and theme.background_enabled
         self.bg_enable.blockSignals(True)
@@ -989,6 +999,7 @@ class SettingsDialog(QDialog):
         self.blur_spin.setEnabled(bg_on)
         self.blur_slider.setEnabled(bg_on)
         self.fit_combo.setEnabled(bg_on)
+        self.areas_combo.setEnabled(bg_on)
         has_gear = theme.gear_path is not None
         gear_on = has_gear and theme.gear_enabled
         self.gear_enable.blockSignals(True)
@@ -1079,6 +1090,14 @@ class SettingsDialog(QDialog):
         if not self._detail_id:
             return
         actions.set_background_fit(self._detail_id, fit)
+
+    def _on_areas_changed(self, label: str) -> None:
+        if not self._detail_id:
+            return
+        for value, text in _AREA_LABELS.items():
+            if text == label:
+                actions.set_background_areas(self._detail_id, value)
+                return
 
     def _on_set_slot(self, slot: str, _checked: bool = False) -> None:
         set_action = getattr(actions, f"set_theme_{slot}")

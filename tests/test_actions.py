@@ -317,6 +317,32 @@ def test_set_background_fit_unknown_theme_does_nothing(
     assert redrawn == []
 
 
+def test_set_background_areas_saves_and_redraws_if_active(
+    addon_mgr, lib_dir, monkeypatch
+):
+    theme = _make_theme(lib_dir)
+    library.set_active_id(theme.id)
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    actions.set_background_areas(theme.id, "all")
+    assert library.get_theme(theme.id).background_areas == "all"
+    actions.set_background_areas(theme.id, "everywhere")  # unknown -> main
+    assert library.get_theme(theme.id).background_areas == "main"
+    assert redrawn == [True, True]
+
+
+def test_set_background_areas_unknown_theme_does_nothing(
+    addon_mgr, lib_dir, monkeypatch
+):
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    actions.set_background_areas("ghost", "all")
+
+    assert redrawn == []
+
+
 def test_redraw_stays_on_reviewer_and_overview(addon_mgr, monkeypatch):
     class FakeToolbar:
         def __init__(self):

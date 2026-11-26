@@ -71,6 +71,10 @@
 - เก็บต่อ theme ใน `theme.json` (`blur`, `background_fit`), ค่าแปลกย้อนเป็น default; ปิด Enable เก็บไฟล์ไว้แต่ไม่แสดงผลเหมือนเดิม
 - เกณฑ์ผ่าน: ปรับ blur/fit แล้วเห็นผลใน Anki ทันทีหลังหยุดลาก (redraw เฉพาะ theme ที่ active)
 
+## 13. พื้นหลังแสดงตรงไหน: ทั้งจอ vs แค่จอกลาง [ทำแล้ว]
+- Toolbar บน/ล่างเป็น webview แยก (`aqt.toolbar.Toolbar`/`BottomBar`) แต่ละอันคำนวณ cover ของตัวเองเลยเป็นแถบยืด — `Show on` เลือก `All areas` (คงพฤติกรรมเดิมทั้ง 3 จอ) หรือ `Main area only` (toolbar เรียบ, default)
+- ต่อ theme ใน `theme.json` (`background_areas`), ค่าแปลกย้อนเป็น `main`; เกณฑ์ผ่าน: เลือกกลางอย่างเดียวแล้วแถบบนล่างกลับเรียบปกติ
+
 ## 11. ค้นหา theme ใน Library [ทำแล้ว]
 - ช่อง search เหนือรายชื่อ + ปุ่ม Clear: กรองแบบ LIKE ตามชื่อ/id (case-insensitive), พิมพ์แล้วซ่อนแถวทันที
 - selection ขยับไปแถวที่ยังเห็นเสมอ; ถ้าไม่เหลือแถวเลยปุ่ม action ดับ; ล้างช่อง (ปุ่ม Clear) กลับมาเลือกแถวแรกที่เห็น

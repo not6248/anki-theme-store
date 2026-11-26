@@ -94,6 +94,41 @@ def test_build_css_blur_and_fit(monkeypatch, lib_dir, tmp_path):
     assert "background-size: cover" in styling.build_css()
 
 
+def _toolbar_context(name):
+    cls = type(name, (), {})
+    cls.__module__ = "aqt.toolbar"
+    return cls()
+
+
+def test_build_css_skips_toolbars_when_main_only(monkeypatch, lib_dir, tmp_path):
+    theme = _theme(lib_dir, tmp_path)
+    _setup(monkeypatch, theme)
+    assert theme.background_areas == "main"  # the default
+
+    assert styling.build_css(theme, None) != ""
+    assert styling.build_css(theme, _toolbar_context("Toolbar")) == ""
+    assert styling.build_css(theme, _toolbar_context("BottomBar")) == ""
+
+    theme.settings["background_areas"] = "all"
+    assert styling.build_css(theme, _toolbar_context("Toolbar")) != ""
+    assert styling.build_css(theme, _toolbar_context("BottomBar")) != ""
+
+
+def test_inject_css_skips_background_on_toolbars(monkeypatch, lib_dir, tmp_path):
+    theme = _theme(lib_dir, tmp_path)
+    _setup(monkeypatch, theme)
+
+    web = FakeWebContent()
+    web.css = []
+    styling.inject_css(web, _toolbar_context("Toolbar"))
+    assert "body::before" not in web.head  # no background on toolbars
+
+    web2 = FakeWebContent()
+    web2.css = []
+    styling.inject_css(web2, None)
+    assert "body::before" in web2.head  # main view keeps it
+
+
 def test_inject_css_appends_style(monkeypatch, lib_dir, tmp_path):
     _setup(monkeypatch, _theme(lib_dir, tmp_path))
     web = FakeWebContent()
