@@ -60,6 +60,7 @@ _AREA_LABELS = {"main": "Main area only", "all": "All areas"}
 PREVIEW_W, PREVIEW_H = 420, 260
 THUMB_SIZE = 48
 GEAR_PREVIEW_SIZE = 64
+TOOLBAR_PREVIEW_W, TOOLBAR_PREVIEW_H = 300, 30
 # Indicator lane in front of every library thumbnail: an accent pill when
 # the theme is active, blank space otherwise — so all rows align on the left.
 INDICATOR_W = 16
@@ -364,6 +365,18 @@ def _support_button() -> QPushButton:
     button.setCursor(Qt.CursorShape.PointingHandCursor)
     button.setStyleSheet(SUPPORT_BUTTON_STYLE)
     return button
+
+
+def _preview_text(label: QLabel, text: str) -> None:
+    """Show a placeholder note (must clear first: setPixmap clears text)."""
+    label.clear()
+    label.setText(text)
+
+
+def _preview_image(label: QLabel, pixmap: QPixmap) -> None:
+    """Show an image (clear() first so a previous note is dropped)."""
+    label.clear()
+    label.setPixmap(pixmap)
 
 
 def _square_thumb(pixmap: QPixmap, size: int) -> QPixmap:
@@ -833,6 +846,33 @@ class SettingsDialog(QDialog):
         self.areas_combo = QComboBox()
         self.areas_combo.addItems(list(_AREA_LABELS.values()))
         show_col.addWidget(self.areas_combo)
+
+        # Per-toolbar images (NOTES #14): each section may carry its own
+        # image; unset/inherit means "use the main background".
+        self.tb_enable, self.tb_preview, self.btn_set_tb, self.btn_clear_tb = (
+            self._build_image_section(
+                img_layout, "Top toolbar image", "Set Top Toolbar...",
+                TOOLBAR_PREVIEW_W, TOOLBAR_PREVIEW_H,
+            )
+        )
+        self.btn_set_tb.clicked.connect(partial(self._on_set_slot, "toolbar"))
+        self.btn_clear_tb.clicked.connect(partial(self._on_clear_slot, "toolbar"))
+        self.tb_enable.toggled.connect(partial(self._on_slot_toggled, "toolbar"))
+        self.tb_bottom_enable, self.tb_bottom_preview, self.btn_set_tb_bottom, self.btn_clear_tb_bottom = (
+            self._build_image_section(
+                img_layout, "Bottom toolbar image", "Set Bottom Toolbar...",
+                TOOLBAR_PREVIEW_W, TOOLBAR_PREVIEW_H,
+            )
+        )
+        self.btn_set_tb_bottom.clicked.connect(
+            partial(self._on_set_slot, "toolbar_bottom")
+        )
+        self.btn_clear_tb_bottom.clicked.connect(
+            partial(self._on_clear_slot, "toolbar_bottom")
+        )
+        self.tb_bottom_enable.toggled.connect(
+            partial(self._on_slot_toggled, "toolbar_bottom")
+        )
         self.gear_enable, self.gear_preview, self.btn_set_gear, self.btn_clear_gear = (
             self._build_image_section(
                 img_layout, "Gear icon (deck list)", "Set Gear...",
@@ -1011,6 +1051,33 @@ class SettingsDialog(QDialog):
         self.blur_slider.setEnabled(bg_on)
         self.fit_combo.setEnabled(bg_on)
         self.areas_combo.setEnabled(bg_on)
+        # Toolbar sections are always settable (NOTES #14): "Show on" only
+        # controls whether the MAIN background spills into the toolbars.
+        # An area's own image works even with "Show on = main".
+        for area, enable, preview, set_btn, clear_btn in (
+            (
+                "toolbar",
+                self.tb_enable,
+                self.tb_preview,
+                self.btn_set_tb,
+                self.btn_clear_tb,
+            ),
+            (
+                "toolbar_bottom",
+                self.tb_bottom_enable,
+                self.tb_bottom_preview,
+                self.btn_set_tb_bottom,
+                self.btn_clear_tb_bottom,
+            ),
+        ):
+            has_own = bool(theme.area_rel(area))
+            enable.blockSignals(True)
+            enable.setChecked(theme.area_enabled(area))
+            enable.setEnabled(has_own)
+            enable.blockSignals(False)
+            set_btn.setEnabled(True)
+            clear_btn.setEnabled(has_own)
+        self._update_toolbar_previews(theme)
         has_gear = theme.gear_path is not None
         gear_on = has_gear and theme.gear_enabled
         self.gear_enable.blockSignals(True)
@@ -1108,6 +1175,8 @@ class SettingsDialog(QDialog):
         for value, text in _AREA_LABELS.items():
             if text == label:
                 actions.set_background_areas(self._detail_id, value)
+                # Toolbar sections enable/disable with this switch.
+                self.refresh_detail()
                 return
 
     def _on_set_slot(self, slot: str, _checked: bool = False) -> None:
@@ -1148,56 +1217,82 @@ class SettingsDialog(QDialog):
     def _update_preview(self) -> None:
         theme = library.get_theme(self._detail_id)
         if theme is None:
-            self.preview.setText(DEFAULT_LABEL)
-            self.preview.setPixmap(QPixmap())
+            _preview_text(self.preview, DEFAULT_LABEL)
             return
         # NOTES #9: cover wins when present, background is the fallback.
         img = theme.display_image_path
         if img is None:
-            self.preview.setText("(no background image yet)")
-            self.preview.setPixmap(QPixmap())
+            _preview_text(self.preview, "(no background image yet)")
             return
         if not theme.background_enabled:
-            self.preview.setText("(background disabled)")
-            self.preview.setPixmap(QPixmap())
+            _preview_text(self.preview, "(background disabled)")
             return
         pixmap = QPixmap(str(img))
         if pixmap.isNull():
-            self.preview.setText("(cannot load image)")
-            self.preview.setPixmap(QPixmap())
+            _preview_text(self.preview, "(cannot load image)")
             return
-        self.preview.setPixmap(
+        _preview_image(
+            self.preview,
             pixmap.scaled(
                 PREVIEW_W,
                 PREVIEW_H,
                 Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation,
-            )
+            ),
         )
+
+    def _update_toolbar_previews(self, theme) -> None:
+        """Toolbar previews: own image, else a note that main is inherited."""
+        for area, preview in (
+            ("toolbar", self.tb_preview),
+            ("toolbar_bottom", self.tb_bottom_preview),
+        ):
+            rel = theme.area_rel(area)
+            if not rel:
+                if theme.background_areas == "all":
+                    _preview_text(preview, "(uses the main background)")
+                else:
+                    _preview_text(preview, "(plain \u2014 set an image)")
+                continue
+            if not theme.area_enabled(area):
+                _preview_text(preview, "(hidden)")
+                continue
+            path = theme.dir / rel
+            pixmap = QPixmap(str(path))
+            if pixmap.isNull():
+                _preview_text(preview, "(cannot load image)")
+                continue
+            _preview_image(
+                preview,
+                pixmap.scaled(
+                    TOOLBAR_PREVIEW_W,
+                    TOOLBAR_PREVIEW_H,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                ),
+            )
 
     def _update_gear_preview(self) -> None:
         theme = library.get_theme(self._detail_id)
         gear = theme.gear_path if theme else None
         if gear is None:
-            self.gear_preview.setText("(default gear)")
-            self.gear_preview.setPixmap(QPixmap())
+            _preview_text(self.gear_preview, "(default gear)")
             return
         if theme is not None and not theme.gear_enabled:
-            self.gear_preview.setText("(gear disabled)")
-            self.gear_preview.setPixmap(QPixmap())
+            _preview_text(self.gear_preview, "(gear disabled)")
             return
         pixmap = QPixmap(str(gear))
         if pixmap.isNull():
-            self.gear_preview.setText("(cannot load image)")
-            self.gear_preview.setPixmap(QPixmap())
+            _preview_text(self.gear_preview, "(cannot load image)")
             return
-        self.gear_preview.setPixmap(
+        _preview_image(
+            self.gear_preview,
             pixmap.scaled(
                 GEAR_PREVIEW_SIZE,
                 GEAR_PREVIEW_SIZE,
                 Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation,
-            )
+            ),
         )
 
     # -- css tab callbacks --------------------------------------------------

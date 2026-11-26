@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from theme_store import library, styling
+from theme_store.const import AREA_TOOLBAR, AREA_TOOLBAR_BOTTOM
 from theme_store.library import Theme
 
 
@@ -94,9 +95,9 @@ def test_build_css_blur_and_fit(monkeypatch, lib_dir, tmp_path):
     assert "background-size: cover" in styling.build_css()
 
 
-def _toolbar_context(name):
+def _toolbar_context(name, module="aqt.toolbar"):
     cls = type(name, (), {})
-    cls.__module__ = "aqt.toolbar"
+    cls.__module__ = module
     return cls()
 
 
@@ -105,13 +106,65 @@ def test_build_css_skips_toolbars_when_main_only(monkeypatch, lib_dir, tmp_path)
     _setup(monkeypatch, theme)
     assert theme.background_areas == "main"  # the default
 
-    assert styling.build_css(theme, None) != ""
-    assert styling.build_css(theme, _toolbar_context("Toolbar")) == ""
-    assert styling.build_css(theme, _toolbar_context("BottomBar")) == ""
+    assert styling.build_css(theme) != ""
+    assert styling.build_css(theme, AREA_TOOLBAR) == ""
+    assert styling.build_css(theme, AREA_TOOLBAR_BOTTOM) == ""
 
     theme.settings["background_areas"] = "all"
-    assert styling.build_css(theme, _toolbar_context("Toolbar")) != ""
-    assert styling.build_css(theme, _toolbar_context("BottomBar")) != ""
+    assert styling.build_css(theme, AREA_TOOLBAR) != ""
+    assert styling.build_css(theme, AREA_TOOLBAR_BOTTOM) != ""
+
+
+def test_area_image_overrides_main(monkeypatch, lib_dir, tmp_path):
+    theme = _theme(lib_dir, tmp_path, "main.png")
+    _setup(monkeypatch, theme)
+    theme.settings["background_areas"] = "main"  # toolbars plain by default
+    library.save_theme(theme)
+    src = tmp_path / "tb.png"
+    src.write_bytes(b"tb")
+    library.set_toolbar(theme.id, src)
+    theme = library.get_theme(theme.id)
+
+    # Own toolbar image shows even with "Show on = main".
+    css = styling.build_css(theme, AREA_TOOLBAR)
+    assert "tb.png" in css
+    assert "main.png" not in css
+    # Bottom bar has no own image and main is main-only -> plain.
+    assert styling.build_css(theme, AREA_TOOLBAR_BOTTOM) == ""
+
+    # Toolbar image off -> plain again (main stays main-only).
+    library.set_image_enabled(theme.id, "toolbar", False)
+    theme = library.get_theme(theme.id)
+    assert styling.build_css(theme, AREA_TOOLBAR) == ""
+
+    # With "Show on = all", the unset bottom bar inherits the main image.
+    theme.settings["background_areas"] = "all"
+    library.save_theme(theme)
+    theme = library.get_theme(theme.id)
+    assert "main.png" in styling.build_css(theme, AREA_TOOLBAR_BOTTOM)
+    assert "main.png" in styling.build_css(theme, AREA_TOOLBAR)
+
+
+def test_area_effects_inherit_from_main(monkeypatch, lib_dir, tmp_path):
+    theme = _theme(lib_dir, tmp_path)
+    _setup(monkeypatch, theme)
+    theme.settings["background_areas"] = "all"
+    theme.settings["opacity"] = 0.4
+    theme.settings["blur"] = 5
+    theme.settings["background_fit"] = "contain"
+    library.save_theme(theme)
+    theme = library.get_theme(theme.id)
+
+    css = styling.build_css(theme, AREA_TOOLBAR)
+    assert "opacity: 0.4" in css  # inherited from main
+    assert "blur(5px)" in css
+    assert "background-size: contain" in css
+
+    theme.settings["areas"] = {"toolbar": {"opacity": 0.9, "blur": 0, "fit": "fill"}}
+    css = styling.build_css(theme, AREA_TOOLBAR)
+    assert "opacity: 0.9" in css  # own override
+    assert "blur(0px)" in css
+    assert "background-size: 100% 100%" in css
 
 
 def test_inject_css_skips_background_on_toolbars(monkeypatch, lib_dir, tmp_path):
@@ -120,13 +173,56 @@ def test_inject_css_skips_background_on_toolbars(monkeypatch, lib_dir, tmp_path)
 
     web = FakeWebContent()
     web.css = []
-    styling.inject_css(web, _toolbar_context("Toolbar"))
+    styling.inject_css(web, _toolbar_context("TopToolbar"))
     assert "body::before" not in web.head  # no background on toolbars
 
     web2 = FakeWebContent()
     web2.css = []
     styling.inject_css(web2, None)
     assert "body::before" in web2.head  # main view keeps it
+
+
+def test_inject_css_detects_real_toolbar_contexts(monkeypatch, lib_dir, tmp_path):
+    """Context class names observed in a live Anki session."""
+    theme = _theme(lib_dir, tmp_path)
+    _setup(monkeypatch, theme)
+    assert theme.background_areas == "main"
+
+    web = FakeWebContent()
+    web.css = []
+    styling.inject_css(web, _toolbar_context("TopToolbar"))
+    assert "body::before" not in web.head
+
+    web = FakeWebContent()
+    web.css = []
+    styling.inject_css(
+        web, _toolbar_context("DeckBrowserBottomBar", "aqt.deckbrowser")
+    )
+    assert "body::before" not in web.head
+
+    web = FakeWebContent()
+    web.css = []
+    styling.inject_css(web, _toolbar_context("DeckBrowser", "aqt.deckbrowser"))
+    assert "body::before" in web.head  # main deck view keeps it
+
+
+def test_custom_css_named_toolbar_does_not_misclassify_main(
+    monkeypatch, lib_dir, tmp_path
+):
+    """A theme stylesheet 'toolbar.css' must not make a main page toolbar-like."""
+    theme = _theme(lib_dir, tmp_path)
+    _setup(monkeypatch, theme)
+    theme.settings["background_areas"] = "all"
+    library.save_theme(theme)
+    theme.settings["css_enabled"] = True
+    library.add_css_file(theme.id, "toolbar")
+    theme = library.get_theme(theme.id)
+    _setup(monkeypatch, theme)
+
+    web = FakeWebContent()
+    web.css = ["css/deckbrowser.css"]  # stock list BEFORE theme URLs
+    styling.inject_css(web, None)
+    assert "body::before" in web.head  # still treated as the main page
 
 
 def _toolbar_page(css_name):

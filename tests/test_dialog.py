@@ -254,6 +254,10 @@ class FakeLabel:
     def setText(self, text):
         self.text = text
 
+    def clear(self):
+        self.text = ""
+        self.pixmap = FakePixmap()  # Qt: pixmap() is a null QPixmap, not None
+
     def setPixmap(self, pixmap):
         self.pixmap = pixmap
 
@@ -2290,6 +2294,69 @@ def test_refresh_syncs_areas_widget(addon_mgr, fake_qt, lib_dir):
     dlg.refresh_detail()
 
     assert dlg.areas_combo.currentText() == "All areas"
+
+
+def test_toolbar_sections_always_settable(addon_mgr, fake_qt, lib_dir):
+    dlg, _ = _open(addon_mgr, lib_dir)  # Show on = main (default)
+
+    # Set buttons are never locked by "Show on"; per-area images work
+    # even when the main background stays on the main view only.
+    assert dlg.btn_set_tb.isEnabled() is True
+    assert dlg.btn_set_tb_bottom.isEnabled() is True
+    # Nothing set yet: no Enable/Clear to act on.
+    assert dlg.tb_enable.isEnabled() is False
+    assert dlg.btn_clear_tb.isEnabled() is False
+
+
+def test_toolbar_own_image_enables_toggle(addon_mgr, fake_qt, lib_dir):
+    from theme_store import library
+
+    dlg, theme = _open(addon_mgr, lib_dir)
+    src = library.LIBRARY_DIR.parent / "tb.png"
+    src.write_bytes(b"tb")
+    library.set_toolbar(theme.id, src)
+    dlg.refresh_detail()
+
+    assert dlg.tb_enable.isEnabled() is True
+    assert dlg.tb_enable.isChecked() is True
+    assert dlg.btn_clear_tb.isEnabled() is True
+    assert cast(FakeLabel, dlg.tb_preview).pixmap is not None
+    # The other toolbar is untouched.
+    assert dlg.tb_bottom_enable.isEnabled() is False
+
+
+def test_toolbar_set_and_clear_use_their_own_slots(
+    addon_mgr, fake_qt, lib_dir, monkeypatch
+):
+    from theme_store import library
+
+    dlg, theme = _open(addon_mgr, lib_dir)
+    theme.settings["background_areas"] = "all"
+    library.save_theme(theme)
+    dlg.refresh_detail()
+
+    calls = []
+    monkeypatch.setattr(
+        dialog, "actions", dialog.actions
+    )  # keep module identity for getattr
+    monkeypatch.setattr(
+        actions, "set_theme_toolbar", lambda tid: calls.append(("set", "toolbar"))
+    )
+    monkeypatch.setattr(
+        actions,
+        "clear_theme_toolbar",
+        lambda tid: calls.append(("clear", "toolbar")),
+    )
+    monkeypatch.setattr(
+        actions,
+        "set_theme_toolbar_bottom",
+        lambda tid: calls.append(("set", "toolbar_bottom")),
+    )
+
+    dlg.btn_set_tb.clicked.emit()
+    dlg.btn_set_tb_bottom.clicked.emit()
+
+    assert calls == [("set", "toolbar"), ("set", "toolbar_bottom")]
 
 
 def test_footer_has_about_and_support_buttons(addon_mgr, fake_qt, lib_dir):

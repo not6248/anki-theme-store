@@ -553,6 +553,48 @@ def test_background_areas_defaults_to_main(lib_dir, tmp_path, addon_mgr):
     assert theme.background_areas == "main"
 
 
+def test_area_settings_inherit_from_main(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme_from_image(_make_src(tmp_path, "bg.png", b"bg"))
+    theme.settings["opacity"] = 0.5
+    theme.settings["blur"] = 4
+    theme.settings["background_fit"] = "contain"
+
+    # No per-area block -> inherits main values for every area.
+    for area in ("main", "toolbar", "toolbar_bottom"):
+        assert theme.area_opacity(area) == 0.5
+        assert theme.area_blur(area) == 4
+        assert theme.area_fit(area) == "contain"
+
+    theme.settings["areas"] = {"toolbar": {"opacity": 0.9, "fit": "fill"}}
+    assert theme.area_opacity("toolbar") == 0.9
+    assert theme.area_blur("toolbar") == 4  # unset -> main
+    assert theme.area_fit("toolbar") == "fill"
+    assert theme.area_opacity("toolbar_bottom") == 0.5  # untouched
+
+
+def test_set_and_clear_toolbar_images(lib_dir, tmp_path, addon_mgr):
+    theme = library.create_theme_from_image(_make_src(tmp_path, "bg.png", b"bg"))
+
+    top = _make_src(tmp_path, "top.png", b"top")
+    bottom = _make_src(tmp_path, "bottom.png", b"bot")
+    assert library.set_toolbar(theme.id, top) is not None
+    assert library.set_toolbar_bottom(theme.id, bottom) is not None
+
+    stored = library.get_theme(theme.id)
+    assert stored.area_rel("toolbar") == "bg/top.png"
+    assert stored.area_rel("toolbar_bottom") == "bg/bottom.png"
+    assert stored.area_rel("main") == "bg/bg.png"
+    assert stored.area_enabled("toolbar") is True
+
+    library.set_image_enabled(theme.id, "toolbar", False)
+    assert library.get_theme(theme.id).area_enabled("toolbar") is False
+
+    assert library.clear_toolbar(theme.id) is not None
+    stored = library.get_theme(theme.id)
+    assert stored.area_rel("toolbar") == ""
+    assert stored.area_rel("toolbar_bottom") == "bg/bottom.png"  # untouched
+
+
 def test_theme_version_and_created_by_round_trip(lib_dir, tmp_path, addon_mgr):
     import json
 

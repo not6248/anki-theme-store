@@ -12,10 +12,12 @@ from aqt.utils import askUser, openFolder, showInfo
 from . import bundle as bundle_mod
 from . import config_store, library
 from .const import (
+    AREA_MAIN,
     BACKGROUND_AREAS,
     BACKGROUND_FITS,
     BLUR_MAX_PX,
     BLUR_MIN_PX,
+    FIT_CSS_SIZE,
     LARGE_IMAGE_WARN_BYTES,
     MAX_NAME_LEN,
 )
@@ -23,8 +25,20 @@ from .utils import clamp_blur_px, clamp_opacity, shorten
 
 IMAGE_FILTER = "Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.svg)"
 
+# Effect key -> legacy top-level settings key used by the main area.
+_AREA_LEGACY_SETTING = {
+    "opacity": "opacity",
+    "blur": "blur",
+    "fit": "background_fit",
+}
+
 # Human nouns for the confirm/clear dialogs, keyed by image slot.
-_SLOT_NOUNS = {"background": "background image", "gear": "gear icon"}
+_SLOT_NOUNS = {
+    "background": "background image",
+    "toolbar": "top toolbar image",
+    "toolbar_bottom": "bottom toolbar image",
+    "gear": "gear icon",
+}
 
 
 _active_parent = None
@@ -73,39 +87,48 @@ def set_theme(theme_id: str) -> None:
     redraw()
 
 
-def set_opacity(theme_id: str, value: float) -> None:
-    """Set a theme's background opacity. Redraws only if it is active."""
+def _set_area_effect(theme_id: str, area: str, key: str, value) -> None:
+    """Store one effect for one area; "main" keeps the legacy top-level key.
+
+    Toolbar areas inherit anything they do not set themselves, so this
+    only writes an override when the caller actually changes that area.
+    """
     theme = library.get_theme(theme_id)
     if theme is None:
         return
-    theme.settings["opacity"] = clamp_opacity(value)
+    if area == AREA_MAIN:
+        theme.settings[_AREA_LEGACY_SETTING[key]] = value
+    else:
+        areas = theme.settings.setdefault("areas", {})
+        blocks = areas.setdefault(area, {})
+        blocks[key] = value
     library.save_theme(theme)
     if library.get_active_id() == theme_id:
         redraw()
 
 
-def set_blur(theme_id: str, px: int) -> None:
-    """Set a theme's background blur radius (px). Redraws if active."""
-    theme = library.get_theme(theme_id)
-    if theme is None:
-        return
-    theme.settings["blur"] = clamp_blur_px(px, 0, BLUR_MIN_PX, BLUR_MAX_PX)
-    library.save_theme(theme)
-    if library.get_active_id() == theme_id:
-        redraw()
+def set_opacity(theme_id: str, value: float, area: str = AREA_MAIN) -> None:
+    """Set a background opacity for one area. Redraws if it is active."""
+    _set_area_effect(theme_id, area, "opacity", clamp_opacity(value))
+
+
+def set_blur(theme_id: str, px: int, area: str = AREA_MAIN) -> None:
+    """Set a blur radius (px) for one area. Redraws if it is active."""
+    _set_area_effect(
+        theme_id, area, "blur", clamp_blur_px(px, 0, BLUR_MIN_PX, BLUR_MAX_PX)
+    )
+
+
+def set_fit(theme_id: str, fit: str, area: str = AREA_MAIN) -> None:
+    """Set the background-size fit for one area. Redraws if active."""
+    _set_area_effect(
+        theme_id, area, "fit", fit if fit in BACKGROUND_FITS else BACKGROUND_FITS[0]
+    )
 
 
 def set_background_fit(theme_id: str, fit: str) -> None:
-    """Set a theme's background-size fit. Redraws only if it is active."""
-    theme = library.get_theme(theme_id)
-    if theme is None:
-        return
-    theme.settings["background_fit"] = (
-        fit if fit in BACKGROUND_FITS else BACKGROUND_FITS[0]
-    )
-    library.save_theme(theme)
-    if library.get_active_id() == theme_id:
-        redraw()
+    """Back-compat alias: set the main area's fit."""
+    set_fit(theme_id, fit, AREA_MAIN)
 
 
 def set_background_areas(theme_id: str, areas: str) -> None:
@@ -196,6 +219,18 @@ def set_theme_gear(theme_id: str):
     return _set_theme_image(theme_id, "gear", "Select a gear icon")
 
 
+def set_theme_toolbar(theme_id: str):
+    """Pick an image shown only on the top toolbar."""
+    return _set_theme_image(theme_id, "toolbar", "Select a top toolbar image")
+
+
+def set_theme_toolbar_bottom(theme_id: str):
+    """Pick an image shown only on the bottom toolbar."""
+    return _set_theme_image(
+        theme_id, "toolbar_bottom", "Select a bottom toolbar image"
+    )
+
+
 def _pick_image_file(caption: str) -> Path | None:
     """Ask for an image file. Returns None when the dialog is cancelled."""
     path, _ = QFileDialog.getOpenFileName(
@@ -251,6 +286,16 @@ def clear_theme_gear(theme_id: str):
 def clear_theme_background(theme_id: str):
     """Remove a theme's background image (pages use the default)."""
     return _clear_theme_image(theme_id, "background")
+
+
+def clear_theme_toolbar(theme_id: str):
+    """Remove the top toolbar image (falls back to the background)."""
+    return _clear_theme_image(theme_id, "toolbar")
+
+
+def clear_theme_toolbar_bottom(theme_id: str):
+    """Remove the bottom toolbar image (falls back to the background)."""
+    return _clear_theme_image(theme_id, "toolbar_bottom")
 
 
 def _clear_theme_image(theme_id: str, slot: str):

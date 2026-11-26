@@ -75,6 +75,13 @@
 - Toolbar บน/ล่างเป็น webview แยก (`aqt.toolbar.Toolbar`/`BottomBar`) แต่ละอันคำนวณ cover ของตัวเองเลยเป็นแถบยืด — `Show on` เลือก `All areas` (คงพฤติกรรมเดิมทั้ง 3 จอ) หรือ `Main area only` (toolbar เรียบ, default)
 - ต่อ theme ใน `theme.json` (`background_areas`), ค่าแปลกย้อนเป็น `main`; เกณฑ์ผ่าน: เลือกกลางอย่างเดียวแล้วแถบบนล่างกลับเรียบปกติ
 
+## 14. รูปรายพื้นที่ (per-area) + เผื่อขยาย [ทำแล้ว]
+- `const.AREA_MAIN/AREA_TOOLBAR/AREA_TOOLBAR_BOTTOM` + `AREA_SLOTS` + `AREA_SETTING_DEFAULTS`: เพิ่มพื้นที่ใหม่ = เพิ่ม 1 slot + 1 บรรทัดใน `AREA_SLOTS` + section ใน UI
+- แต่ละ area มีรูปของตัวเองได้ (slot `toolbar`/`toolbar_bottom` เก็บใน `bg/` แบบ filename-only); ไม่มีรูป = ใช้ background หลัก, `show on = main` = ซ่อนทุก toolbar (สิทธิ์สูงสุด)
+- effect ต่อ area: `theme.settings["areas"][area] = {opacity, blur, fit}`; ค่าที่ไม่ตั้งสืบทอดจาก main (legacy top-level keys) — เผื่อทำ UI แยกทีหลังโดยไม่ต้องย้ายข้อมูล
+- UI: Images tab มี section `Top toolbar image` / `Bottom toolbar image` (Enable + Set/Clear + preview 300×30) ใต้ `Show on`; disabled เมื่อ main-only
+- หมายเหตุ: ยังไม่มี UI แยก opacity/blur/fit ต่อ area (model รองรับแล้ว)
+
 ## 11. ค้นหา theme ใน Library [ทำแล้ว]
 - ช่อง search เหนือรายชื่อ + ปุ่ม Clear: กรองแบบ LIKE ตามชื่อ/id (case-insensitive), พิมพ์แล้วซ่อนแถวทันที
 - selection ขยับไปแถวที่ยังเห็นเสมอ; ถ้าไม่เหลือแถวเลยปุ่ม action ดับ; ล้างช่อง (ปุ่ม Clear) กลับมาเลือกแถวแรกที่เห็น

@@ -1,10 +1,21 @@
 # CSS generation + injection. All background styling lives here —
 # pages, night mode tweaks, reviewer vs. browser differences go here later.
+#
+# Areas (NOTES #14): every page belongs to one area ("main", "toolbar",
+# "toolbar_bottom"). An area can carry its own image and its own effects;
+# anything unset inherits from "main" (library.Theme.area_* does that).
 
 from urllib.parse import quote
 
 from . import library
-from .const import ADDON, FIT_CSS_SIZE, LIBRARY_URL_PREFIX
+from .const import (
+    ADDON,
+    AREA_MAIN,
+    AREA_TOOLBAR,
+    AREA_TOOLBAR_BOTTOM,
+    FIT_CSS_SIZE,
+    LIBRARY_URL_PREFIX,
+)
 
 
 def _addon_file_url(theme_id: str, rel: str) -> str:
@@ -15,41 +26,65 @@ def _addon_file_url(theme_id: str, rel: str) -> str:
 
 # Top/bottom toolbar webviews render their own copy of the background,
 # which looks like detached bands (cover is computed per webview).
-# "main" area themes skip these so only the content view shows the image.
-# Detected by webview class (when Anki passes it) and by the toolbar
-# stylesheets (ground truth from Anki's own toolbar.draw calls).
-_TOOLBAR_CONTEXTS = frozenset({"aqt.toolbar.Toolbar", "aqt.toolbar.BottomBar"})
-_TOOLBAR_CSS = frozenset({"toolbar.css", "toolbar-bottom.css"})
+# Detected by webview class (real names from a live Anki session) and by
+# the toolbar stylesheets (ground truth from Anki's own toolbar.draw calls).
+_TOOLBAR_CONTEXTS = {
+    "aqt.toolbar.Toolbar": AREA_TOOLBAR,
+    "aqt.toolbar.TopToolbar": AREA_TOOLBAR,
+    "aqt.toolbar.BottomBar": AREA_TOOLBAR_BOTTOM,
+    "aqt.deckbrowser.DeckBrowserBottomBar": AREA_TOOLBAR_BOTTOM,
+}
+_TOOLBAR_CSS = {
+    "toolbar.css": AREA_TOOLBAR,
+    "toolbar-bottom.css": AREA_TOOLBAR_BOTTOM,
+}
 
 
-def _is_toolbar_context(context) -> bool:
+def page_area(web_content, context) -> str:
+    """Which background area this webview belongs to (default "main")."""
     cls = type(context)
-    return f"{cls.__module__}.{cls.__name__}" in _TOOLBAR_CONTEXTS
-
-
-def _is_toolbar_page(web_content, context) -> bool:
-    if _is_toolbar_context(context):
-        return True
+    area = _TOOLBAR_CONTEXTS.get(f"{cls.__module__}.{cls.__name__}")
+    if area:
+        return area
     try:
-        css = getattr(web_content, "css", None) or []
-        names = {str(path).split("/")[-1] for path in css}
+        for path in getattr(web_content, "css", None) or []:
+            area = _TOOLBAR_CSS.get(str(path).split("/")[-1])
+            if area:
+                return area
     except Exception:
-        return False
-    return not _TOOLBAR_CSS.isdisjoint(names)
+        pass
+    return AREA_MAIN
 
 
-def build_css(theme=None, context=None) -> str:
-    if theme is None:
-        theme = library.get_active()
-    if theme is None or not theme.background_rel:
-        return ""
+def area_image_rel(theme, area: str) -> str:
+    """Image used for an area.
+
+    An area's own image always wins (and works even with "Show on =
+    main"). Without one, toolbars inherit the main background only when
+    the theme shows it everywhere; with "main" they stay plain.
+    """
+    if area != AREA_MAIN:
+        rel = theme.area_rel(area)
+        if rel and theme.area_enabled(area):
+            return rel
+        if theme.background_areas == "main":
+            return ""
     if not theme.background_enabled:
         return ""
-    if theme.background_areas == "main" and _is_toolbar_context(context):
+    return theme.background_rel
+
+
+def build_css(theme=None, area: str = AREA_MAIN) -> str:
+    if theme is None:
+        theme = library.get_active()
+    if theme is None:
+        return ""
+    rel = area_image_rel(theme, area)
+    if not rel:
         return ""
 
-    url = _addon_file_url(theme.id, theme.background_rel)
-    size = FIT_CSS_SIZE.get(theme.background_fit, "cover")
+    url = _addon_file_url(theme.id, rel)
+    size = FIT_CSS_SIZE.get(theme.area_fit(area), "cover")
     return f"""
     body::before {{
         content: "";
@@ -60,8 +95,8 @@ def build_css(theme=None, context=None) -> str:
         background-position: center;
         background-repeat: no-repeat;
         background-attachment: fixed;
-        opacity: {theme.opacity};
-        filter: blur({theme.blur}px);
+        opacity: {theme.area_opacity(area)};
+        filter: blur({theme.area_blur(area)}px);
         z-index: -99;
         pointer-events: none;
     }}
@@ -124,13 +159,12 @@ def inject_css(web_content, context) -> None:
     theme = library.get_active()
     if theme is None:
         return
+    # Classify the page BEFORE appending theme CSS: a user stylesheet
+    # named toolbar.css must not make a main page look like a toolbar.
+    area = page_area(web_content, context)
     for url in css_urls(theme, web_content):
         web_content.css.append(url)
-    if theme.background_areas == "main" and _is_toolbar_page(
-        web_content, context
-    ):
-        return
-    css = build_css(theme, context)
+    css = build_css(theme, area)
     if css:
         web_content.head += f"<style>{css}</style>"
     gear_css = build_gear_css()

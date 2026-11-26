@@ -32,9 +32,26 @@ LARGE_IMAGE_WARN_BYTES = 15 * 1024 * 1024
 BACKGROUND_FITS = ("cover", "contain", "fill")
 FIT_CSS_SIZE = {"cover": "cover", "contain": "contain", "fill": "100% 100%"}
 
-# Where the background image is shown: every webview ("all"), or the
-# main content view only ("main", toolbars stay plain).
+# "Show on" switch for the whole theme: every page, or the main view only.
 BACKGROUND_AREAS = ("all", "main")
+
+# Background areas, in UI order. Each area may carry its own image plus
+# its own effects (opacity/blur/fit); unset values inherit from "main",
+# so adding a new area is one line here + one slot + one UI section.
+AREA_MAIN = "main"
+AREA_TOOLBAR = "toolbar"
+AREA_TOOLBAR_BOTTOM = "toolbar_bottom"
+BACKGROUND_AREAS_ALL = (AREA_MAIN, AREA_TOOLBAR, AREA_TOOLBAR_BOTTOM)
+# Area -> asset slot that stores its own image ("" = no per-area image).
+AREA_SLOTS = {
+    AREA_MAIN: "background",
+    AREA_TOOLBAR: "toolbar",
+    AREA_TOOLBAR_BOTTOM: "toolbar_bottom",
+}
+# Toolbar areas: only shown when the theme's "Show on" is "all".
+TOOLBAR_AREAS = (AREA_TOOLBAR, AREA_TOOLBAR_BOTTOM)
+# Per-area effect keys and their defaults (all inherit from "main").
+AREA_SETTING_DEFAULTS = {"opacity": 1.0, "blur": 0, "fit": "cover"}
 
 # Blur slider range for the background image (px, integers).
 BLUR_MIN_PX = 0

@@ -25,6 +25,9 @@ from pathlib import Path
 from . import config_store
 from .const import (
     ADDON_DIR,
+    AREA_MAIN,
+    AREA_SETTING_DEFAULTS,
+    AREA_SLOTS,
     BACKGROUND_AREAS,
     BACKGROUND_FITS,
     BLUR_MAX_PX,
@@ -35,6 +38,10 @@ from .const import (
     MAX_NAME_LEN,
 )
 from .utils import clamp_blur_px, clamp_opacity, unique_dest_name
+
+# Area -> legacy top-level settings key (main effects live at the top
+# level for older theme.json files; per-area overrides use settings["areas"]).
+_AREA_LEGACY_KEY = {"opacity": "opacity", "blur": "blur", "fit": "background_fit"}
 
 THEME_JSON = "theme.json"
 
@@ -48,6 +55,10 @@ def _trash_dir() -> Path:
 SLOT_DIRS = {
     "background": "bg",
     "background_night": "bg",
+    # Optional per-toolbar overrides: when set, that toolbar shows this
+    # image instead of the main background.
+    "toolbar": "bg",
+    "toolbar_bottom": "bg",
     "gear": "gear",
     "css": "css",
     "cover": "preview",
@@ -71,6 +82,8 @@ DEFAULT_SETTINGS = {
     "blur": 0,
     "background_fit": "cover",
     "background_areas": "main",
+    "toolbar_enabled": True,
+    "toolbar_bottom_enabled": True,
 }
 
 
@@ -163,6 +176,64 @@ class Theme:
         """Where the image shows: every webview ("all") or main view only."""
         areas = str(self.settings.get("background_areas", "main"))
         return areas if areas in BACKGROUND_AREAS else "main"
+
+    # -- per-area settings (NOTES #14) ---------------------------------
+    # Each area inherits any effect it does not set itself from "main",
+    # which in turn falls back to the legacy top-level keys.
+
+    def area_block(self, area: str) -> dict:
+        """Per-area override dict (never shared/mutated by callers)."""
+        areas = self.settings.get("areas")
+        if not isinstance(areas, dict):
+            return {}
+        block = areas.get(area)
+        return block if isinstance(block, dict) else {}
+
+    def area_setting(self, area: str, key: str):
+        """Resolve one effect for an area: own value -> main -> default."""
+        if key in self.area_block(area):
+            return self.area_block(area)[key]
+        if area != AREA_MAIN and key in self.area_block(AREA_MAIN):
+            # Future-proof: an explicit main-area override wins over legacy.
+            value = self.area_block(AREA_MAIN)[key]
+        else:
+            value = self.settings.get(_AREA_LEGACY_KEY.get(key, key), None)
+        return AREA_SETTING_DEFAULTS[key] if value is None else value
+
+    def area_opacity(self, area: str | None = None) -> float:
+        return clamp_opacity(self.area_setting(area or AREA_MAIN, "opacity"))
+
+    def area_blur(self, area: str | None = None) -> int:
+        return clamp_blur_px(
+            self.area_setting(area or AREA_MAIN, "blur"),
+            0,
+            BLUR_MIN_PX,
+            BLUR_MAX_PX,
+        )
+
+    def area_fit(self, area: str | None = None) -> str:
+        fit = str(self.area_setting(area or AREA_MAIN, "fit"))
+        return fit if fit in BACKGROUND_FITS else BACKGROUND_FITS[0]
+
+    def slot_rel(self, slot: str) -> str:
+        """Category-relative location for any image slot ('' when unset)."""
+        category = SLOT_DIRS.get(slot)
+        name = self.assets.get(slot, "")
+        if category is None or not name:
+            return ""
+        return f"{category}/{name}"
+
+    def area_rel(self, area: str) -> str:
+        """Category-relative image set for an area itself ('' when none)."""
+        return self.slot_rel(AREA_SLOTS.get(area, ""))
+
+    def area_enabled(self, area: str) -> bool:
+        """Whether this area shows its own image (on by default)."""
+        return self.slot_enabled(AREA_SLOTS.get(area, ""))
+
+    def slot_enabled(self, slot: str) -> bool:
+        """Per-slot on/off flag, on by default."""
+        return bool(self.settings.get(f"{slot}_enabled", True))
 
     @property
     def background_enabled(self) -> bool:
@@ -417,6 +488,16 @@ def set_cover(theme_id: str, src: Path) -> Theme | None:
     return set_slot_image(theme_id, "cover", src)
 
 
+def set_toolbar(theme_id: str, src: Path) -> Theme | None:
+    """Copy an image in as the top toolbar's own background."""
+    return set_slot_image(theme_id, "toolbar", src)
+
+
+def set_toolbar_bottom(theme_id: str, src: Path) -> Theme | None:
+    """Copy an image in as the bottom toolbar's own background."""
+    return set_slot_image(theme_id, "toolbar_bottom", src)
+
+
 def set_slot_image(theme_id: str, slot: str, src: Path) -> Theme | None:
     """Copy an outside image into a theme slot (filename-only, like bg/)."""
     category = SLOT_DIRS.get(slot)
@@ -453,6 +534,16 @@ def clear_background(theme_id: str) -> Theme | None:
 def clear_cover(theme_id: str) -> Theme | None:
     """Remove a theme's cover art (pickers fall back to background)."""
     return clear_slot(theme_id, "cover")
+
+
+def clear_toolbar(theme_id: str) -> Theme | None:
+    """Remove the top toolbar's own image (falls back to the theme background)."""
+    return clear_slot(theme_id, "toolbar")
+
+
+def clear_toolbar_bottom(theme_id: str) -> Theme | None:
+    """Remove the bottom toolbar's own image (falls back to the background)."""
+    return clear_slot(theme_id, "toolbar_bottom")
 
 
 def clear_slot(theme_id: str, slot: str) -> Theme | None:
@@ -647,7 +738,7 @@ def css_enabled(theme: Theme) -> bool:
 
 def set_image_enabled(theme_id: str, slot: str, enabled: bool) -> None:
     """Turn a theme's image slot on/off (redraw is the caller's job)."""
-    if slot not in ("background", "gear"):
+    if slot not in SLOT_DIRS:
         return
     theme = get_theme(theme_id)
     if theme is None:
