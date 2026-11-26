@@ -475,7 +475,7 @@ class SettingsDialog(QDialog):
         self.btn_apply_list = QPushButton("Apply Theme")
         self.btn_customize = QPushButton("Customize...")
         self.btn_rename = QPushButton("Rename...")
-        self.btn_duplicate = QPushButton("Duplicate")
+        self.btn_duplicate = QPushButton("Duplicate...")
         self.btn_delete = QPushButton("Delete")
         for button in (
             self.btn_apply_list,

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Library: `Duplicate...` เติม `...` ให้ครบตาม convention (ปุ่มที่เปิด dialog ต่อต้องมี …)
 - Library: `Add Theme...` ย้ายลงไปอยู่เหนือ `Import...`
 - Library: `Open Folder` เปิดโฟลเดอร์ของ theme ที่เลือก (แถว `Default` เปิดโฟลเดอร์ library เหมือนเดิม)
 - Library: ช่อง Search กรองรายชื่อตามชื่อ/id แบบ LIKE (ไม่สนตัวพิมพ์เล็กใหญ่) + ปุ่ม Clear; แถวที่ถูกซ่อนแล้ว selection ขยับไปแถวที่เห็น ถ้าไม่เหลือเลยปุ่ม action ดับ
