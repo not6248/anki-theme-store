@@ -14,11 +14,13 @@ from aqt.qt import (
     QDialog,
     QHBoxLayout,
     QIcon,
+    QKeySequence,
     QLabel,
     QLineEdit,
     QListWidget,
     QPlainTextEdit,
     QPushButton,
+    QShortcut,
     QSize,
     QSlider,
     QSpinBox,
@@ -462,6 +464,12 @@ class SettingsDialog(QDialog):
         list_col.addWidget(self.empty_hint)
         self.theme_list.itemDoubleClicked.connect(self._on_library_activated)
         self.theme_list.currentRowChanged.connect(self._on_library_row_changed)
+        # F2 renames the selected theme (same window as the Rename button).
+        self._shortcut_rename = QShortcut(QKeySequence("F2"), self.theme_list)
+        self._shortcut_rename.setContext(
+            Qt.ShortcutContext.WidgetWithChildrenShortcut
+        )
+        self._shortcut_rename.activated.connect(self._on_rename)
 
         # Right: actions for the selected theme, then library + sharing.
         side_widget = QWidget()

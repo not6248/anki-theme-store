@@ -26,6 +26,22 @@ class FakeSignal:
             cb(*args)
 
 
+class FakeKeySequence:
+    def __init__(self, keys=""):
+        self.keys = keys
+
+
+class FakeShortcut:
+    def __init__(self, key=None, parent=None):
+        self.key = key.keys if isinstance(key, FakeKeySequence) else key
+        self.parent = parent
+        self.context = None
+        self.activated = FakeSignal()
+
+    def setContext(self, context):
+        self.context = context
+
+
 class FakeSize:
     def __init__(self, w, h):
         self._w = w
@@ -639,6 +655,11 @@ class FakeCursorShape:
     PointingHandCursor = "pointing_hand"
 
 
+class FakeShortcutContext:
+    WindowShortcut = "window"
+    WidgetWithChildrenShortcut = "widget_with_children"
+
+
 class FakeQt:
     AspectRatioMode = FakeAspect
     TransformationMode = FakeTransform
@@ -647,6 +668,7 @@ class FakeQt:
     CursorShape = FakeCursorShape
     PenStyle = FakePenStyle
     GlobalColor = FakeGlobalColor
+    ShortcutContext = FakeShortcutContext
     TextElideMode = FakeElide
     ScrollBarPolicy = FakeScrollBarPolicy
     PenStyle = FakePenStyle
@@ -690,6 +712,8 @@ def fake_qt(monkeypatch):
         "QTimer": FakeTimer,
         "QSpinBox": FakeSpin,
         "QPushButton": FakeButton,
+        "QShortcut": FakeShortcut,
+        "QKeySequence": FakeKeySequence,
         "QStackedWidget": FakeStack,
         "QTabWidget": FakeTabs,
         "QCheckBox": FakeCheck,
@@ -2117,6 +2141,35 @@ def test_open_folder_passes_selected_theme(addon_mgr, fake_qt, lib_dir, monkeypa
     dlg.theme_list.setCurrentRow(0)  # Default row -> library fallback
     dlg.btn_folder.clicked.emit()
     assert seen == [target.id, ""]
+
+
+def test_f2_opens_rename_for_selected_theme(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    import theme_store.dialog as dialog_mod
+
+    opened = []
+
+    class FakeNameDialog:
+        def __init__(self, parent, title, label, initial=""):
+            opened.append((title, initial))
+
+        def exec(self):
+            return 0  # cancel: only the opening matters here
+
+    monkeypatch.setattr(dialog_mod, "TextInputDialog", FakeNameDialog)
+    dlg, theme = _open(addon_mgr, lib_dir)
+
+    assert dlg._shortcut_rename.key == "F2"
+    assert (
+        dlg._shortcut_rename.context
+        == dialog_mod.Qt.ShortcutContext.WidgetWithChildrenShortcut
+    )
+
+    dlg._shortcut_rename.activated.emit()
+    assert opened == [("Rename Theme", theme.name)]
+
+    dlg.theme_list.setCurrentRow(0)  # Default row: nothing to rename
+    dlg._shortcut_rename.activated.emit()
+    assert len(opened) == 1
 
 
 def test_footer_has_about_and_support_buttons(addon_mgr, fake_qt, lib_dir):

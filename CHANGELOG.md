@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Library: กด `F2` เปิดหน้าต่าง Rename ของ theme ที่เลือก (เหมือนปุ่ม `Rename...`)
 - Library: `Duplicate...` เติม `...` ให้ครบตาม convention (ปุ่มที่เปิด dialog ต่อต้องมี …)
 - Library: `Add Theme...` ย้ายลงไปอยู่เหนือ `Import...`
 - Library: `Open Folder` เปิดโฟลเดอร์ของ theme ที่เลือก (แถว `Default` เปิดโฟลเดอร์ library เหมือนเดิม)
