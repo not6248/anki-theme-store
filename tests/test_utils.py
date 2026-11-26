@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from theme_store.utils import (
+    clamp_blur_px,
     clamp_opacity,
     is_image_file,
     shorten,
@@ -32,6 +33,23 @@ def test_clamp_opacity(value, expected):
 def test_clamp_opacity_custom_default():
     assert clamp_opacity("bad", default=0.2) == 0.2
     assert clamp_opacity(None, default=99) == 1.0  # default itself clamped
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        (0, 0),
+        (5, 5),
+        ("7", 7),
+        (3.9, 3),
+        (99, 20),  # clamped from above
+        (-2, 0),  # clamped from below
+        ("bad", 0),  # invalid -> default
+        (None, 0),  # invalid -> default
+    ],
+)
+def test_clamp_blur_px(value, expected):
+    assert clamp_blur_px(value) == expected
 
 
 def test_is_image_file_accepts_images(tmp_path):

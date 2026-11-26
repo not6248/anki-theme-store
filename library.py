@@ -23,8 +23,17 @@ from datetime import datetime
 from pathlib import Path
 
 from . import config_store
-from .const import ADDON_DIR, IMAGE_EXTS, LEGACY_THEME_DIR, LIBRARY_DIR, MAX_NAME_LEN
-from .utils import clamp_opacity, unique_dest_name
+from .const import (
+    ADDON_DIR,
+    BACKGROUND_FITS,
+    BLUR_MAX_PX,
+    BLUR_MIN_PX,
+    IMAGE_EXTS,
+    LEGACY_THEME_DIR,
+    LIBRARY_DIR,
+    MAX_NAME_LEN,
+)
+from .utils import clamp_blur_px, clamp_opacity, unique_dest_name
 
 THEME_JSON = "theme.json"
 
@@ -55,7 +64,12 @@ CSS_TARGETS = (
     "toolbar",
     "toolbar-bottom",
 )
-DEFAULT_SETTINGS = {"opacity": 1.0, "css_enabled": True}
+DEFAULT_SETTINGS = {
+    "opacity": 1.0,
+    "css_enabled": True,
+    "blur": 0,
+    "background_fit": "cover",
+}
 
 
 @dataclass
@@ -128,6 +142,19 @@ class Theme:
     @property
     def opacity(self) -> float:
         return clamp_opacity(self.settings.get("opacity", 1.0))
+
+    @property
+    def blur(self) -> int:
+        """Background blur radius in px (filter: blur)."""
+        return clamp_blur_px(
+            self.settings.get("blur", 0), 0, BLUR_MIN_PX, BLUR_MAX_PX
+        )
+
+    @property
+    def background_fit(self) -> str:
+        """CSS background-size for the image (cover/contain)."""
+        fit = str(self.settings.get("background_fit", BACKGROUND_FITS[0]))
+        return fit if fit in BACKGROUND_FITS else BACKGROUND_FITS[0]
 
     @property
     def background_enabled(self) -> bool:

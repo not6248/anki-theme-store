@@ -82,6 +82,7 @@ setattr(aqt_qt, "QFileDialog", MagicMock(name="QFileDialog"))
 setattr(aqt_qt, "QColor", MagicMock(name="QColor"))
 setattr(aqt_qt, "QShortcut", MagicMock(name="QShortcut"))
 setattr(aqt_qt, "QKeySequence", MagicMock(name="QKeySequence"))
+setattr(aqt_qt, "QComboBox", MagicMock(name="QComboBox"))
 setattr(aqt_qt, "QDesktopServices", MagicMock(name="QDesktopServices"))
 setattr(aqt_qt, "QUrl", MagicMock(name="QUrl"))
 setattr(

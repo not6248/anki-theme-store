@@ -11,8 +11,14 @@ from aqt.utils import askUser, openFolder, showInfo
 
 from . import bundle as bundle_mod
 from . import config_store, library
-from .const import LARGE_IMAGE_WARN_BYTES, MAX_NAME_LEN
-from .utils import clamp_opacity, shorten
+from .const import (
+    BACKGROUND_FITS,
+    BLUR_MAX_PX,
+    BLUR_MIN_PX,
+    LARGE_IMAGE_WARN_BYTES,
+    MAX_NAME_LEN,
+)
+from .utils import clamp_blur_px, clamp_opacity, shorten
 
 IMAGE_FILTER = "Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.svg)"
 
@@ -72,6 +78,30 @@ def set_opacity(theme_id: str, value: float) -> None:
     if theme is None:
         return
     theme.settings["opacity"] = clamp_opacity(value)
+    library.save_theme(theme)
+    if library.get_active_id() == theme_id:
+        redraw()
+
+
+def set_blur(theme_id: str, px: int) -> None:
+    """Set a theme's background blur radius (px). Redraws if active."""
+    theme = library.get_theme(theme_id)
+    if theme is None:
+        return
+    theme.settings["blur"] = clamp_blur_px(px, 0, BLUR_MIN_PX, BLUR_MAX_PX)
+    library.save_theme(theme)
+    if library.get_active_id() == theme_id:
+        redraw()
+
+
+def set_background_fit(theme_id: str, fit: str) -> None:
+    """Set a theme's background-size fit. Redraws only if it is active."""
+    theme = library.get_theme(theme_id)
+    if theme is None:
+        return
+    theme.settings["background_fit"] = (
+        fit if fit in BACKGROUND_FITS else BACKGROUND_FITS[0]
+    )
     library.save_theme(theme)
     if library.get_active_id() == theme_id:
         redraw()

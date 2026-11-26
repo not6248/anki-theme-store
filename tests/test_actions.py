@@ -237,6 +237,86 @@ def test_set_opacity_unknown_theme_does_nothing(addon_mgr, lib_dir, monkeypatch)
     assert redrawn == []
 
 
+def _blur(theme_id):
+    loaded = library.get_theme(theme_id)
+    assert loaded is not None
+    return loaded.blur
+
+
+def _fit(theme_id):
+    loaded = library.get_theme(theme_id)
+    assert loaded is not None
+    return loaded.background_fit
+
+
+def test_blur_and_fit_defaults(addon_mgr, lib_dir):
+    theme = _make_theme(lib_dir)
+
+    assert _blur(theme.id) == 0
+    assert _fit(theme.id) == "cover"
+
+
+def test_set_blur_clamps_and_saves(addon_mgr, lib_dir, monkeypatch):
+    theme = _make_theme(lib_dir)
+    library.set_active_id(theme.id)
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    actions.set_blur(theme.id, 99)
+    assert _blur(theme.id) == 20
+    actions.set_blur(theme.id, -5)
+    assert _blur(theme.id) == 0
+    actions.set_blur(theme.id, 7)
+    assert _blur(theme.id) == 7
+    assert redrawn == [True, True, True]
+
+
+def test_set_blur_inactive_theme_saves_quietly(addon_mgr, lib_dir, monkeypatch):
+    theme = _make_theme(lib_dir, "a.png", name="A")
+    other = _make_theme(lib_dir, "b.png", name="B")
+    library.set_active_id(other.id)
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    actions.set_blur(theme.id, 4)
+
+    assert _blur(theme.id) == 4
+    assert redrawn == []  # not active: saved, but no redraw
+
+
+def test_set_blur_unknown_theme_does_nothing(addon_mgr, lib_dir, monkeypatch):
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    actions.set_blur("ghost", 4)
+
+    assert redrawn == []
+
+
+def test_set_background_fit_valid_and_invalid(addon_mgr, lib_dir, monkeypatch):
+    theme = _make_theme(lib_dir)
+    library.set_active_id(theme.id)
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    actions.set_background_fit(theme.id, "contain")
+    assert _fit(theme.id) == "contain"
+    actions.set_background_fit(theme.id, "stretch")  # unknown -> cover
+    assert _fit(theme.id) == "cover"
+    assert redrawn == [True, True]
+
+
+def test_set_background_fit_unknown_theme_does_nothing(
+    addon_mgr, lib_dir, monkeypatch
+):
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    actions.set_background_fit("ghost", "contain")
+
+    assert redrawn == []
+
+
 def test_redraw_stays_on_reviewer_and_overview(addon_mgr, monkeypatch):
     class FakeToolbar:
         def __init__(self):

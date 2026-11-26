@@ -16,6 +16,18 @@ def clamp_opacity(value, default=1.0) -> float:
     return max(0.0, min(1.0, number))
 
 
+def clamp_blur_px(value, default=0, lo=0, hi=20) -> int:
+    """Coerce to int px and clamp into [lo, hi]. Falls back to `default`."""
+    try:
+        number = int(float(value))
+    except (TypeError, ValueError):
+        try:
+            number = int(float(default))
+        except (TypeError, ValueError):
+            number = 0
+    return max(lo, min(hi, number))
+
+
 def is_image_file(path: Path, exts: tuple[str, ...]) -> bool:
     return (
         path.is_file()

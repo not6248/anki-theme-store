@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Images: ปรับ Blur พื้นหลัง (`filter: blur()` 0–20px, slider+spin แบบเดียวกับ Opacity บันทึกหลังหยุด 250ms) + เลือก Fit `cover`/`contain` (dropdown `background-size`); เก็บใน theme.json ต่อ theme (`blur`, `background_fit`) ค่าไม่รู้จักย้อนกลับเป็น default
 - Refactor (no behavior change): image-slot sections (Background/Gear) share one builder + slot dispatch — Cover plugs in the same way; both footers share one builder
 - Library: `Open Folder` เปิดโฟลเดอร์ของ theme ที่เลือก (แถว `Default` เปิดโฟลเดอร์ library เหมือนเดิม)
 - Library: `Add Theme...` ย้ายลงไปอยู่เหนือ `Import...`

@@ -27,6 +27,13 @@ MAX_NAME_LEN = 60
 # no resize/webp — just notify when a single image is this big.
 LARGE_IMAGE_WARN_BYTES = 15 * 1024 * 1024
 
+# Background fit modes offered in the Images tab (CSS background-size).
+BACKGROUND_FITS = ("cover", "contain")
+
+# Blur slider range for the background image (px, integers).
+BLUR_MIN_PX = 0
+BLUR_MAX_PX = 20
+
 # Regex handed to setWebExports so Anki serves installed theme files.
 WEB_EXPORTS_PATTERN = r"user_files/library/.*"
 

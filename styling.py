@@ -27,11 +27,12 @@ def build_css() -> str:
         position: fixed;
         top: 0; left: 0; bottom: 0; right: 0;
         background-image: url("{url}");
-        background-size: cover;
+        background-size: {theme.background_fit};
         background-position: center;
         background-repeat: no-repeat;
         background-attachment: fixed;
         opacity: {theme.opacity};
+        filter: blur({theme.blur}px);
         z-index: -99;
         pointer-events: none;
     }}

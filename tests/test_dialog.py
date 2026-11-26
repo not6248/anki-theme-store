@@ -468,6 +468,41 @@ class FakeText:
         return self._text
 
 
+class FakeCombo:
+    def __init__(self, parent=None):
+        self._items: list[str] = []
+        self._index = -1
+        self._blocked = False
+        self._enabled = True
+        self.currentTextChanged = FakeSignal()
+
+    def addItems(self, items):
+        self._items.extend(items)
+        if self._index == -1 and self._items:
+            self._index = 0
+
+    def setCurrentText(self, text):
+        if text in self._items and self._items.index(text) != self._index:
+            self._index = self._items.index(text)
+            if not self._blocked:
+                self.currentTextChanged.emit(text)
+
+    def currentText(self):
+        if 0 <= self._index < len(self._items):
+            return self._items[self._index]
+        return ""
+
+    def setEnabled(self, enabled):
+        self._enabled = bool(enabled)
+
+    def isEnabled(self):
+        return self._enabled
+
+    def blockSignals(self, block):
+        self._blocked = block
+        return True
+
+
 class FakeSpin:
     def __init__(self, parent=None):
         self._value = 0
@@ -715,6 +750,7 @@ def fake_qt(monkeypatch):
         "QStyleOptionSlider": MagicMock(name="QStyleOptionSlider"),
         "QTimer": FakeTimer,
         "QSpinBox": FakeSpin,
+        "QComboBox": FakeCombo,
         "QPushButton": FakeButton,
         "QShortcut": FakeShortcut,
         "QKeySequence": FakeKeySequence,
@@ -1019,6 +1055,50 @@ def test_spin_change_updates_opacity_after_debounce(
     assert dlg.opacity_slider.value() == 25  # synced
     cast(FakeTimer, dlg._opacity_timer).fire()
     assert seen == [(dlg._detail_id, 0.25)]
+
+
+def test_blur_slider_updates_after_debounce(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    seen = []
+    monkeypatch.setattr(actions, "set_blur", lambda tid, v: seen.append((tid, v)))
+    dlg, _ = _open(addon_mgr, lib_dir)
+
+    dlg.blur_slider.setValue(6)
+
+    assert seen == []  # debounced: nothing saved mid-drag
+    assert cast(FakeSpin, dlg.blur_spin).value() == 6  # UI still synced
+    timer = cast(FakeTimer, dlg._blur_timer)
+    assert timer.single_shot is True
+    assert timer.interval == dialog.OPACITY_DEBOUNCE_MS
+
+    timer.fire()
+
+    assert seen == [(dlg._detail_id, 6)]
+
+
+def test_fit_combo_change_calls_action(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    seen = []
+    monkeypatch.setattr(actions, "set_background_fit", lambda tid, v: seen.append((tid, v)))
+    dlg, _ = _open(addon_mgr, lib_dir)
+
+    assert dlg.fit_combo.currentText() == "cover"
+    dlg.fit_combo.setCurrentText("contain")
+
+    assert seen == [(dlg._detail_id, "contain")]
+
+
+def test_refresh_syncs_blur_and_fit_widgets(addon_mgr, fake_qt, lib_dir):
+    from theme_store import library
+
+    dlg, theme = _open(addon_mgr, lib_dir)
+    theme.settings["blur"] = 8
+    theme.settings["background_fit"] = "contain"
+    library.save_theme(theme)
+
+    dlg.refresh_detail()
+
+    assert dlg.blur_slider.value() == 8
+    assert cast(FakeSpin, dlg.blur_spin).value() == 8
+    assert dlg.fit_combo.currentText() == "contain"
 
 
 def test_opacity_debounce_keeps_only_last_value(

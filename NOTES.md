@@ -66,6 +66,11 @@
 - `const.LARGE_IMAGE_WARN_BYTES = 15MB`, เตือนใน `actions.set_theme_background()` ด้วย `showInfo` (warn-only ไปต่อได้) — ข้อความบอกขนาด + ว่าเก็บตามเดิม + Export จะใหญ่
 - เกณฑ์ 15MB มาจาก bundle guard (`MAX_TOTAL_BYTES 200MB`) — 1 รูปไม่ควรเกิน ~1/10 ของเพดาน
 
+## 12. เอฟเฟกต์พื้นหลัง: blur + fit [ทำแล้ว]
+- Blur 0–20px (`filter: blur()`) ผ่าน slider+spin + debounce แบบเดียวกับ Opacity; Fit dropdown `cover`/`contain` (`background-size`)
+- เก็บต่อ theme ใน `theme.json` (`blur`, `background_fit`), ค่าแปลกย้อนเป็น default; ปิด Enable เก็บไฟล์ไว้แต่ไม่แสดงผลเหมือนเดิม
+- เกณฑ์ผ่าน: ปรับ blur/fit แล้วเห็นผลใน Anki ทันทีหลังหยุดลาก (redraw เฉพาะ theme ที่ active)
+
 ## 11. ค้นหา theme ใน Library [ทำแล้ว]
 - ช่อง search เหนือรายชื่อ + ปุ่ม Clear: กรองแบบ LIKE ตามชื่อ/id (case-insensitive), พิมพ์แล้วซ่อนแถวทันที
 - selection ขยับไปแถวที่ยังเห็นเสมอ; ถ้าไม่เหลือแถวเลยปุ่ม action ดับ; ล้างช่อง (ปุ่ม Clear) กลับมาเลือกแถวแรกที่เห็น

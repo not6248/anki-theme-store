@@ -12,6 +12,7 @@ from aqt import mw
 from aqt.qt import (
     QCheckBox,
     QColor,
+    QComboBox,
     QDesktopServices,
     QDialog,
     QHBoxLayout,
@@ -42,7 +43,15 @@ from aqt.utils import showInfo
 
 from . import actions, library
 from .bundle import addon_version
-from .const import KOFI_SYMBOL, MAX_NAME_LEN, REPO_URL, SUPPORT_URL
+from .const import (
+    BACKGROUND_FITS,
+    BLUR_MAX_PX,
+    BLUR_MIN_PX,
+    KOFI_SYMBOL,
+    MAX_NAME_LEN,
+    REPO_URL,
+    SUPPORT_URL,
+)
 from .library import CSS_TARGETS, Theme
 
 TITLE = "Theme Store Settings"
@@ -446,6 +455,12 @@ class SettingsDialog(QDialog):
         self._opacity_timer.setInterval(OPACITY_DEBOUNCE_MS)
         self._opacity_timer.timeout.connect(self._flush_opacity)
 
+        self._pending_blur: int | None = None
+        self._blur_timer = QTimer(self)
+        self._blur_timer.setSingleShot(True)
+        self._blur_timer.setInterval(OPACITY_DEBOUNCE_MS)
+        self._blur_timer.timeout.connect(self._flush_blur)
+
         self.refresh()
         if library.get_active() is None:
             self.pages.setCurrentIndex(PAGE_LIBRARY)
@@ -708,6 +723,9 @@ class SettingsDialog(QDialog):
 
         self.opacity_slider.valueChanged.connect(self._on_slider_changed)
         self.opacity_spin.valueChanged.connect(self._on_spin_changed)
+        self.blur_slider.valueChanged.connect(self._on_blur_slider_changed)
+        self.blur_spin.valueChanged.connect(self._on_blur_spin_changed)
+        self.fit_combo.currentTextChanged.connect(self._on_fit_changed)
         self.css_list.currentRowChanged.connect(self._on_css_row_changed)
         self.css_enable.toggled.connect(self._on_css_toggled)
         self.btn_css_edit.clicked.connect(self._on_css_edit)
@@ -780,6 +798,23 @@ class SettingsDialog(QDialog):
         self.opacity_slider.setOrientation(Qt.Orientation.Horizontal)
         self.opacity_slider.setRange(0, 100)
         opacity_row.addWidget(self.opacity_slider, 1)
+        img_layout.addWidget(QLabel("Blur"))
+        blur_row = QHBoxLayout()
+        blur_row.setContentsMargins(0, 0, 0, 0)
+        blur_row.setSpacing(GAP)
+        img_layout.addLayout(blur_row)
+        self.blur_spin = QSpinBox()
+        self.blur_spin.setRange(BLUR_MIN_PX, BLUR_MAX_PX)
+        self.blur_spin.setSuffix(" px")
+        blur_row.addWidget(self.blur_spin)
+        self.blur_slider = JumpSlider()
+        self.blur_slider.setOrientation(Qt.Orientation.Horizontal)
+        self.blur_slider.setRange(BLUR_MIN_PX, BLUR_MAX_PX)
+        blur_row.addWidget(self.blur_slider, 1)
+        img_layout.addWidget(QLabel("Fit"))
+        self.fit_combo = QComboBox()
+        self.fit_combo.addItems(list(BACKGROUND_FITS))
+        img_layout.addWidget(self.fit_combo)
         self.gear_enable, self.gear_preview, self.btn_set_gear, self.btn_clear_gear = (
             self._build_image_section(
                 img_layout, "Gear icon (deck list)", "Set Gear...",
@@ -814,17 +849,20 @@ class SettingsDialog(QDialog):
             return
         if theme_id != self._detail_id:
             self._flush_opacity()
+            self._flush_blur()
         self._detail_id = theme_id
         self.refresh_detail()
         self.pages.setCurrentIndex(PAGE_DETAIL)
 
     def _on_apply(self) -> None:
         self._flush_opacity()
+        self._flush_blur()
         self._run_modal(actions.apply_theme, self._detail_id)
         self.refresh_detail()
 
     def _on_back(self) -> None:
         self._flush_opacity()
+        self._flush_blur()
         detail_id = self._detail_id
         self.pages.setCurrentIndex(PAGE_LIBRARY)
         self.refresh_library()
@@ -837,10 +875,12 @@ class SettingsDialog(QDialog):
 
     def accept(self) -> None:
         self._flush_opacity()
+        self._flush_blur()
         super().accept()
 
     def closeEvent(self, event) -> None:
         self._flush_opacity()
+        self._flush_blur()
         super().closeEvent(event)
 
     def _run_modal(self, func, *args, **kwargs):
@@ -933,6 +973,10 @@ class SettingsDialog(QDialog):
         self.detail_status.setText("● Active" if is_active else "○ Preview")
         self.btn_apply.setEnabled(not is_active)
         self._sync_opacity_widgets(int(theme.opacity * 100))
+        self._sync_blur_widgets(theme.blur)
+        self.fit_combo.blockSignals(True)
+        self.fit_combo.setCurrentText(theme.background_fit)
+        self.fit_combo.blockSignals(False)
         has_bg = theme.background_path is not None
         bg_on = has_bg and theme.background_enabled
         self.bg_enable.blockSignals(True)
@@ -942,6 +986,9 @@ class SettingsDialog(QDialog):
         self.btn_clear_bg.setEnabled(has_bg)
         self.opacity_spin.setEnabled(bg_on)
         self.opacity_slider.setEnabled(bg_on)
+        self.blur_spin.setEnabled(bg_on)
+        self.blur_slider.setEnabled(bg_on)
+        self.fit_combo.setEnabled(bg_on)
         has_gear = theme.gear_path is not None
         gear_on = has_gear and theme.gear_enabled
         self.gear_enable.blockSignals(True)
@@ -1006,6 +1053,33 @@ class SettingsDialog(QDialog):
             return
         actions.set_opacity(self._detail_id, value / 100)
 
+    def _on_blur_slider_changed(self, value: int) -> None:
+        self._sync_blur_widgets(value)
+        self._schedule_blur(value)
+
+    def _on_blur_spin_changed(self, value: int) -> None:
+        self._sync_blur_widgets(value)
+        self._schedule_blur(value)
+
+    def _schedule_blur(self, value: int) -> None:
+        """Remember the value; save + redraw once the user pauses."""
+        self._pending_blur = value
+        self._blur_timer.start()
+
+    def _flush_blur(self) -> None:
+        """Apply the last pending blur value now (no-op when idle)."""
+        self._blur_timer.stop()
+        value = self._pending_blur
+        self._pending_blur = None
+        if value is None or not self._detail_id:
+            return
+        actions.set_blur(self._detail_id, value)
+
+    def _on_fit_changed(self, fit: str) -> None:
+        if not self._detail_id:
+            return
+        actions.set_background_fit(self._detail_id, fit)
+
     def _on_set_slot(self, slot: str, _checked: bool = False) -> None:
         set_action = getattr(actions, f"set_theme_{slot}")
         if self._run_modal(set_action, self._detail_id) is not None:
@@ -1032,6 +1106,14 @@ class SettingsDialog(QDialog):
         self.opacity_spin.blockSignals(True)
         self.opacity_spin.setValue(value)
         self.opacity_spin.blockSignals(False)
+
+    def _sync_blur_widgets(self, value: int) -> None:
+        self.blur_slider.blockSignals(True)
+        self.blur_slider.setValue(value)
+        self.blur_slider.blockSignals(False)
+        self.blur_spin.blockSignals(True)
+        self.blur_spin.setValue(value)
+        self.blur_spin.blockSignals(False)
 
     def _update_preview(self) -> None:
         theme = library.get_theme(self._detail_id)

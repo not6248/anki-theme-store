@@ -74,6 +74,23 @@ def test_build_css_clamps_bad_opacity(monkeypatch, lib_dir, tmp_path):
         assert f"opacity: {good}" in styling.build_css()
 
 
+def test_build_css_blur_and_fit(monkeypatch, lib_dir, tmp_path):
+    theme = _theme(lib_dir, tmp_path)
+    _setup(monkeypatch, theme)
+    css = styling.build_css()
+    assert "background-size: cover" in css
+    assert "filter: blur(0px)" in css
+
+    theme.settings["blur"] = 99
+    theme.settings["background_fit"] = "contain"
+    css = styling.build_css()
+    assert "background-size: contain" in css
+    assert "filter: blur(20px)" in css
+
+    theme.settings["background_fit"] = "stretch"  # unknown -> cover
+    assert "background-size: cover" in styling.build_css()
+
+
 def test_inject_css_appends_style(monkeypatch, lib_dir, tmp_path):
     _setup(monkeypatch, _theme(lib_dir, tmp_path))
     web = FakeWebContent()
