@@ -1,13 +1,13 @@
 # Changelog
 
 ## Unreleased
-- About: จัดกลางสไตล์ About box มาตรฐาน (ไอคอน 64px + ชื่อใหญ่ + เวอร์ชัน + คำอธิบาย + ปุ่ม Support + เครดิต + ลิงก์ repo) อ่านสวยทั้งจอแคบ/กว้าง
-- Library: กด `F2` เปิดหน้าต่าง Rename ของ theme ที่เลือก (เหมือนปุ่ม `Rename...`)
-- Library: `Duplicate...` เติม `...` ให้ครบตาม convention (ปุ่มที่เปิด dialog ต่อต้องมี …)
-- Library: `Add Theme...` ย้ายลงไปอยู่เหนือ `Import...`
 - Library: `Open Folder` เปิดโฟลเดอร์ของ theme ที่เลือก (แถว `Default` เปิดโฟลเดอร์ library เหมือนเดิม)
+- Library: `Add Theme...` ย้ายลงไปอยู่เหนือ `Import...`
+- Library: `Duplicate...` เติม `...` ให้ครบตาม convention (ปุ่มที่เปิด dialog ต่อต้องมี …)
+- Library: กด `F2` เปิดหน้าต่าง Rename ของ theme ที่เลือก (เหมือนปุ่ม `Rename...`)
 - Library: ช่อง Search กรองรายชื่อตามชื่อ/id แบบ LIKE (ไม่สนตัวพิมพ์เล็กใหญ่) + ปุ่ม Clear; แถวที่ถูกซ่อนแล้ว selection ขยับไปแถวที่เห็น ถ้าไม่เหลือเลยปุ่ม action ดับ
 - About: footer ทั้งสองหน้ามีปุ่ม `About` + `Support` (ไอคอนถ้วย Ko-fi official) เปิดกล่อง About; ปุ่ม Support เปิด https://ko-fi.com/A8T22BBACQ ในเบราว์เซอร์; ไม่ผูก donate กับฟีเจอร์
+- About: จัดกลางสไตล์ About box มาตรฐาน (ไอคอน 64px + ชื่อใหญ่ + เวอร์ชัน + คำอธิบาย + ปุ่ม Support + เครดิต + ลิงก์ repo) ขนาดตายตัว (`ABOUT_WIDTH` กว้างคงที่ สูงตามเนื้อหา) ปรับขนาดเองไม่ได้
 - CSS editor: กด `Edit...` แล้วกด `Cancel` จะไม่สร้างไฟล์ `.css` ทิ้งไว้แล้ว (สร้างไฟล์และขึ้น `✓` เฉพาะตอนกด `Save` และวาดหน้าจอใหม่ทันที)
 - ถังขยะ `.trash/` ล้างของเกิน 30 วันอัตโนมัติตอนเปิด Anki (และประทับเวลา `mtime` ตอนลบจริง ทำให้ธีมเก่าที่เพิ่งลบไม่ถูกล้างทันที)
 - Import & Load: ตรวจชนิดข้อมูลของทุก slot (`background`, `gear`, `cover`, `css`) อย่างเข้มงวดทั้งตอน import และตอนโหลด `theme.json`

@@ -86,6 +86,9 @@ class FakeDialogBase:
     def setFixedHeight(self, height):
         self.fixed_height = height
 
+    def setFixedWidth(self, width):
+        self.fixed_width = width
+
     def setEnabled(self, enabled):
         self._enabled = bool(enabled)
 
@@ -2171,6 +2174,15 @@ def test_f2_opens_rename_for_selected_theme(addon_mgr, fake_qt, lib_dir, monkeyp
     dlg.theme_list.setCurrentRow(0)  # Default row: nothing to rename
     dlg._shortcut_rename.activated.emit()
     assert len(opened) == 1
+
+
+def test_about_dialog_has_fixed_size(addon_mgr, fake_qt):
+    import theme_store.dialog as dialog_mod
+
+    about = dialog_mod.AboutDialog(parent=None)
+
+    assert about.fixed_width == dialog_mod.ABOUT_WIDTH
+    assert about.fixed_height == about.height()
 
 
 def test_footer_has_about_and_support_buttons(addon_mgr, fake_qt, lib_dir):

@@ -57,6 +57,8 @@ PILL_RADIUS = 2
 STATUS_ICON_W = INDICATOR_W + THUMB_SIZE
 PAGE_LIBRARY = 0
 PAGE_DETAIL = 1
+# Fixed About box width (height follows the content, like TextInputDialog).
+ABOUT_WIDTH = 360
 # One spacing scale for the whole window: outer padding and gaps.
 PAD = 12
 GAP = 8
@@ -290,6 +292,13 @@ class AboutDialog(QDialog):
         self.btn_close.setMinimumHeight(BUTTON_H)
         buttons.addWidget(self.btn_close)
         self.btn_close.clicked.connect(self.accept)
+
+        # Fixed size like TextInputDialog: content decides the height,
+        # width is set — no manual resizing for a simple About box.
+        self.adjustSize()
+        self.resize(ABOUT_WIDTH, self.height())
+        self.setFixedWidth(ABOUT_WIDTH)
+        self.setFixedHeight(self.height())
 
     def _open_support(self) -> None:
         if SUPPORT_URL:
