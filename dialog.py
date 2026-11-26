@@ -429,6 +429,18 @@ class SettingsDialog(QDialog):
         list_col.setContentsMargins(0, 0, 0, 0)
         list_col.setSpacing(GAP)
         content.addLayout(list_col, 1)
+        # Search row: LIKE-filter the list, Clear resets it.
+        search_row = QHBoxLayout()
+        search_row.setContentsMargins(0, 0, 0, 0)
+        search_row.setSpacing(GAP)
+        list_col.addLayout(search_row)
+        self.search_box = QLineEdit()
+        self.search_box.setPlaceholderText("Search themes...")
+        search_row.addWidget(self.search_box, 1)
+        self.btn_search_clear = QPushButton("Clear")
+        search_row.addWidget(self.btn_search_clear)
+        self.search_box.textChanged.connect(self._on_search_changed)
+        self.btn_search_clear.clicked.connect(self._on_search_clear)
         self.theme_list = QListWidget()
         self.theme_list.setHorizontalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff
@@ -521,6 +533,53 @@ class SettingsDialog(QDialog):
         if row <= 0 or row - 1 >= len(self._themes):
             return ""
         return self._themes[row - 1].id
+
+    def _apply_search_filter(self) -> None:
+        """LIKE-filter rows by name/id; keep the selection on a visible row."""
+        query = self.search_box.text().strip().casefold()
+        self.theme_list.blockSignals(True)
+        try:
+            for row in range(self.theme_list.count()):
+                if row == 0:
+                    label = DEFAULT_LABEL
+                elif row - 1 < len(self._themes):
+                    theme = self._themes[row - 1]
+                    label = f"{theme.name} {theme.id}"
+                else:
+                    continue
+                hide = bool(query) and query not in label.casefold()
+                try:
+                    self.theme_list.setRowHidden(row, hide)
+                except Exception:
+                    continue
+            current = self.theme_list.currentRow()
+            count = self.theme_list.count()
+            if current < 0 or current >= count:
+                current_hidden = True
+            else:
+                try:
+                    current_hidden = self.theme_list.isRowHidden(current)
+                except Exception:
+                    current_hidden = False
+            if current_hidden:
+                first = next(
+                    (
+                        row
+                        for row in range(count)
+                        if not self.theme_list.isRowHidden(row)
+                    ),
+                    -1,
+                )
+                self.theme_list.setCurrentRow(first)
+        finally:
+            self.theme_list.blockSignals(False)
+        self._on_library_row_changed()
+
+    def _on_search_changed(self, _text: str = "") -> None:
+        self._apply_search_filter()
+
+    def _on_search_clear(self) -> None:
+        self.search_box.clear()
 
     def _on_library_row_changed(self, _row: int = 0) -> None:
         """Single click only selects (enables actions); never navigates."""
@@ -771,7 +830,7 @@ class SettingsDialog(QDialog):
             selected = 0
         self.theme_list.setCurrentRow(selected)
         self.theme_list.blockSignals(False)
-        self._on_library_row_changed()
+        self._apply_search_filter()
 
     def _update_library_icons(self, active: str = "") -> None:
         """NOTES #9 shortcut: uniform status icons (dot lane + thumbnail).

@@ -65,3 +65,8 @@
 - ทำแล้ว: เก็บ original ตรงๆ ไม่ย่อ ไม่แปลง webp
 - `const.LARGE_IMAGE_WARN_BYTES = 15MB`, เตือนใน `actions.set_theme_background()` ด้วย `showInfo` (warn-only ไปต่อได้) — ข้อความบอกขนาด + ว่าเก็บตามเดิม + Export จะใหญ่
 - เกณฑ์ 15MB มาจาก bundle guard (`MAX_TOTAL_BYTES 200MB`) — 1 รูปไม่ควรเกิน ~1/10 ของเพดาน
+
+## 11. ค้นหา theme ใน Library [ทำแล้ว]
+- ช่อง search เหนือรายชื่อ + ปุ่ม Clear: กรองแบบ LIKE ตามชื่อ/id (case-insensitive), พิมพ์แล้วซ่อนแถวทันที
+- selection ขยับไปแถวที่ยังเห็นเสมอ; ถ้าไม่เหลือแถวเลยปุ่ม action ดับ; ล้างช่อง (ปุ่ม Clear) กลับมาเลือกแถวแรกที่เห็น
+- `refresh_library` คงคำค้นไว้ (rename/add/delete แล้ว filter ไม่หาย)

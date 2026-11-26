@@ -22,7 +22,7 @@ Then restart Anki (`~/anki-sandbox/run.sh`).
 
 `Tools > Theme Store...` opens a standalone window directly (no submenu) — the main window is resizable in both dimensions; child dialogs (Rename / Delete / file picker) belong to this window, so clicking the main Anki window can't pop up over them:
 
-**Library page (outer)** — theme list on the left (accent bar on the far left = theme in use, all rows evenly spaced), all buttons in the right column: **click = select only** (enables that theme's buttons) without doing anything yet; double-click / `Customize...` opens the inner page:
+**Library page (outer)** — theme list on the left (accent bar on the far left = theme in use, all rows evenly spaced), all buttons in the right column: **click = select only** (enables that theme's buttons) without doing anything yet; double-click / `Customize...` opens the inner page. A search box above the list filters by name or id (`Clear` resets it):
 - Selected theme group: `Apply Theme` (apply the selected theme — when the `Default` row is selected this button becomes `Restore Default` = clear back to the plain background) / `Customize...` / `Rename...` (rename window locks height, width resizable, 60-character limit) / `Duplicate` (asks for a name first, defaults to `<name> copy` — copies as a new set, never overwrites, no auto-apply) / `Delete`
 - Library group: `Add Theme...` (name it, then create an empty package) / `Open Folder`
 - Bottom: `Import...` / `Export...` — share a theme as one `.atheme` file (see Import / Export)

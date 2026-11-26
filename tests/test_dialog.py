@@ -165,14 +165,19 @@ class FakeList:
         self._items: list[FakeItem] = []
         self._row = -1
         self._blocked = False
+        self._hidden: set[int] = set()
         self.icon_size = None
         self.uniform_sizes = False
         self.currentRowChanged = FakeSignal()
         self.itemDoubleClicked = FakeSignal()
 
+    def count(self):
+        return len(self.rows)
+
     def clear(self):
         self.rows.clear()
         self._items.clear()
+        self._hidden.clear()
 
     def addItem(self, text):
         self.rows.append(text)
@@ -200,6 +205,15 @@ class FakeList:
         self._row = row
         if not self._blocked:
             self.currentRowChanged.emit(row)
+
+    def setRowHidden(self, row, hide):
+        if hide:
+            self._hidden.add(row)
+        else:
+            self._hidden.discard(row)
+
+    def isRowHidden(self, row):
+        return row in self._hidden
 
     def currentRow(self):
         return self._row
@@ -339,9 +353,26 @@ class FakeLineEdit:
         self.selected = False
         self.focused = False
         self.returnPressed = FakeSignal()
+        self.textChanged = FakeSignal()
+        self.placeholder = ""
 
     def setText(self, text):
-        self._text = text[: self.max_length] if self.max_length else text
+        new = text[: self.max_length] if self.max_length else text
+        if new != self._text:
+            self._text = new
+            self.textChanged.emit(new)
+
+    def clear(self):
+        self.setText("")
+
+    def setPlaceholderText(self, text):
+        self.placeholder = text
+
+    def setText(self, text):
+        new = text[: self.max_length] if self.max_length else text
+        if new != self._text:
+            self._text = new
+            self.textChanged.emit(new)
 
     def text(self):
         return self._text
@@ -2022,6 +2053,50 @@ def test_square_thumb_center_crops(fake_qt):
     assert (thumb.width(), thumb.height()) == (48, 48)
     thumb2 = _square_thumb(P(120, 60), 48)  # wide image
     assert (thumb2.width(), thumb2.height()) == (48, 48)
+
+
+def test_search_filters_rows_like(addon_mgr, fake_qt, lib_dir):
+    from theme_store import library
+
+    library.create_theme("Sunset Beach")
+    library.create_theme("Mountain View")
+    dlg, _ = _open(addon_mgr, lib_dir)
+
+    assert dlg.theme_list.count() == 4  # Default + B + 2 new
+    dlg.search_box.setText("SUN")  # case-insensitive LIKE
+
+    visible = [
+        row
+        for row in range(dlg.theme_list.count())
+        if not dlg.theme_list.isRowHidden(row)
+    ]
+    assert visible == [dlg.theme_list.currentRow()]
+    assert dlg._themes[visible[0] - 1].name == "Sunset Beach"
+
+    dlg.btn_search_clear.clicked.emit()
+    assert dlg.search_box.text() == ""
+    assert all(
+        not dlg.theme_list.isRowHidden(row)
+        for row in range(dlg.theme_list.count())
+    )
+
+
+def test_search_no_match_disables_actions(addon_mgr, fake_qt, lib_dir):
+    dlg, _ = _open(addon_mgr, lib_dir)
+
+    dlg.search_box.setText("zzz-no-such-theme")
+
+    assert dlg.theme_list.currentRow() == -1
+    assert dlg.btn_apply_list.isEnabled() is False
+    assert dlg.btn_delete.isEnabled() is False
+
+    dlg.btn_search_clear.clicked.emit()
+    # Back at row 0 (Default): nothing deletable, but Restore is live
+    # because theme B from the fixture is still active.
+    assert dlg.theme_list.currentRow() == 0
+    assert dlg.btn_delete.isEnabled() is False
+    assert dlg.btn_apply_list.text == "Restore Default"
+    assert dlg.btn_apply_list.isEnabled() is True
 
 
 def test_footer_has_about_and_support_buttons(addon_mgr, fake_qt, lib_dir):
