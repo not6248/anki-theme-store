@@ -524,7 +524,7 @@ class SettingsDialog(QDialog):
         self.btn_delete.clicked.connect(self._on_delete)
         self.btn_export.clicked.connect(self._on_export)
         self.btn_import.clicked.connect(self._on_import)
-        self.btn_folder.clicked.connect(actions.open_theme_folder)
+        self.btn_folder.clicked.connect(self._on_open_folder)
         self.btn_close.clicked.connect(self.accept)
         return page
 
@@ -610,6 +610,9 @@ class SettingsDialog(QDialog):
         theme_id = self._selected_id()
         if theme_id:
             self._open_detail(theme_id)
+
+    def _on_open_folder(self) -> None:
+        self._run_modal(actions.open_theme_folder, self._selected_id())
 
     # -- detail page (inner) -------------------------------------------
 

@@ -347,6 +347,9 @@ def _format_report(report) -> str:
     return "\n".join(lines) or "Nothing to import"
 
 
-def open_theme_folder() -> None:
-    library.LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
-    openFolder(str(library.LIBRARY_DIR))
+def open_theme_folder(theme_id: str = "") -> None:
+    """Open the selected theme's folder (library root when none selected)."""
+    theme = library.get_theme(theme_id) if theme_id else None
+    folder = theme.dir if theme is not None else library.LIBRARY_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    openFolder(str(folder))

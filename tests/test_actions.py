@@ -440,7 +440,28 @@ def test_open_theme_folder_opens_library(addon_mgr, lib_dir, monkeypatch):
     opened = []
     monkeypatch.setattr(actions, "openFolder", lambda p: opened.append(p))
 
-    actions.open_theme_folder()
+    actions.open_theme_folder("")
+
+    assert opened == [str(lib_dir)]
+
+
+def test_open_theme_folder_opens_selected_theme(addon_mgr, lib_dir, monkeypatch):
+    theme = _make_theme(lib_dir)
+    opened = []
+    monkeypatch.setattr(actions, "openFolder", lambda p: opened.append(p))
+
+    actions.open_theme_folder(theme.id)
+
+    assert opened == [str(theme.dir)]
+
+
+def test_open_theme_folder_unknown_id_falls_back_to_library(
+    addon_mgr, lib_dir, monkeypatch
+):
+    opened = []
+    monkeypatch.setattr(actions, "openFolder", lambda p: opened.append(p))
+
+    actions.open_theme_folder("no-such-theme")
 
     assert opened == [str(lib_dir)]
 

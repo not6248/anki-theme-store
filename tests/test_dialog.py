@@ -2099,6 +2099,26 @@ def test_search_no_match_disables_actions(addon_mgr, fake_qt, lib_dir):
     assert dlg.btn_apply_list.isEnabled() is True
 
 
+def test_open_folder_passes_selected_theme(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    import theme_store.actions as actions_mod
+    from theme_store import library
+
+    target = library.create_theme("Target")
+    dlg, _ = _open(addon_mgr, lib_dir)
+    seen = []
+    monkeypatch.setattr(
+        actions_mod, "open_theme_folder", lambda tid="": seen.append(tid)
+    )
+
+    dlg._select_theme(target.id)
+    dlg.btn_folder.clicked.emit()
+    assert seen == [target.id]
+
+    dlg.theme_list.setCurrentRow(0)  # Default row -> library fallback
+    dlg.btn_folder.clicked.emit()
+    assert seen == [target.id, ""]
+
+
 def test_footer_has_about_and_support_buttons(addon_mgr, fake_qt, lib_dir):
     dlg, _ = _open(addon_mgr, lib_dir)
 
