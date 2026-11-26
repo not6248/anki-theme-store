@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Refactor (no behavior change): image-slot sections (Background/Gear) share one builder + slot dispatch — Cover plugs in the same way; both footers share one builder
 - Library: `Open Folder` เปิดโฟลเดอร์ของ theme ที่เลือก (แถว `Default` เปิดโฟลเดอร์ library เหมือนเดิม)
 - Library: `Add Theme...` ย้ายลงไปอยู่เหนือ `Import...`
 - Library: `Duplicate...` เติม `...` ให้ครบตาม convention (ปุ่มที่เปิด dialog ต่อต้องมี …)

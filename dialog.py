@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+from functools import partial
+
 from aqt import mw
 from aqt.qt import (
     QCheckBox,
@@ -547,21 +549,10 @@ class SettingsDialog(QDialog):
             button.setMinimumHeight(BUTTON_H)
             side.addWidget(button)
 
-        bottom = QHBoxLayout()
-        bottom.setContentsMargins(0, 0, 0, 0)
-        bottom.setSpacing(GAP)
-        layout.addLayout(bottom)
         # Footer holds entry points only; the version lives in About.
-        self.btn_about = QPushButton("About")
-        bottom.addWidget(self.btn_about)
-        self.btn_support = _support_button()
-        bottom.addWidget(self.btn_support)
-        bottom.addStretch(1)
-        self.btn_close = QPushButton("Close")
-        bottom.addWidget(self.btn_close)
-
-        self.btn_about.clicked.connect(self._show_about)
-        self.btn_support.clicked.connect(self._show_about)
+        self.btn_about, self.btn_support, self.btn_close = self._build_footer(
+            layout
+        )
 
         self.btn_add.clicked.connect(self._on_add)
         self.btn_customize.clicked.connect(self._on_customize)
@@ -572,8 +563,25 @@ class SettingsDialog(QDialog):
         self.btn_export.clicked.connect(self._on_export)
         self.btn_import.clicked.connect(self._on_import)
         self.btn_folder.clicked.connect(self._on_open_folder)
-        self.btn_close.clicked.connect(self.accept)
         return page
+
+    def _build_footer(self, layout) -> tuple[QPushButton, QPushButton, QPushButton]:
+        """Shared About / Support / Close footer row (fresh buttons per page)."""
+        bottom = QHBoxLayout()
+        bottom.setContentsMargins(0, 0, 0, 0)
+        bottom.setSpacing(GAP)
+        layout.addLayout(bottom)
+        about = QPushButton("About")
+        bottom.addWidget(about)
+        support = _support_button()
+        bottom.addWidget(support)
+        bottom.addStretch(1)
+        close = QPushButton("Close")
+        bottom.addWidget(close)
+        about.clicked.connect(self._show_about)
+        support.clicked.connect(self._show_about)
+        close.clicked.connect(self.accept)
+        return about, support, close
 
     def _selected_id(self) -> str:
         row = self.theme_list.currentRow()
@@ -694,20 +702,9 @@ class SettingsDialog(QDialog):
         self.tabs.addTab(self._build_images_tab(), "Images")
         self.tabs.addTab(self._build_css_tab(), "CSS")
 
-        bottom = QHBoxLayout()
-        bottom.setContentsMargins(0, 0, 0, 0)
-        bottom.setSpacing(GAP)
-        layout.addLayout(bottom)
-        self.btn_about_detail = QPushButton("About")
-        bottom.addWidget(self.btn_about_detail)
-        self.btn_support_detail = _support_button()
-        bottom.addWidget(self.btn_support_detail)
-        bottom.addStretch(1)
-        self.btn_detail_close = QPushButton("Close")
-        bottom.addWidget(self.btn_detail_close)
-
-        self.btn_about_detail.clicked.connect(self._show_about)
-        self.btn_support_detail.clicked.connect(self._show_about)
+        self.btn_about_detail, self.btn_support_detail, self.btn_detail_close = (
+            self._build_footer(layout)
+        )
 
         self.opacity_slider.valueChanged.connect(self._on_slider_changed)
         self.opacity_spin.valueChanged.connect(self._on_spin_changed)
@@ -717,7 +714,6 @@ class SettingsDialog(QDialog):
         self.btn_css_delete.clicked.connect(self._on_css_delete)
         self.btn_css_folder.clicked.connect(self._on_css_folder)
         self.btn_css_reset.clicked.connect(self._on_css_reset)
-        self.btn_detail_close.clicked.connect(self.accept)
         return page
 
     def _padded_tab(self):
@@ -739,23 +735,38 @@ class SettingsDialog(QDialog):
             row.addWidget(button, 1)
         return row
 
-    def _build_images_tab(self):
-        img_tab, img_layout = self._padded_tab()
-        # Section pattern is identical for every image slot:
-        # enable-checkbox header -> preview -> [Set | Clear] row.
-        self.bg_enable = QCheckBox("Background")
-        img_layout.addWidget(self.bg_enable)
-        self.preview = QLabel()
-        self.preview.setMinimumSize(PREVIEW_W, PREVIEW_H)
-        self.preview.setAlignment(
+    def _build_image_section(
+        self, layout, title: str, set_text: str, preview_w: int, preview_h: int
+    ):
+        """One image-slot section: enable-checkbox header -> preview -> [Set | Clear]."""
+        enable = QCheckBox(title)
+        layout.addWidget(enable)
+        preview = QLabel()
+        preview.setMinimumSize(preview_w, preview_h)
+        preview.setAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
         )
-        img_layout.addWidget(self.preview)
-        self.btn_set_bg = QPushButton("Set Background...")
-        self.btn_clear_bg = QPushButton("Clear")
-        self._button_row(img_layout, self.btn_set_bg, self.btn_clear_bg)
-        self.btn_set_bg.clicked.connect(self._on_set_background)
-        self.btn_clear_bg.clicked.connect(self._on_clear_background)
+        layout.addWidget(preview)
+        set_button = QPushButton(set_text)
+        clear_button = QPushButton("Clear")
+        self._button_row(layout, set_button, clear_button)
+        return enable, preview, set_button, clear_button
+
+    def _build_images_tab(self):
+        img_tab, img_layout = self._padded_tab()
+        # Section pattern is identical for every image slot (NOTES #9:
+        # cover plugs in here too).
+        self.bg_enable, self.preview, self.btn_set_bg, self.btn_clear_bg = (
+            self._build_image_section(
+                img_layout, "Background", "Set Background...",
+                PREVIEW_W, PREVIEW_H,
+            )
+        )
+        self.btn_set_bg.clicked.connect(partial(self._on_set_slot, "background"))
+        self.btn_clear_bg.clicked.connect(
+            partial(self._on_clear_slot, "background")
+        )
+        self.bg_enable.toggled.connect(partial(self._on_slot_toggled, "background"))
         img_layout.addWidget(QLabel("Opacity"))
         opacity_row = QHBoxLayout()
         opacity_row.setContentsMargins(0, 0, 0, 0)
@@ -769,21 +780,15 @@ class SettingsDialog(QDialog):
         self.opacity_slider.setOrientation(Qt.Orientation.Horizontal)
         self.opacity_slider.setRange(0, 100)
         opacity_row.addWidget(self.opacity_slider, 1)
-        self.gear_enable = QCheckBox("Gear icon (deck list)")
-        img_layout.addWidget(self.gear_enable)
-        self.gear_preview = QLabel()
-        self.gear_preview.setMinimumSize(GEAR_PREVIEW_SIZE, GEAR_PREVIEW_SIZE)
-        self.gear_preview.setAlignment(
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+        self.gear_enable, self.gear_preview, self.btn_set_gear, self.btn_clear_gear = (
+            self._build_image_section(
+                img_layout, "Gear icon (deck list)", "Set Gear...",
+                GEAR_PREVIEW_SIZE, GEAR_PREVIEW_SIZE,
+            )
         )
-        img_layout.addWidget(self.gear_preview)
-        self.btn_set_gear = QPushButton("Set Gear...")
-        self.btn_clear_gear = QPushButton("Clear")
-        self._button_row(img_layout, self.btn_set_gear, self.btn_clear_gear)
-        self.btn_set_gear.clicked.connect(self._on_set_gear)
-        self.btn_clear_gear.clicked.connect(self._on_clear_gear)
-        self.bg_enable.toggled.connect(self._on_bg_toggled)
-        self.gear_enable.toggled.connect(self._on_gear_toggled)
+        self.btn_set_gear.clicked.connect(partial(self._on_set_slot, "gear"))
+        self.btn_clear_gear.clicked.connect(partial(self._on_clear_slot, "gear"))
+        self.gear_enable.toggled.connect(partial(self._on_slot_toggled, "gear"))
         # Keep the image controls grouped at the top; extra height (a
         # tall window) becomes empty space below, not gaps between widgets.
         img_layout.addStretch(1)
@@ -1001,35 +1006,24 @@ class SettingsDialog(QDialog):
             return
         actions.set_opacity(self._detail_id, value / 100)
 
-    def _on_set_background(self) -> None:
-        if self._run_modal(
-            actions.set_theme_background, self._detail_id
-        ) is not None:
-            self.refresh_library()
+    def _on_set_slot(self, slot: str, _checked: bool = False) -> None:
+        set_action = getattr(actions, f"set_theme_{slot}")
+        if self._run_modal(set_action, self._detail_id) is not None:
+            if slot == "background":
+                # List thumbnails show the background: redraw the list too.
+                self.refresh_library()
             self.refresh_detail()
 
-    def _on_clear_background(self) -> None:
-        if self._run_modal(
-            actions.clear_theme_background, self._detail_id
-        ) is not None:
-            self.refresh_library()
+    def _on_clear_slot(self, slot: str, _checked: bool = False) -> None:
+        clear_action = getattr(actions, f"clear_theme_{slot}")
+        if self._run_modal(clear_action, self._detail_id) is not None:
+            if slot == "background":
+                self.refresh_library()
             self.refresh_detail()
 
-    def _on_bg_toggled(self, checked: bool) -> None:
-        actions.set_image_enabled(self._detail_id, "background", checked)
+    def _on_slot_toggled(self, slot: str, checked: bool) -> None:
+        actions.set_image_enabled(self._detail_id, slot, checked)
         self.refresh_detail()
-
-    def _on_gear_toggled(self, checked: bool) -> None:
-        actions.set_image_enabled(self._detail_id, "gear", checked)
-        self.refresh_detail()
-
-    def _on_set_gear(self) -> None:
-        if self._run_modal(actions.set_theme_gear, self._detail_id) is not None:
-            self.refresh_detail()
-
-    def _on_clear_gear(self) -> None:
-        if self._run_modal(actions.clear_theme_gear, self._detail_id) is not None:
-            self.refresh_detail()
 
     def _sync_opacity_widgets(self, value: int) -> None:
         self.opacity_slider.blockSignals(True)
