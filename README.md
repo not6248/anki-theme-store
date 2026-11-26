@@ -24,8 +24,7 @@ Then restart Anki (`~/anki-sandbox/run.sh`).
 
 **Library page (outer)** — theme list on the left (accent bar on the far left = theme in use, all rows evenly spaced), all buttons in the right column: **click = select only** (enables that theme's buttons) without doing anything yet; double-click / `Customize...` opens the inner page. A search box above the list filters by name or id (`Clear` resets it):
 - Selected theme group: `Apply Theme` (apply the selected theme — when the `Default` row is selected this button becomes `Restore Default` = clear back to the plain background) / `Customize...` / `Rename...` (rename window locks height, width resizable, 60-character limit) / `Duplicate` (asks for a name first, defaults to `<name> copy` — copies as a new set, never overwrites, no auto-apply) / `Delete` / `Open Folder` (opens that theme's folder, library root when `Default` is selected)
-- Library group: `Add Theme...` (name it, then create an empty package)
-- Bottom: `Import...` / `Export...` — share a theme as one `.atheme` file (see Import / Export)
+- Bottom: `Add Theme...` (name it, then create an empty package) / `Import...` / `Export...` — share a theme as one `.atheme` file (see Import / Export)
 - Bottom-right: `Close`; when you have no custom themes yet you'll see a hint inviting you to press `Add Theme...`
 
 **Theme page (inner)** — opens here first when a theme is in use, `‹ Themes` button goes back out:

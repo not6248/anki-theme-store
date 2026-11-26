@@ -487,16 +487,15 @@ class SettingsDialog(QDialog):
             button.setMinimumHeight(BUTTON_H)
             side.addWidget(button)
 
-        self.btn_add = QPushButton("Add Theme...")
         self.btn_folder = QPushButton("Open Folder")
-        for button in (self.btn_add, self.btn_folder):
-            button.setMinimumHeight(BUTTON_H)
-            side.addWidget(button)
+        self.btn_folder.setMinimumHeight(BUTTON_H)
+        side.addWidget(self.btn_folder)
 
         side.addStretch(1)
+        self.btn_add = QPushButton("Add Theme...")
         self.btn_import = QPushButton("Import...")
         self.btn_export = QPushButton("Export...")
-        for button in (self.btn_import, self.btn_export):
+        for button in (self.btn_add, self.btn_import, self.btn_export):
             button.setMinimumHeight(BUTTON_H)
             side.addWidget(button)
 

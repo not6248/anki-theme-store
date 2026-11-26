@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Library: `Add Theme...` ย้ายลงไปอยู่เหนือ `Import...`
 - Library: `Open Folder` เปิดโฟลเดอร์ของ theme ที่เลือก (แถว `Default` เปิดโฟลเดอร์ library เหมือนเดิม)
 - Library: ช่อง Search กรองรายชื่อตามชื่อ/id แบบ LIKE (ไม่สนตัวพิมพ์เล็กใหญ่) + ปุ่ม Clear; แถวที่ถูกซ่อนแล้ว selection ขยับไปแถวที่เห็น ถ้าไม่เหลือเลยปุ่ม action ดับ
 - About: footer ทั้งสองหน้ามีปุ่ม `About` + `Support` (ไอคอนถ้วย Ko-fi official) เปิดกล่อง About; ปุ่ม Support เปิด https://ko-fi.com/A8T22BBACQ ในเบราว์เซอร์; ไม่ผูก donate กับฟีเจอร์
