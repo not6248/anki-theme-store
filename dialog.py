@@ -57,27 +57,37 @@ from .library import CSS_TARGETS, Theme
 TITLE = "Theme Store Settings"
 DEFAULT_LABEL = "Default (no background)"
 _AREA_LABELS = {"main": "Main area only", "all": "All areas"}
-PREVIEW_W, PREVIEW_H = 420, 260
-THUMB_SIZE = 48
-GEAR_PREVIEW_SIZE = 64
-TOOLBAR_PREVIEW_W, TOOLBAR_PREVIEW_H = 300, 30
-# Indicator lane in front of every library thumbnail: an accent pill when
-# the theme is active, blank space otherwise — so all rows align on the left.
-INDICATOR_W = 16
+PREVIEW_W, PREVIEW_H = 88, 88
+THUMB_SIZE = 112
+GEAR_PREVIEW_SIZE = 88
+TOOLBAR_PREVIEW_W, TOOLBAR_PREVIEW_H = 88, 88
+CARD_W, CARD_H = 124, 154
+SIDE_W = 240
+NAV_W = 176
+# Indicator lane in front of every library thumbnail (0 in card grid mode).
+INDICATOR_W = 0
 PILL_W = 4
 PILL_H = 24
 PILL_RADIUS = 2
 STATUS_ICON_W = INDICATOR_W + THUMB_SIZE
 PAGE_LIBRARY = 0
 PAGE_DETAIL = 1
+DETAIL_BG = 0
+DETAIL_TOP_TOOLBAR = 1
+DETAIL_BOTTOM_TOOLBAR = 2
+DETAIL_GEAR = 3
+DETAIL_CSS = 4
 # Fixed About box width (height follows the content, like TextInputDialog).
 ABOUT_WIDTH = 360
 # One spacing scale for the whole window: outer padding and gaps.
 PAD = 12
 GAP = 8
+# Sidebar preview frame fills the button width (sidebar is SIDE_W wide with
+# a PAD left margin, buttons stretch the remaining width).
+LIBRARY_PREVIEW_SIZE = SIDE_W - PAD
 BUTTON_H = 30
-WINDOW_W = 640
-WINDOW_H = 600
+WINDOW_W = 800
+WINDOW_H = 560
 # Max width of the theme name in the detail header; longer names are elided.
 NAME_MAX_W = 240
 # Wait this long after the last opacity change before saving + redrawing.
@@ -322,6 +332,232 @@ class AboutDialog(QDialog):
 
 SUPPORT_BUTTON_STYLE = "QPushButton { color: palette(link); border: none; }"
 SUPPORT_ICON_PX = 16
+# Standard system buttons: no custom colors, follow the Anki/app palette
+# (covers Add, Apply, Set image, Edit and all other action buttons).
+PRIMARY_BUTTON_STYLE = ""
+# Native Anki buttons: no custom background, follow the app palette.
+SECONDARY_BUTTON_STYLE = ""
+# Sidebar nav: identical box metrics for active/idle so selecting a section
+# never changes the button size. Only the background differs; no left accent
+# bar and no separator lines.
+#
+# Every interactive pseudo-state is pinned to the same box metrics. Qt style
+# sheets cascade by specificity, so Anki's application-wide rules would
+# otherwise beat our plain `QPushButton { ... }` rule in that state:
+# - `QPushButton:pressed:hover { background: ... }` flashes another bg,
+# - `QPushButton:focus { border: 2px solid ...; margin: 0px; }` (vs the
+#   always-on `QPushButton { margin: 1px; }`) grows a frame around the
+#   clicked button and nudges its content until focus moves elsewhere.
+# Explicit same-metrics rules neutralize all of that. `margin: 1px` is part
+# of the pinned box so focus can never flip it to 0px.
+_NAV_BOX = (
+    "font-weight: 600; border: none; border-radius: 6px; "
+    "text-align: left; padding: 8px 10px 8px 10px; margin: 1px;"
+)
+_NAV_STATES = ["", ":hover", ":pressed", ":focus", ":default", ":checked"]
+
+
+def _nav_style(active: bool) -> str:
+    if active:
+        base = (
+            "background: palette(highlight); color: palette(highlighted-text); "
+        )
+    else:
+        base = "background: transparent; color: palette(window-text); "
+    return "".join(
+        f"QPushButton{state} {{ {base}{_NAV_BOX} }}" for state in _NAV_STATES
+    )
+
+
+NAV_ACTIVE_STYLE = _nav_style(True)
+NAV_IDLE_STYLE = _nav_style(False)
+# Borders follow Anki's own theme colors: BORDER_SUBTLE is the same faint
+# line as the deck-browser header (dark #252525 / light #e4e4e4), so white
+# and dark Anki themes both look native. Resolved live on every call so a
+# day/night switch is picked up on reopen; falls back to palette(mid) when
+# Anki's theme manager is unavailable (e.g. unit tests).
+def _subtle_border() -> str:
+    try:
+        from _aqt import colors as anki_colors
+        from aqt.theme import theme_manager
+        return theme_manager.var(anki_colors.BORDER_SUBTLE)
+    except Exception:
+        return "palette(mid)"
+
+
+def _elevated_bg() -> str:
+    """Anki's container background for the current theme.
+
+    Matches the deck-browser card (CANVAS_ELEVATED: white on a #f5f5f5
+    window, #363636 on a #2c2c2c window). Falls back to transparent when
+    Anki's theme manager is unavailable (e.g. unit tests).
+    """
+    try:
+        from _aqt import colors as anki_colors
+        from aqt.theme import theme_manager
+        return theme_manager.var(anki_colors.CANVAS_ELEVATED)
+    except Exception:
+        return "transparent"
+
+
+def _dot_on_color(selected: bool) -> str:
+    """Dot color for the enabled/has-content state.
+
+    Plain white — readable on the selected (blue) button in both themes
+    and on dark window backgrounds. In light mode the window itself is
+    near-white, so unselected rows fall back to the system highlight blue
+    to stay visible. Falls back to blue when Anki's theme is unknown.
+    """
+    if selected:
+        return "#ffffff"
+    try:
+        from aqt.theme import theme_manager
+        if theme_manager.night_mode:
+            return "#ffffff"
+    except Exception:
+        pass
+    return "palette(highlight)"
+
+
+# Section cards copy Anki's own containers (deck-browser .fancy table):
+# elevated background, 1px subtle border, 12px container radius.
+def _card_style() -> str:
+    return (
+        "QWidget#sectionCard { background: %s; border: 1px solid %s; "
+        "border-radius: 12px; }" % (_elevated_bg(), _subtle_border())
+    )
+
+
+def _apply_card_shadow(widget) -> None:
+    """Soft drop shadow like Anki's container (0,2 blur, faint dark).
+
+    Single-effect approximation of Anki's layered box-shadow; the dark
+    tint stays subtle on both white and dark themes. No-op when Qt
+    graphics effects are unavailable (e.g. unit-test fakes).
+    """
+    try:
+        from aqt.qt import QGraphicsDropShadowEffect
+
+        effect = QGraphicsDropShadowEffect(widget)
+        effect.setBlurRadius(8)
+        effect.setOffset(0, 1)
+        effect.setColor(QColor(20, 20, 20, 30))
+        widget.setGraphicsEffect(effect)
+    except Exception:
+        pass
+
+
+def _preview_box_style() -> str:
+    return (
+        "QLabel { border: 1px dotted %s; "
+        "border-radius: 8px; font-size: 11px; padding: 6px; }"
+        % _subtle_border()
+    )
+
+
+def _preview_image_style() -> str:
+    return (
+        "QLabel { border: 1px dashed %s; "
+        "border-radius: 8px; padding: 0px; }" % _subtle_border()
+    )
+
+
+def _library_preview_style() -> str:
+    return (
+        "QLabel { border: 1px solid %s; "
+        "border-radius: 10px; font-size: 12px; padding: 0px; }"
+        % _subtle_border()
+    )
+
+
+def _nav_separator_style() -> str:
+    # Elevated 2.5px divider on the window background (lighter than the
+    # window on both themes), resolved live from Anki's theme.
+    return "QWidget { border-right: 2.5px solid %s; }" % _elevated_bg()
+
+
+def _divider_style() -> str:
+    # Anki's header rule inside the card (deck-browser `th`: 1px subtle).
+    return "QWidget { background: %s; }" % _subtle_border()
+
+
+# Dialog chrome follows Anki: no forced window/text/input backgrounds.
+# Selections and sliders use the system highlight color.
+def _dialog_style() -> str:
+    return """
+QListWidget#themeGrid {
+    background: transparent;
+    border: none;
+    outline: none;
+}
+QListWidget#themeGrid::item {
+    border: 1px solid %s;
+    border-radius: 8px;
+    padding: 4px;
+    background: transparent;
+    /* Inter-card gap = 2 x margin = button GAP (grid stride == item width,
+       so adjacent item rects abut and only the margins show as the gap). */
+    margin: 4px;
+}
+QListWidget#themeGrid::item:selected {
+    /* Same 1px width as normal (color-only change, nothing moves) with a
+       native alternate-row tint instead of a heavy outline. */
+    border: 1px solid palette(highlight);
+    background: palette(alternate-base);
+}
+QListWidget#themeGrid::item:hover:!selected {
+    border: 1px solid palette(highlight);
+}
+QListWidget#cssList::item {
+    padding: 6px 8px;
+    border-radius: 4px;
+}
+QListWidget#cssList::item:selected {
+    background: palette(highlight);
+    color: palette(highlighted-text);
+}
+QSlider::groove:horizontal {
+    height: 6px;
+    background: palette(mid);
+    border-radius: 3px;
+}
+QSlider::sub-page:horizontal {
+    background: palette(highlight);
+    border-radius: 3px;
+}
+QSlider::add-page:horizontal {
+    background: palette(mid);
+    border-radius: 3px;
+}
+QSlider::handle:horizontal {
+    background: palette(highlight);
+    width: 16px;
+    height: 16px;
+    margin: -5px 0;
+    border-radius: 8px;
+}
+""" % _subtle_border()
+
+
+def _set_style(widget, qss: str) -> None:
+    try:
+        widget.setStyleSheet(qss)
+    except Exception:
+        pass
+
+
+def _set_object_name(widget, name: str) -> None:
+    try:
+        widget.setObjectName(name)
+    except Exception:
+        pass
+
+
+def _set_fixed_size(widget, w: int, h: int) -> None:
+    try:
+        widget.setFixedSize(w, h)
+    except Exception:
+        pass
 
 
 def _coffee_icon() -> QIcon:
@@ -364,19 +600,49 @@ def _support_button() -> QPushButton:
     button.setIcon(_support_icon())
     button.setCursor(Qt.CursorShape.PointingHandCursor)
     button.setStyleSheet(SUPPORT_BUTTON_STYLE)
+    button.setMinimumHeight(BUTTON_H)
     return button
+
+
+def _rounded_pixmap(pixmap: QPixmap, radius: int = 8) -> QPixmap:
+    """Clip a square pixmap to rounded corners in real Qt; no-op on fakes."""
+    if not hasattr(pixmap, "devicePixelRatio") or pixmap.isNull():
+        return pixmap
+    try:
+        from aqt.qt import QBrush, QPainterPath
+
+        w, h = pixmap.width(), pixmap.height()
+        out = QPixmap(w, h)
+        out.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(out)
+        try:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            painter.setRenderHint(
+                QPainter.RenderHint.SmoothPixmapTransform, True
+            )
+            path = QPainterPath()
+            path.addRoundedRect(0.0, 0.0, float(w), float(h), float(radius), float(radius))
+            painter.setClipPath(path)
+            painter.drawPixmap(0, 0, pixmap)
+        finally:
+            painter.end()
+        return out
+    except Exception:
+        return pixmap
 
 
 def _preview_text(label: QLabel, text: str) -> None:
     """Show a placeholder note (must clear first: setPixmap clears text)."""
     label.clear()
+    _set_style(label, _preview_box_style())
     label.setText(text)
 
 
-def _preview_image(label: QLabel, pixmap: QPixmap) -> None:
+def _preview_image(label: QLabel, pixmap: QPixmap, radius: int = 8) -> None:
     """Show an image (clear() first so a previous note is dropped)."""
     label.clear()
-    label.setPixmap(pixmap)
+    _set_style(label, _preview_image_style())
+    label.setPixmap(_rounded_pixmap(pixmap, radius))
 
 
 def _square_thumb(pixmap: QPixmap, size: int) -> QPixmap:
@@ -405,32 +671,66 @@ def _square_thumb(pixmap: QPixmap, size: int) -> QPixmap:
 
 
 def _status_thumb(base: QPixmap | None, active: bool, brush) -> QPixmap:
-    """Indicator lane + thumbnail: accent pill at the far left when active.
+    """Square card thumbnail with an Active badge when active.
 
-    Every row gets the same {STATUS_ICON_W}x{THUMB_SIZE} icon (lane is
-    blank when inactive), so names always start at the same x. `base` is
-    None for rows without an image (e.g. Default).
+    Every item gets the same {STATUS_ICON_W}x{THUMB_SIZE} icon. `base` is
+    None for items without an image (e.g. Default).
     """
     try:
         canvas = QPixmap(STATUS_ICON_W, THUMB_SIZE)
         canvas.fill(Qt.GlobalColor.transparent)
         painter = QPainter(canvas)
         try:
+            real_qt = hasattr(painter, "drawText")
             if base is not None:
                 painter.drawPixmap(
-                    INDICATOR_W, 0, _square_thumb(base, THUMB_SIZE)
+                    INDICATOR_W,
+                    0,
+                    _rounded_pixmap(_square_thumb(base, THUMB_SIZE), 6),
+                )
+            elif real_qt:
+                # No custom background: let the Anki palette show through.
+                # Neutral gray text stays readable in light and dark mode.
+                painter.setPen(QColor("#888888"))
+                painter.drawText(
+                    INDICATOR_W,
+                    0,
+                    THUMB_SIZE,
+                    THUMB_SIZE,
+                    int(Qt.AlignmentFlag.AlignCenter),
+                    "No background",
                 )
             if active:
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(brush)
-                painter.drawRoundedRect(
-                    (INDICATOR_W - PILL_W) // 2,
-                    (THUMB_SIZE - PILL_H) // 2,
-                    PILL_W,
-                    PILL_H,
-                    PILL_RADIUS,
-                    PILL_RADIUS,
-                )
+                if real_qt:
+                    painter.setPen(Qt.PenStyle.NoPen)
+                    painter.setBrush(QColor("#22c55e"))
+                    painter.drawRoundedRect(
+                        INDICATOR_W + 6, 6, 48, 20, 10, 10
+                    )
+                    painter.setPen(QColor("#052e16"))
+                    font = painter.font()
+                    font.setPixelSize(11)
+                    font.setBold(True)
+                    painter.setFont(font)
+                    painter.drawText(
+                        INDICATOR_W + 6,
+                        6,
+                        48,
+                        20,
+                        int(Qt.AlignmentFlag.AlignCenter),
+                        "Active",
+                    )
+                else:
+                    painter.setPen(Qt.PenStyle.NoPen)
+                    painter.setBrush(brush)
+                    painter.drawRoundedRect(
+                        (INDICATOR_W - PILL_W) // 2,
+                        (THUMB_SIZE - PILL_H) // 2,
+                        PILL_W,
+                        PILL_H,
+                        PILL_RADIUS,
+                        PILL_RADIUS,
+                    )
         finally:
             painter.end()
         return canvas
@@ -448,8 +748,14 @@ class SettingsDialog(QDialog):
         super().__init__(parent or mw)
         self.setWindowTitle(TITLE)
         self.resize(WINDOW_W, WINDOW_H)
+        _set_style(self, _dialog_style())
         self._themes: list[Theme] = []
         self._detail_id = ""
+        # Anki-theme-dependent chrome re-applied in refresh() so a day/night
+        # switch is picked up when the window is reopened.
+        self._section_cards: list = []
+        self._nav_widget = None
+        self._bg_divider = None
 
         root = QVBoxLayout()
         root.setContentsMargins(0, 0, 0, 0)
@@ -487,34 +793,46 @@ class SettingsDialog(QDialog):
         page = QDialog()
         layout = QVBoxLayout()
         layout.setContentsMargins(PAD, PAD, PAD, PAD)
-        layout.setSpacing(GAP)
+        layout.setSpacing(PAD)
         page.setLayout(layout)
 
-        layout.addWidget(QLabel("Themes"))
+        # Top bar: search + clear on the left, Add / Import / Export on the right.
+        top_row = QHBoxLayout()
+        top_row.setContentsMargins(0, 0, 0, 0)
+        top_row.setSpacing(GAP)
+        layout.addLayout(top_row)
+        self.search_box = QLineEdit()
+        self.search_box.setPlaceholderText("Search themes...")
+        top_row.addWidget(self.search_box, 1)
+        self.btn_search_clear = QPushButton("Clear")
+        self.btn_add = QPushButton("+ Add")
+        self.btn_import = QPushButton("Import...")
+        self.btn_export = QPushButton("Export...")
+        for button in (
+            self.btn_search_clear,
+            self.btn_add,
+            self.btn_import,
+            self.btn_export,
+        ):
+            button.setMinimumHeight(BUTTON_H)
+            _set_style(button, SECONDARY_BUTTON_STYLE)
+            top_row.addWidget(button)
+        _set_style(self.btn_add, PRIMARY_BUTTON_STYLE)
+        self.search_box.textChanged.connect(self._on_search_changed)
+        self.btn_search_clear.clicked.connect(self._on_search_clear)
 
         content = QHBoxLayout()
         content.setContentsMargins(0, 0, 0, 0)
         content.setSpacing(PAD)
         layout.addLayout(content, 1)
 
-        # Left: the theme list, plus a hint while only Default exists.
+        # Left: the theme card grid, plus a hint while only Default exists.
         list_col = QVBoxLayout()
         list_col.setContentsMargins(0, 0, 0, 0)
         list_col.setSpacing(GAP)
         content.addLayout(list_col, 1)
-        # Search row: LIKE-filter the list, Clear resets it.
-        search_row = QHBoxLayout()
-        search_row.setContentsMargins(0, 0, 0, 0)
-        search_row.setSpacing(GAP)
-        list_col.addLayout(search_row)
-        self.search_box = QLineEdit()
-        self.search_box.setPlaceholderText("Search themes...")
-        search_row.addWidget(self.search_box, 1)
-        self.btn_search_clear = QPushButton("Clear")
-        search_row.addWidget(self.btn_search_clear)
-        self.search_box.textChanged.connect(self._on_search_changed)
-        self.btn_search_clear.clicked.connect(self._on_search_clear)
         self.theme_list = QListWidget()
+        _set_object_name(self.theme_list, "themeGrid")
         self.theme_list.setHorizontalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
@@ -522,14 +840,24 @@ class SettingsDialog(QDialog):
             self.theme_list.setIconSize(QSize(STATUS_ICON_W, THUMB_SIZE))
         except Exception:
             pass
-        # Fixed row height: don't let portrait/landscape images stretch rows.
+        # Fixed row/card size: don't let portrait/landscape images stretch items.
         try:
             self.theme_list.setUniformItemSizes(True)
         except Exception:
             pass
+        try:
+            self.theme_list.setViewMode(QListWidget.ViewMode.IconMode)
+            self.theme_list.setResizeMode(QListWidget.ResizeMode.Adjust)
+            self.theme_list.setMovement(QListWidget.Movement.Static)
+            self.theme_list.setWrapping(True)
+            self.theme_list.setWordWrap(False)
+            self.theme_list.setSpacing(GAP)
+            self.theme_list.setGridSize(QSize(CARD_W + GAP, CARD_H + GAP))
+        except Exception:
+            pass
         list_col.addWidget(self.theme_list, 1)
         self.empty_hint = QLabel(
-            "No custom themes yet \u2014 click Add Theme... to create one."
+            "No custom themes yet \u2014 click + Add to create one."
         )
         self.empty_hint.setVisible(False)
         list_col.addWidget(self.empty_hint)
@@ -542,41 +870,59 @@ class SettingsDialog(QDialog):
         )
         self._shortcut_rename.activated.connect(self._on_rename)
 
-        # Right: actions for the selected theme, then library + sharing.
+        # Right: preview + actions for the selected theme.
         side_widget = QWidget()
         side = QVBoxLayout()
-        side.setContentsMargins(0, 0, 0, 0)
+        side.setContentsMargins(PAD, 0, 0, 0)
         side.setSpacing(GAP)
         side_widget.setLayout(side)
-        side_widget.setFixedWidth(210)
+        side_widget.setFixedWidth(SIDE_W)
         content.addWidget(side_widget)
+
+        self.library_preview = QLabel()
+        self.library_preview.setMinimumSize(
+            LIBRARY_PREVIEW_SIZE, LIBRARY_PREVIEW_SIZE
+        )
+        _set_fixed_size(
+            self.library_preview, LIBRARY_PREVIEW_SIZE, LIBRARY_PREVIEW_SIZE
+        )
+        self.library_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.library_preview.setWordWrap(True)
+        _set_style(self.library_preview, _library_preview_style())
+        side.addWidget(self.library_preview)
+
+        self.library_selected_name = QLabel("")
+        _set_style(
+            self.library_selected_name,
+            "QLabel { font-weight: 700; font-size: 13px; "
+            "border: none; padding: 2px 0; }",
+        )
+        side.addWidget(self.library_selected_name)
 
         self.btn_apply_list = QPushButton("Apply Theme")
         self.btn_customize = QPushButton("Customize...")
         self.btn_rename = QPushButton("Rename...")
         self.btn_duplicate = QPushButton("Duplicate...")
+        self.btn_folder = QPushButton("Open Folder")
         self.btn_delete = QPushButton("Delete")
         for button in (
             self.btn_apply_list,
             self.btn_customize,
             self.btn_rename,
             self.btn_duplicate,
+            self.btn_folder,
             self.btn_delete,
         ):
             button.setMinimumHeight(BUTTON_H)
-            side.addWidget(button)
+            _set_style(button, SECONDARY_BUTTON_STYLE)
+        _set_style(self.btn_apply_list, PRIMARY_BUTTON_STYLE)
 
-        self.btn_folder = QPushButton("Open Folder")
-        self.btn_folder.setMinimumHeight(BUTTON_H)
+        side.addWidget(self.btn_apply_list)
+        side.addWidget(self.btn_customize)
+        self._button_row(side, self.btn_rename, self.btn_duplicate)
         side.addWidget(self.btn_folder)
-
         side.addStretch(1)
-        self.btn_add = QPushButton("Add Theme...")
-        self.btn_import = QPushButton("Import...")
-        self.btn_export = QPushButton("Export...")
-        for button in (self.btn_add, self.btn_import, self.btn_export):
-            button.setMinimumHeight(BUTTON_H)
-            side.addWidget(button)
+        side.addWidget(self.btn_delete)
 
         # Footer holds entry points only; the version lives in About.
         self.btn_about, self.btn_support, self.btn_close = self._build_footer(
@@ -601,11 +947,15 @@ class SettingsDialog(QDialog):
         bottom.setSpacing(GAP)
         layout.addLayout(bottom)
         about = QPushButton("About")
+        about.setMinimumHeight(BUTTON_H)
+        _set_style(about, SECONDARY_BUTTON_STYLE)
         bottom.addWidget(about)
         support = _support_button()
         bottom.addWidget(support)
         bottom.addStretch(1)
         close = QPushButton("Close")
+        close.setMinimumHeight(BUTTON_H)
+        _set_style(close, SECONDARY_BUTTON_STYLE)
         bottom.addWidget(close)
         about.clicked.connect(self._show_about)
         support.clicked.connect(self._show_about)
@@ -684,6 +1034,48 @@ class SettingsDialog(QDialog):
             self.btn_apply_list.setEnabled(
                 has_theme and theme_id != library.get_active_id()
             )
+        self._update_library_selection_preview(theme_id)
+
+    def _update_library_selection_preview(self, theme_id: str) -> None:
+        row = self.theme_list.currentRow()
+        if row < 0:
+            self.library_selected_name.setText("")
+            _preview_text(self.library_preview, "No background")
+            return
+        if row == 0 or not theme_id:
+            self.library_selected_name.setToolTip(DEFAULT_LABEL)
+            self.library_selected_name.setText(
+                self.library_selected_name.fontMetrics().elidedText(
+                    DEFAULT_LABEL,
+                    Qt.TextElideMode.ElideRight,
+                    LIBRARY_PREVIEW_SIZE,
+                )
+            )
+            _preview_text(self.library_preview, "No background")
+            return
+        theme = library.get_theme(theme_id)
+        if theme is None:
+            self.library_selected_name.setText("")
+            _preview_text(self.library_preview, "No background")
+            return
+        self.library_selected_name.setToolTip(theme.name)
+        self.library_selected_name.setText(
+            self.library_selected_name.fontMetrics().elidedText(
+                theme.name,
+                Qt.TextElideMode.ElideRight,
+                LIBRARY_PREVIEW_SIZE,
+            )
+        )
+        img = theme.display_image_path
+        if img is not None:
+            pixmap = QPixmap(str(img))
+            if not pixmap.isNull():
+                _preview_image(
+                    self.library_preview,
+                    _square_thumb(pixmap, LIBRARY_PREVIEW_SIZE),
+                )
+                return
+        _preview_text(self.library_preview, "No background")
 
     def _on_library_activated(self, _item=None) -> None:
         theme_id = self._selected_id()
@@ -704,7 +1096,7 @@ class SettingsDialog(QDialog):
         page = QDialog()
         layout = QVBoxLayout()
         layout.setContentsMargins(PAD, PAD, PAD, PAD)
-        layout.setSpacing(GAP)
+        layout.setSpacing(PAD)
         page.setLayout(layout)
 
         top = QHBoxLayout()
@@ -712,24 +1104,105 @@ class SettingsDialog(QDialog):
         top.setSpacing(GAP)
         layout.addLayout(top)
         self.btn_back = QPushButton("\u2039 Themes")
+        self.btn_back.setMinimumHeight(BUTTON_H)
+        _set_style(self.btn_back, SECONDARY_BUTTON_STYLE)
         self.detail_name = QLabel("")
         self.detail_name.setMinimumWidth(0)
         self.detail_name.setMaximumWidth(NAME_MAX_W)
+        _set_style(
+            self.detail_name,
+            "QLabel { font-weight: 700; font-size: 14px; }",
+        )
         top.addWidget(self.btn_back)
         top.addWidget(self.detail_name)
         top.addStretch(1)
         self.detail_status = QLabel("")
         top.addWidget(self.detail_status)
         self.btn_apply = QPushButton("Apply Theme")
+        self.btn_apply.setMinimumHeight(BUTTON_H)
+        _set_style(self.btn_apply, PRIMARY_BUTTON_STYLE)
         top.addWidget(self.btn_apply)
         self.btn_back.clicked.connect(self._on_back)
         self.btn_apply.clicked.connect(self._on_apply)
 
-        self.tabs = QTabWidget()
-        layout.addWidget(self.tabs)
+        # Middle split: left vertical section navigation + right stacked pages.
+        body = QHBoxLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(PAD)
+        layout.addLayout(body, 1)
 
-        self.tabs.addTab(self._build_images_tab(), "Images")
-        self.tabs.addTab(self._build_css_tab(), "CSS")
+        nav_widget = QWidget()
+        nav_widget.setFixedWidth(NAV_W)
+        _set_style(nav_widget, _nav_separator_style())
+        self._nav_widget = nav_widget
+        nav_layout = QVBoxLayout()
+        nav_layout.setContentsMargins(0, 0, PAD, 0)
+        nav_layout.setSpacing(4)
+        nav_widget.setLayout(nav_layout)
+        body.addWidget(nav_widget)
+
+        self.detail_nav_buttons: list[QPushButton] = []
+        self.detail_nav_dots: list[QLabel] = []
+        nav_specs = (
+            (DETAIL_BG, "\U0001f5bc  Background"),
+            (DETAIL_TOP_TOOLBAR, "\u2b06  Top toolbar"),
+            (DETAIL_BOTTOM_TOOLBAR, "\u2b07  Bottom toolbar"),
+            (DETAIL_GEAR, "\u2699  Gear icon"),
+            (DETAIL_CSS, "{ }  CSS"),
+        )
+        # Fixed button height + identical active/idle metrics so switching
+        # sections never changes the button size. The status dot is a child
+        # of the button (right-aligned) so it renders inside it.
+        NAV_ROW_H = 34
+        for index, label in nav_specs:
+            btn = QPushButton(label)
+            try:
+                btn.setFixedHeight(NAV_ROW_H)
+            except Exception:
+                try:
+                    btn.setMinimumHeight(NAV_ROW_H)
+                    btn.setMaximumHeight(NAV_ROW_H)
+                except Exception:
+                    pass
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            # Nav buttons only switch sections: they must never become the
+            # dialog's default button, otherwise the clicked button gains
+            # the default frame (looks bigger/shifted) and the frame jumps
+            # to whichever button was clicked last.
+            try:
+                btn.setAutoDefault(False)
+                btn.setDefault(False)
+            except Exception:
+                pass
+            dot = QLabel("\u25cf")
+            _set_style(
+                dot,
+                "QLabel { color: #888888; font-size: 10px; border: none; "
+                "background: transparent; }",
+            )
+            try:
+                inner = QHBoxLayout()
+                inner.setContentsMargins(0, 0, 8, 0)
+                inner.setSpacing(0)
+                inner.addStretch(1)
+                inner.addWidget(dot)
+                btn.setLayout(inner)
+            except Exception:
+                pass
+            btn.clicked.connect(partial(self._select_detail_section, index))
+            nav_layout.addWidget(btn)
+            self.detail_nav_buttons.append(btn)
+            self.detail_nav_dots.append(dot)
+        nav_layout.addStretch(1)
+
+        self.detail_stack = QStackedWidget()
+        body.addWidget(self.detail_stack, 1)
+        self.detail_stack.addWidget(self._build_bg_section_page())
+        self.detail_stack.addWidget(self._build_top_toolbar_section_page())
+        self.detail_stack.addWidget(self._build_bottom_toolbar_section_page())
+        self.detail_stack.addWidget(self._build_gear_section_page())
+        self.detail_stack.addWidget(self._build_css_section_page())
+        self._select_detail_section(DETAIL_BG)
 
         self.btn_about_detail, self.btn_support_detail, self.btn_detail_close = (
             self._build_footer(layout)
@@ -749,14 +1222,47 @@ class SettingsDialog(QDialog):
         self.btn_css_reset.clicked.connect(self._on_css_reset)
         return page
 
-    def _padded_tab(self):
-        """A tab page using the window-wide padding/spacing scale."""
-        tab = QDialog()
-        tab_layout = QVBoxLayout()
-        tab_layout.setContentsMargins(PAD, PAD, PAD, PAD)
-        tab_layout.setSpacing(GAP)
-        tab.setLayout(tab_layout)
-        return tab, tab_layout
+    def _select_detail_section(self, index: int) -> None:
+        self.detail_stack.setCurrentIndex(index)
+        for i, btn in enumerate(self.detail_nav_buttons):
+            _set_style(
+                btn,
+                NAV_ACTIVE_STYLE if i == index else NAV_IDLE_STYLE,
+            )
+        # Dots depend on the selected section too (contrast colors differ
+        # on the active blue button), so refresh them on every switch.
+        if self._detail_id:
+            theme = library.get_theme(self._detail_id)
+            if theme is not None:
+                self._update_detail_nav_dots(theme)
+
+    def _build_section_card_page(self, title: str):
+        """A detail section page: bold section title + rounded card + bottom stretch."""
+        page = QDialog()
+        page_layout = QVBoxLayout()
+        page_layout.setContentsMargins(0, 0, 0, 0)
+        page_layout.setSpacing(GAP)
+        page.setLayout(page_layout)
+
+        heading = QLabel(title)
+        _set_style(
+            heading,
+            "QLabel { font-weight: 700; font-size: 14px; }",
+        )
+        page_layout.addWidget(heading)
+
+        card = QWidget()
+        _set_object_name(card, "sectionCard")
+        _set_style(card, _card_style())
+        _apply_card_shadow(card)
+        self._section_cards.append(card)
+        card_layout = QVBoxLayout()
+        # Anki container padding (deck-browser table: 1rem ≈ 16px).
+        card_layout.setContentsMargins(16, 16, 16, 16)
+        card_layout.setSpacing(PAD)
+        card.setLayout(card_layout)
+        page_layout.addWidget(card)
+        return page, page_layout, card_layout
 
     def _button_row(self, parent_layout, *buttons):
         """An equal-width button row. Returns the row layout."""
@@ -771,18 +1277,44 @@ class SettingsDialog(QDialog):
     def _build_image_section(
         self, layout, title: str, set_text: str, preview_w: int, preview_h: int
     ):
-        """One image-slot section: enable-checkbox header -> preview -> [Set | Clear]."""
-        enable = QCheckBox(title)
-        layout.addWidget(enable)
+        """One image-slot section: square preview on the left, enable + [Set | Clear] on the right."""
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(PAD)
+        layout.addLayout(row)
+
         preview = QLabel()
         preview.setMinimumSize(preview_w, preview_h)
+        _set_fixed_size(preview, preview_w, preview_h)
         preview.setAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
         )
-        layout.addWidget(preview)
+        preview.setWordWrap(True)
+        _set_style(preview, _preview_box_style())
+        row.addWidget(preview)
+
+        right_col = QVBoxLayout()
+        right_col.setContentsMargins(0, 4, 0, 0)
+        right_col.setSpacing(GAP)
+        row.addLayout(right_col, 1)
+
+        enable = QCheckBox(title)
+        right_col.addWidget(enable)
+
+        btn_row = QHBoxLayout()
+        btn_row.setContentsMargins(0, 0, 0, 0)
+        btn_row.setSpacing(GAP)
+        right_col.addLayout(btn_row)
         set_button = QPushButton(set_text)
+        set_button.setMinimumHeight(BUTTON_H)
+        _set_style(set_button, PRIMARY_BUTTON_STYLE)
         clear_button = QPushButton("Clear")
-        self._button_row(layout, set_button, clear_button)
+        clear_button.setMinimumHeight(BUTTON_H)
+        _set_style(clear_button, SECONDARY_BUTTON_STYLE)
+        btn_row.addWidget(set_button)
+        btn_row.addWidget(clear_button)
+        btn_row.addStretch(1)
+        right_col.addStretch(1)
         return enable, preview, set_button, clear_button
 
     def _build_toolbar_section(self, layout, area: str, title: str, set_text: str):
@@ -802,13 +1334,13 @@ class SettingsDialog(QDialog):
         enable.toggled.connect(partial(self._on_slot_toggled, area))
         return section
 
-    def _build_images_tab(self):
-        img_tab, img_layout = self._padded_tab()
-        # Section pattern is identical for every image slot (NOTES #9:
-        # cover plugs in here too).
+    def _build_bg_section_page(self):
+        page, page_layout, card_layout = self._build_section_card_page(
+            "Background"
+        )
         self.bg_enable, self.preview, self.btn_set_bg, self.btn_clear_bg = (
             self._build_image_section(
-                img_layout, "Background", "Set Background...",
+                card_layout, "Enable background", "Set Background...",
                 PREVIEW_W, PREVIEW_H,
             )
         )
@@ -817,41 +1349,82 @@ class SettingsDialog(QDialog):
             partial(self._on_clear_slot, "background")
         )
         self.bg_enable.toggled.connect(partial(self._on_slot_toggled, "background"))
-        img_layout.addWidget(QLabel("Opacity"))
+
+        divider = QWidget()
+        try:
+            divider.setFixedHeight(1)
+        except Exception:
+            pass
+        _set_style(divider, _divider_style())
+        self._bg_divider = divider
+        card_layout.addWidget(divider)
+
+        sliders_row = QHBoxLayout()
+        sliders_row.setContentsMargins(0, 0, 0, 0)
+        sliders_row.setSpacing(PAD)
+        card_layout.addLayout(sliders_row)
+
+        opacity_col = QVBoxLayout()
+        opacity_col.setContentsMargins(0, 0, 0, 0)
+        opacity_col.setSpacing(GAP)
+        sliders_row.addLayout(opacity_col, 1)
+        opacity_label = QLabel("Opacity")
+        _set_style(opacity_label, "QLabel { font-size: 12px; }")
+        opacity_col.addWidget(opacity_label)
         opacity_row = QHBoxLayout()
         opacity_row.setContentsMargins(0, 0, 0, 0)
         opacity_row.setSpacing(GAP)
-        img_layout.addLayout(opacity_row)
-        self.opacity_spin = QSpinBox()
-        self.opacity_spin.setRange(0, 100)
-        self.opacity_spin.setSuffix(" %")
-        opacity_row.addWidget(self.opacity_spin)
+        opacity_col.addLayout(opacity_row)
         self.opacity_slider = JumpSlider()
         self.opacity_slider.setOrientation(Qt.Orientation.Horizontal)
         self.opacity_slider.setRange(0, 100)
         opacity_row.addWidget(self.opacity_slider, 1)
-        img_layout.addWidget(QLabel("Blur"))
+        self.opacity_spin = QSpinBox()
+        self.opacity_spin.setRange(0, 100)
+        self.opacity_spin.setSuffix(" %")
+        try:
+            self.opacity_spin.setButtonSymbols(
+                QSpinBox.ButtonSymbols.NoButtons
+            )
+        except Exception:
+            pass
+        opacity_row.addWidget(self.opacity_spin)
+
+        blur_col = QVBoxLayout()
+        blur_col.setContentsMargins(0, 0, 0, 0)
+        blur_col.setSpacing(GAP)
+        sliders_row.addLayout(blur_col, 1)
+        blur_label = QLabel("Blur")
+        _set_style(blur_label, "QLabel { font-size: 12px; }")
+        blur_col.addWidget(blur_label)
         blur_row = QHBoxLayout()
         blur_row.setContentsMargins(0, 0, 0, 0)
         blur_row.setSpacing(GAP)
-        img_layout.addLayout(blur_row)
-        self.blur_spin = QSpinBox()
-        self.blur_spin.setRange(BLUR_MIN_PX, BLUR_MAX_PX)
-        self.blur_spin.setSuffix(" px")
-        blur_row.addWidget(self.blur_spin)
+        blur_col.addLayout(blur_row)
         self.blur_slider = JumpSlider()
         self.blur_slider.setOrientation(Qt.Orientation.Horizontal)
         self.blur_slider.setRange(BLUR_MIN_PX, BLUR_MAX_PX)
         blur_row.addWidget(self.blur_slider, 1)
+        self.blur_spin = QSpinBox()
+        self.blur_spin.setRange(BLUR_MIN_PX, BLUR_MAX_PX)
+        self.blur_spin.setSuffix(" px")
+        try:
+            self.blur_spin.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
+        except Exception:
+            pass
+        blur_row.addWidget(self.blur_spin)
+
         fit_show_row = QHBoxLayout()
         fit_show_row.setContentsMargins(0, 0, 0, 0)
-        fit_show_row.setSpacing(GAP)
-        img_layout.addLayout(fit_show_row)
+        fit_show_row.setSpacing(PAD)
+        card_layout.addLayout(fit_show_row)
         fit_col = QVBoxLayout()
         fit_col.setContentsMargins(0, 0, 0, 0)
         fit_col.setSpacing(GAP)
         fit_show_row.addLayout(fit_col, 1)
-        fit_col.addWidget(QLabel("Fit"))
+        fit_label = QLabel("Fit")
+        _set_style(fit_label, "QLabel { font-size: 12px; }")
+        fit_col.addWidget(fit_label)
         self.fit_combo = QComboBox()
         self.fit_combo.addItems(list(BACKGROUND_FITS))
         fit_col.addWidget(self.fit_combo)
@@ -859,52 +1432,91 @@ class SettingsDialog(QDialog):
         show_col.setContentsMargins(0, 0, 0, 0)
         show_col.setSpacing(GAP)
         fit_show_row.addLayout(show_col, 1)
-        show_col.addWidget(QLabel("Show on"))
+        show_label = QLabel("Show on")
+        _set_style(show_label, "QLabel { font-size: 12px; }")
+        show_col.addWidget(show_label)
         self.areas_combo = QComboBox()
         self.areas_combo.addItems(list(_AREA_LABELS.values()))
         show_col.addWidget(self.areas_combo)
 
-        # Per-toolbar images (NOTES #14): each section may carry its own
-        # image; unset/inherit means "use the main background".
+        page_layout.addStretch(1)
+        return page
+
+    def _build_top_toolbar_section_page(self):
+        page, page_layout, card_layout = self._build_section_card_page(
+            "Top toolbar"
+        )
         self.tb_enable, self.tb_preview, self.btn_set_tb, self.btn_clear_tb = (
             self._build_toolbar_section(
-                img_layout, "toolbar",
-                "Top toolbar image", "Set Top Toolbar...",
+                card_layout,
+                "toolbar",
+                "Enable top toolbar",
+                "Set Top Toolbar...",
             )
         )
-        self.tb_bottom_enable, self.tb_bottom_preview, self.btn_set_tb_bottom, self.btn_clear_tb_bottom = (
-            self._build_toolbar_section(
-                img_layout, "toolbar_bottom",
-                "Bottom toolbar image", "Set Bottom Toolbar...",
-            )
+        page_layout.addStretch(1)
+        return page
+
+    def _build_bottom_toolbar_section_page(self):
+        page, page_layout, card_layout = self._build_section_card_page(
+            "Bottom toolbar"
+        )
+        (
+            self.tb_bottom_enable,
+            self.tb_bottom_preview,
+            self.btn_set_tb_bottom,
+            self.btn_clear_tb_bottom,
+        ) = self._build_toolbar_section(
+            card_layout,
+            "toolbar_bottom",
+            "Enable bottom toolbar",
+            "Set Bottom Toolbar...",
+        )
+        page_layout.addStretch(1)
+        return page
+
+    def _build_gear_section_page(self):
+        page, page_layout, card_layout = self._build_section_card_page(
+            "Gear icon"
         )
         self.gear_enable, self.gear_preview, self.btn_set_gear, self.btn_clear_gear = (
             self._build_image_section(
-                img_layout, "Gear icon (deck list)", "Set Gear...",
-                GEAR_PREVIEW_SIZE, GEAR_PREVIEW_SIZE,
+                card_layout,
+                "Enable gear icon",
+                "Set Gear...",
+                GEAR_PREVIEW_SIZE,
+                GEAR_PREVIEW_SIZE,
             )
         )
         self.btn_set_gear.clicked.connect(partial(self._on_set_slot, "gear"))
         self.btn_clear_gear.clicked.connect(partial(self._on_clear_slot, "gear"))
         self.gear_enable.toggled.connect(partial(self._on_slot_toggled, "gear"))
-        # Keep the image controls grouped at the top; extra height (a
-        # tall window) becomes empty space below, not gaps between widgets.
-        img_layout.addStretch(1)
-        return img_tab
+        page_layout.addStretch(1)
+        return page
 
-    def _build_css_tab(self):
-        css_tab, css_layout = self._padded_tab()
+    def _build_css_section_page(self):
+        page, _page_layout, card_layout = self._build_section_card_page("CSS")
         self.css_enable = QCheckBox("Enable custom CSS")
-        css_layout.addWidget(self.css_enable)
+        card_layout.addWidget(self.css_enable)
         self.css_list = QListWidget()
-        css_layout.addWidget(self.css_list, 1)
+        _set_object_name(self.css_list, "cssList")
+        card_layout.addWidget(self.css_list, 1)
         self.btn_css_edit = QPushButton("Edit...")
         self.btn_css_delete = QPushButton("Delete")
-        self._button_row(css_layout, self.btn_css_edit, self.btn_css_delete)
         self.btn_css_folder = QPushButton("Open Folder")
         self.btn_css_reset = QPushButton("Reset")
-        self._button_row(css_layout, self.btn_css_folder, self.btn_css_reset)
-        return css_tab
+        for button in (
+            self.btn_css_edit,
+            self.btn_css_delete,
+            self.btn_css_folder,
+            self.btn_css_reset,
+        ):
+            button.setMinimumHeight(BUTTON_H)
+            _set_style(button, SECONDARY_BUTTON_STYLE)
+        _set_style(self.btn_css_edit, PRIMARY_BUTTON_STYLE)
+        self._button_row(card_layout, self.btn_css_edit, self.btn_css_delete)
+        self._button_row(card_layout, self.btn_css_folder, self.btn_css_reset)
+        return page
 
     def _open_detail(self, theme_id: str) -> None:
         """Open a theme for viewing (does NOT apply it)."""
@@ -963,6 +1575,7 @@ class SettingsDialog(QDialog):
     # -- refresh ---------------------------------------------------------
 
     def refresh(self) -> None:
+        self._restyle_chrome()
         self.refresh_library()
         if self.pages.currentIndex() == PAGE_DETAIL:
             if library.get_theme(self._detail_id) is None:
@@ -970,6 +1583,23 @@ class SettingsDialog(QDialog):
                 self.refresh_library()
             else:
                 self.refresh_detail()
+
+    def _restyle_chrome(self) -> None:
+        """Re-apply Anki-theme-dependent borders (follows day/night switch).
+
+        Colors are resolved live from Anki's theme manager, so reopening
+        the window after switching between white and dark themes shows the
+        matching faint lines without an Anki restart.
+        """
+        _set_style(self, _dialog_style())
+        nav = getattr(self, "_nav_widget", None)
+        if nav is not None:
+            _set_style(nav, _nav_separator_style())
+        for card in getattr(self, "_section_cards", []):
+            _set_style(card, _card_style())
+        divider = getattr(self, "_bg_divider", None)
+        if divider is not None:
+            _set_style(divider, _divider_style())
 
     def refresh_library(self) -> None:
         self._themes = library.list_themes()
@@ -1034,6 +1664,12 @@ class SettingsDialog(QDialog):
         self._apply_detail_name(theme.name)
         is_active = theme.id == library.get_active_id()
         self.detail_status.setText("● Active" if is_active else "○ Preview")
+        _set_style(
+            self.detail_status,
+            "QLabel { color: #22c55e; font-size: 12px; font-weight: 500; }"
+            if is_active
+            else "QLabel { font-size: 12px; }",
+        )
         self.btn_apply.setEnabled(not is_active)
         self._sync_opacity_widgets(int(theme.opacity * 100))
         self._sync_blur_widgets(theme.blur)
@@ -1077,7 +1713,7 @@ class SettingsDialog(QDialog):
         ):
             has_own = bool(theme.area_rel(area))
             enable.blockSignals(True)
-            enable.setChecked(theme.area_enabled(area))
+            enable.setChecked(has_own and theme.area_enabled(area))
             enable.setEnabled(has_own)
             enable.blockSignals(False)
             set_btn.setEnabled(True)
@@ -1093,6 +1729,41 @@ class SettingsDialog(QDialog):
         self._update_preview()
         self._update_gear_preview()
         self.refresh_css_list()
+        self._update_detail_nav_dots(theme)
+
+    def _update_detail_nav_dots(self, theme: Theme) -> None:
+        bg_on = theme.background_path is not None and theme.background_enabled
+        tb_on = bool(theme.area_rel("toolbar")) and theme.area_enabled("toolbar")
+        tb_bottom_on = bool(theme.area_rel("toolbar_bottom")) and theme.area_enabled(
+            "toolbar_bottom"
+        )
+        gear_on = theme.gear_path is not None and theme.gear_enabled
+        css_on = bool(theme.assets.get("css")) and library.css_enabled(theme)
+        states = (
+            (DETAIL_BG, bg_on, True),
+            (DETAIL_TOP_TOOLBAR, tb_on, True),
+            (DETAIL_BOTTOM_TOOLBAR, tb_bottom_on, True),
+            (DETAIL_GEAR, gear_on, True),
+            (DETAIL_CSS, css_on, css_on),
+        )
+        for index, active_dot, show_dot in states:
+            if index >= len(self.detail_nav_dots):
+                continue
+            dot = self.detail_nav_dots[index]
+            dot.setText("\u25cf" if show_dot else "")
+            # Dots on the selected (blue) button need light colors to stay
+            # readable; elsewhere white (dark theme) / blue (light theme)
+            # reads well on the window.
+            selected = index == self.detail_stack.currentIndex()
+            if active_dot:
+                color = _dot_on_color(selected)
+            else:
+                color = "#b0b0b0" if selected else "#888888"
+            _set_style(
+                dot,
+                f"QLabel {{ color: {color}; font-size: 10px; border: none; "
+                "background: transparent; }",
+            )
 
     def _apply_detail_name(self, name: str) -> None:
         """Show a short, elided name so the header never grows with it."""
@@ -1238,12 +1909,7 @@ class SettingsDialog(QDialog):
             return
         _preview_image(
             self.preview,
-            pixmap.scaled(
-                PREVIEW_W,
-                PREVIEW_H,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            ),
+            _square_thumb(pixmap, PREVIEW_W),
         )
 
     def _update_toolbar_previews(self, theme) -> None:
@@ -1269,12 +1935,7 @@ class SettingsDialog(QDialog):
                 continue
             _preview_image(
                 preview,
-                pixmap.scaled(
-                    TOOLBAR_PREVIEW_W,
-                    TOOLBAR_PREVIEW_H,
-                    Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.SmoothTransformation,
-                ),
+                _square_thumb(pixmap, TOOLBAR_PREVIEW_W),
             )
 
     def _update_gear_preview(self) -> None:
@@ -1292,12 +1953,7 @@ class SettingsDialog(QDialog):
             return
         _preview_image(
             self.gear_preview,
-            pixmap.scaled(
-                GEAR_PREVIEW_SIZE,
-                GEAR_PREVIEW_SIZE,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            ),
+            _square_thumb(pixmap, GEAR_PREVIEW_SIZE),
         )
 
     # -- css tab callbacks --------------------------------------------------
