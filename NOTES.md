@@ -30,7 +30,7 @@
 - เกณฑ์ผ่าน: คนไม่เคยใช้ เปิดมาแล้วสร้าง theme แรกได้โดยไม่อ่าน README (รอทดสอบจริงใน Anki)
 
 ## 4. เลขเวอร์ชัน [P3 - ทำแล้ว]
-- ทำแล้ว: footer ของ dialog โชว์แค่เลขเวอร์ชัน addon (`v0.4.0`) ทั้งหน้า Library และ Detail
+- ทำแล้ว: footer ของ dialog โชว์แค่เลขเวอร์ชัน addon (`v0.7.0`) ทั้งหน้า Library และ Detail
 - `created_by` = ลายเซ็นว่า theme/bundle นี้มาจาก addon เวอร์ชันไหน — export เขียนทั้งหัว manifest ใหญ่และราย theme (`theme.created_by or theme-store <ปัจจุบัน>`), import เก็บค่าต่อลง theme.json
 - theme.json มี `version` ของตัว theme เอง (default `1.0`) — import เจอ id ซ้ำแต่เนื้อต่าง + เวอร์ชันใหม่กว่า จะเตือนแล้วลงเป็นก๊อปแยก (ไม่เคยทับของเดิม)
 
@@ -78,9 +78,9 @@
 
 ## 14. รูปรายพื้นที่ (per-area) + เผื่อขยาย [ทำแล้ว]
 - `const.AREA_MAIN/AREA_TOOLBAR/AREA_TOOLBAR_BOTTOM` + `AREA_SLOTS` + `AREA_SETTING_DEFAULTS`: เพิ่มพื้นที่ใหม่ = เพิ่ม 1 slot + 1 บรรทัดใน `AREA_SLOTS` + section ใน UI
-- แต่ละ area มีรูปของตัวเองได้ (slot `toolbar`/`toolbar_bottom` เก็บใน `bg/` แบบ filename-only); ไม่มีรูป = ใช้ background หลัก, `show on = main` = ซ่อนทุก toolbar (สิทธิ์สูงสุด)
+- แต่ละ area มีรูปของตัวเองได้ (slot `toolbar`/`toolbar_bottom` เก็บใน `bg/` แบบ filename-only, รูปนั้นชนะเสมอแม้ `show on = main`); ไม่มีรูป = ใช้ background หลักเมื่อโชว์ทั้งจอ, ไม่มีรูป + `show on = main` = แถบนั้นเรียบ
 - effect ต่อ area: `theme.settings["areas"][area] = {opacity, blur, fit}`; ค่าที่ไม่ตั้งสืบทอดจาก main (legacy top-level keys) — เผื่อทำ UI แยกทีหลังโดยไม่ต้องย้ายข้อมูล
-- UI: Images tab มี section `Top toolbar image` / `Bottom toolbar image` (Enable + Set/Clear + preview 300×30) ใต้ `Show on`; disabled เมื่อ main-only
+- UI: หน้า section `Top toolbar` / `Bottom toolbar` แยกกัน (พรีวิวจตุรัส + Enable + Set/Clear); ฟีเจอร์เท่าเดิม ไม่ผูกกับ `Show on` แล้ว (รูปประจำแถบใช้ได้แม้ main-only)
 - หมายเหตุ: ยังไม่มี UI แยก opacity/blur/fit ต่อ area (model รองรับแล้ว)
 
 ## 11. ค้นหา theme ใน Library [ทำแล้ว]

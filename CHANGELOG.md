@@ -1,51 +1,49 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 - UI ใหม่ทั้งหน้าต่าง: หน้า Library เป็นแถบบน (search + Clear + Add + Import + Export) + กริดการ์ด theme (ป้าย `Active`, ช่อง `No background`) + แถบขวา (พรีวิวใหญ่ ชื่อ theme, Apply/Customize/Rename/Duplicate/Open Folder/Delete); หน้า Detail เป็น header (‹ Themes + ชื่อ + Active/Preview + Apply) + เมนูซ้าย 5 section (Background/Top toolbar/Bottom toolbar/Gear icon/CSS มีจุดสถานะ) + การ์ดตั้งค่าทีละ section — ฟีเจอร์ Top/Bottom toolbar เท่าเดิม
 - UI อิงธีมของแอป Anki (ขาว/ดำ): เลิกบังคับพื้นหลังเข้มเอง ใช้ปุ่ม/หน้าต่างของระบบ เส้นกับการ์ดใช้สี `BORDER_SUBTLE`/`CANVAS_ELEVATED` ของ Anki ผ่าน `theme_manager` (มี fallback เป็น palette ของระบบ) สลับธีม Anki แล้วเปิดหน้าต่างใหม่สีตามโดยไม่ต้องรีสตาร์ท
 - ปุ่มเมนูซ้ายล็อกขนาด + ปัก pseudo-state ครบ (`hover/pressed/focus/default/checked`) กันกฎ global ของ Anki มาดัน layout ตอนกด, ปิด auto-default (กดแล้วไม่มีกรอบ default โผล่), จุดสถานะใช้สีขาวบนปุ่มที่เลือก (ธีมขาวตกกลับเป็นสี highlight)
 - Library: การ์ดที่เลือกเหลือแค่ขอบ highlight 1px + tint พื้น (`alternate-base`) ไม่ขยายกรอบแล้ว; gap ระหว่างการ์ด = 8px เท่า gap ปุ่ม; sidebar กว้างขึ้นให้ `Rename...`/`Duplicate...` แถวคู่ไม่ตัดข้อความ
-- Images: แยก section รูปของ `Top toolbar` / `Bottom toolbar` (Set/Clear + Enable รายแถบ) — ใช้ได้เมื่อ `Show on = All areas` เท่านั้น (Show on มีสิทธิ์เหนือกว่า); ไม่ตั้งรูปเอง = ใช้รูป background หลัก, ปิด Enable = ซ่อนแถบนั้น
+- Images: section รูปของ `Top toolbar` / `Bottom toolbar` แยกหน้ากัน (Set/Clear + Enable รายแถบ, ใช้ได้เสมอไม่ผูกกับ `Show on`); ไม่ตั้งรูปเอง = ใช้รูป background หลักเมื่อ `Show on = All areas` (ถ้า `Main area only` แถบนั้นเรียบ), ปิด Enable = ซ่อนแถบนั้น
 - โครง per-area: แต่ละ area มีค่า opacity/blur/fit ของตัวเองได้ (ยังไม่มี UI แยก) — ไม่ตั้งไว้จะสืบทอดจาก main อัตโนมัติ เพิ่ม area ใหม่ = เพิ่มใน `const` จุดเดียว
-- Images: `Show on` เลือก `All areas` (ทั้ง 3 จอ บน/กลาง/ล่าง) หรือ `Main area only` (แค่จอกลาง toolbar เรียบ) — แก้แถบยืดบนล่างเพราะแต่ละ webview คำนวณ cover ของตัวเอง; default กลางอย่างเดียว ต่อ theme (`background_areas`); จับ toolbar จากชื่อ stylesheet จริงของ Anki (`toolbar.css`/`toolbar-bottom.css`) ไม่ใช่แค่ context object; `Fit`/`Show on` วางคู่กันซ้ายขวา
+- Images: `Show on` เลือก `All areas` (ทั้ง 3 จอ บน/กลาง/ล่าง) หรือ `Main area only` (แค่จอกลาง toolbar เรียบ) — แก้แถบยืดบนล่างเพราะแต่ละ webview คำนวณ cover ของตัวเอง; default กลางอย่างเดียว ต่อ theme (`background_areas`); จับ toolbar จากชื่อ stylesheet จริงของ Anki (`toolbar.css`/`toolbar-bottom.css`) ไม่ใช่แค่ context object; `Fit`/`Show on` วางคู่กันซ้ายขวา; แถบที่มีรูปของตัวเองใช้รูปนั้นเสมอแม้ `Show on = Main area only`
 - Images: ปรับ Blur พื้นหลัง (`filter: blur()` 0–20px, slider+spin แบบเดียวกับ Opacity บันทึกหลังหยุด 250ms) + เลือก Fit `cover`/`contain`/`fill` (dropdown `background-size`); เก็บใน theme.json ต่อ theme (`blur`, `background_fit`) ค่าไม่รู้จักย้อนกลับเป็น default
 - Refactor (no behavior change): image-slot sections (Background/Gear) share one builder + slot dispatch — Cover plugs in the same way; both footers share one builder
-- Library: `Open Folder` เปิดโฟลเดอร์ของ theme ที่เลือก (แถว `Default` เปิดโฟลเดอร์ library เหมือนเดิม)
-- Library: `Add Theme...` ย้ายลงไปอยู่เหนือ `Import...`
+- Library: `Open Folder` เปิดโฟลเดอร์ของ theme ที่เลือก (การ์ด `Default` เปิดโฟลเดอร์ library เหมือนเดิม)
+- Library: แถบบนรวม search + `Clear` / `+ Add` / `Import...` / `Export...` ไว้แถวเดียว (ปุ่ม `+ Add` ชื่อสั้นลงจาก `Add Theme...`)
 - Library: `Duplicate...` เติม `...` ให้ครบตาม convention (ปุ่มที่เปิด dialog ต่อต้องมี …)
 - Library: กด `F2` เปิดหน้าต่าง Rename ของ theme ที่เลือก (เหมือนปุ่ม `Rename...`)
-- Library: ช่อง Search กรองรายชื่อตามชื่อ/id แบบ LIKE (ไม่สนตัวพิมพ์เล็กใหญ่) + ปุ่ม Clear; แถวที่ถูกซ่อนแล้ว selection ขยับไปแถวที่เห็น ถ้าไม่เหลือเลยปุ่ม action ดับ
+- Library: ช่อง Search กรองรายชื่อตามชื่อ/id แบบ LIKE (ไม่สนตัวพิมพ์เล็กใหญ่) + ปุ่ม Clear; การ์ดที่ถูกซ่อนแล้ว selection ขยับไปใบที่เห็น ถ้าไม่เหลือเลยปุ่ม action ดับ
 - About: footer ทั้งสองหน้ามีปุ่ม `About` + `Support` (ไอคอนถ้วย Ko-fi official) เปิดกล่อง About; ปุ่ม Support เปิด https://ko-fi.com/A8T22BBACQ ในเบราว์เซอร์; ไม่ผูก donate กับฟีเจอร์
 - About: จัดกลางสไตล์ About box มาตรฐาน (ไอคอน 64px + ชื่อใหญ่ + เวอร์ชัน + คำอธิบาย + ปุ่ม Support + เครดิต + ลิงก์ repo) ขนาดตายตัว (`ABOUT_WIDTH` กว้างคงที่ สูงตามเนื้อหา) ปรับขนาดเองไม่ได้
 - CSS editor: กด `Edit...` แล้วกด `Cancel` จะไม่สร้างไฟล์ `.css` ทิ้งไว้แล้ว (สร้างไฟล์และขึ้น `✓` เฉพาะตอนกด `Save` และวาดหน้าจอใหม่ทันที)
 - ถังขยะ `.trash/` ล้างของเกิน 30 วันอัตโนมัติตอนเปิด Anki (และประทับเวลา `mtime` ตอนลบจริง ทำให้ธีมเก่าที่เพิ่งลบไม่ถูกล้างทันที)
 - Import & Load: ตรวจชนิดข้อมูลของทุก slot (`background`, `gear`, `cover`, `css`) อย่างเข้มงวดทั้งตอน import และตอนโหลด `theme.json`
-- ปุ่ม Add Theme ใช้ dialog เดียวกับ Rename/Duplicate (ล็อกความสูง + จำกัด 60 ตัวอักษร)
+- ปุ่ม `+ Add` ใช้ dialog เดียวกับ Rename/Duplicate (ล็อกความสูง + จำกัด 60 ตัวอักษร)
 - แก้ redraw: อยู่หน้า overview/review ให้รีเฟรชหน้านั้น (ไม่เด้งกลับ deck list แล้ว)
 - ข้อมูลผู้ใช้ย้ายเข้า `user_files/` (รอดตอนอัปเดต addon): `user_files/library/`, `.trash/` และ URL `/_addons/.../user_files/library/...`; ย้ายของเดิมให้อัตโนมัติ
 - เลขเวอร์ชัน (ข้อ 4): footer dialog โชว์แค่ `vX.Y.Z`, export เขียน `created_by` ครบทุกระดับ, theme.json มี `version` ของตัวเอง — import เจอเวอร์ชันใหม่กว่าเตือนแล้วลงแยกก๊อป (ไม่ทับของเดิมเสมอ แม้เจอโฟลเดอร์ชื่อซ้ำค้างอยู่)
-- Library: จุดบอก theme ที่ใช้อยู่ย้ายไปซ้ายสุดเป็นแถบสี accent (แถวอื่นเว้นที่เท่ากัน ข้อความตรงกันทุกแถว)
+- Library: theme ที่ใช้อยู่มีป้าย `Active` บนการ์ด (วาดใน icon เดียวกับรูปย่อ)
 - Duplicate: เปิดช่องตั้งชื่อก่อนก็อป (ตั้งต้น `<ชื่อเดิม> copy`) แทนก็อปเงียบๆ
-- Library หน้าใหม่: รายชื่อ theme อยู่ซ้าย คอลัมน์ขวารวมปุ่ม (จัดกลุ่ม theme / library / import-export), `Close` มุมขวาล่าง
-- Images tab: Background/Gear ใช้ layout เดียวกัน — Enable checkbox รายรูป, ปุ่ม `[Set... | Clear]` คู่ขนาดเท่ากัน, preview ขนาดคงที่; ปิด Enable เก็บไฟล์ไว้แต่ไม่แสดงผล (Opacity ใช้ได้เฉพาะตอนเปิด), Clear ถามยืนยันก่อนลบไฟล์ทิ้ง; เลือกรูปใหม่ = กลับมา Enable ให้เอง
+- Section รูป (Background/Gear/Top toolbar/Bottom toolbar) ใช้ layout เดียวกัน — พรีวิวจตุรัสซ้าย + Enable checkbox และปุ่ม `[Set... | Clear]` ขวา; ปิด Enable เก็บไฟล์ไว้แต่ไม่แสดงผล (Opacity/Blur ใช้ได้เฉพาะตอนเปิด), Clear ถามยืนยันก่อนลบไฟล์ทิ้ง; เลือกรูปใหม่ = กลับมา Enable ให้เอง
 - Gear: ยกเลิก `filter: invert` ของ Anki ใน night mode ไอคอนที่ใส่จะไม่โดนกลับสีแล้ว; ไอคอนสว่างเต็มที่ (`opacity: 1` ทับค่า `.5` ของ Anki ที่ลดแสง gear ทุกอัน)
 - Library: กด ‹ Themes กลับจาก Detail แล้ว focus ค้างที่ theme เดิม (ไม่ใช่เด้งไปตัว active)
-- Library: ทุกแถวสูงเท่ากันแล้ว (`setUniformItemSizes`) + รูปย่อครอปกลางเป็นจตุรัส 48px ไม่ยืดตามรูป (cover > background)
-- Gear icon ต่อ theme: `Set Gear...`/`Clear` + preview ใน tab Images, ฉีด `img.gears { content: url(...) }` เมื่อ theme นั้น active; เก็บแบบ filename-only ใน `gear/`
-- Library: รูปย่อต่อแถว (cover > background) ด้วย `QIcon`, Detail preview ใช้ cover ก่อนแล้วค่อย fallback background
+- Library: กริดการ์ดขนาดคงที่ (`setUniformItemSizes` + `setGridSize` + ปัก pseudo-state กันขยับ) + รูปย่อครอปกลางเป็นจตุรัส 112px ไม่ยืดตามรูป (cover > background); การ์ด placeholder เมื่อไม่มีรูป
+- Gear icon ต่อ theme: `Set Gear...`/`Clear` + preview ใน section Gear, ฉีด `img.gears { content: url(...) }` เมื่อ theme นั้น active; เก็บแบบ filename-only ใน `gear/`
 - Import: รองรับ theme ไม่มี background (gear-only / CSS-only), เช็คว่าไฟล์ `gear`/`cover` ที่ประกาศต้องอยู่ใน bundle; `css_enabled` ถือเป็น setting ที่รู้จักแล้ว
 - Import: เทียบซ้ำทั้งแพ็กเกจ + settings (รูปพื้นหลังเหมือนกันแต่ CSS/gear/opacity ต่าง = ลงก๊อปใหม่ ไม่ข้าม)
 - หน้าต่าง Rename: ใช้ dialog ของ addon (ไม่ใช่ getText ของ Anki) — ล็อกความสูง ปรับได้เฉพาะความกว้าง, จำกัดชื่อ 60 ตัวอักษรในช่องกรอก, และเป็น modal ของหน้าต่าง Theme Store (คลิกข้างหลังมาบังไม่ได้)
 - dialog ย่อยทุกตัว (Delete / Apply / เลือกไฟล์ ฯลฯ) ถูก parent กับหน้าต่าง Theme Store ทำให้โฟกัสกลับมาที่เดิมและไม่ถูกหน้าต่างหลักบัง
 - จำกัดชื่อ theme ที่บันทึกไว้ 60 ตัวอักษร; ชื่อยาวใน header ถูก elide และข้อความยืนยัน (Delete/Apply/Export) ถูกย่อด้วย `…` ไม่ทำกล่องข้อความกว้างเกินจอ
 - หน้า Theme: ชื่อ theme ยาวถูกตัดด้วย `…` (hover ดูชื่อเต็ม) และจำกัดความกว้างไม่ให้ดันปุ่ม/ขยายหน้าต่าง
-- หน้าต่างสูง: คอนโทรลในแท็บ Images ชิดบนและเว้นที่ว่างด้านล่างแทนการกระจายช่องว่างระหว่าง widget
+- หน้าต่างสูง: คอนโทรลในแต่ละ section ชิดบนและเว้นที่ว่างด้านล่างแทนการกระจายช่องว่างระหว่าง widget
 - Slider ความทึบ: คลิกตรงตำแหน่งไหนบนหลอดแล้วหัวเลื่อนไปจุดนั้นทันที (ลากต่อได้ปกติ), บันทึก/วาดใหม่หลังหยุดปรับ 250ms (ตัวเลขยังอัปเดตสด)
 - จัด spacing ทั้งหน้าต่างเป็นระบบเดียว: padding 12px, ระยะระหว่าง widget 8px, ปุ่มสูงเท่ากัน 30px — หัวข้อกับปุ่มตรงแนวเดียวกัน และหน้า Detail ใช้ค่าเดียวกัน
-- ยุบ `Restore Default` เข้าปุ่มหลัก: เลือกแถว `Default` แล้วปุ่มเปลี่ยนชื่อเป็น `Restore Default` (ไม่มีปุ่มแยกแล้ว)
-- Empty state: ยังไม่มี theme ของตัวเอง -> แสดงข้อความชวนกด `Add Theme...`
-- Library: ปุ่ม `Duplicate` — เปิดช่องตั้งชื่อก่อน (ตั้งต้น `<ชื่อเดิม> copy`) แล้วก็อป theme ที่เลือกทั้งโฟลเดอร์ (bg/css/slot อื่น) เป็น id ใหม่, ไม่ทับของเดิมและไม่ auto-apply
-- Library: กด `Apply` ที่แถว `Default` = ล้างกลับพื้นหลังปกติ (เท่ากับ `Restore Default`); ปุ่มดับเมื่ออยู่ Default อยู่แล้ว
+- ยุบ `Restore Default` เข้าปุ่มหลัก: เลือกการ์ด `Default` แล้วปุ่มเปลี่ยนชื่อเป็น `Restore Default` (ไม่มีปุ่มแยกแล้ว)
+- Empty state: ยังไม่มี theme ของตัวเอง -> แสดงข้อความชวนกด `+ Add`
+- Library: ปุ่ม `Duplicate...` เปิดช่องตั้งชื่อก่อน (ตั้งต้น `<ชื่อเดิม> copy`) แล้วก็อป theme ที่เลือกทั้งโฟลเดอร์ (bg/css/slot อื่น) เป็น id ใหม่, ไม่ทับของเดิมและไม่ auto-apply
+- Library: กด `Apply` ที่การ์ด `Default` = ล้างกลับพื้นหลังปกติ (เท่ากับ `Restore Default`); ปุ่มดับเมื่ออยู่ Default อยู่แล้ว
 - `Set Background...`: ไฟล์ >15MB โชว์คำเตือน (เก็บ original ไม่ย่อ/ไม่แปลง)
 
 ## 0.4.0 — custom CSS per Anki page + view-before-apply
