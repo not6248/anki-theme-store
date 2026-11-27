@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import library
-from .const import ADDON
+from .const import ADDON_DIR
 
 FORMAT = "theme-store-bundle"
 FORMAT_VERSION = 1
@@ -39,7 +39,7 @@ MAX_FILES = 500
 
 # Slots/settings this version understands. Anything else is preserved in
 # theme.json but reported as ignored.
-KNOWN_SETTINGS = {"opacity", "css_enabled", "background_enabled", "gear_enabled"}
+KNOWN_SETTINGS = library.KNOWN_SETTINGS
 KNOWN_SLOTS = set(library.SLOT_DIRS)
 
 
@@ -61,7 +61,7 @@ MIGRATIONS: dict[int, Callable[[dict], dict]] = {}
 def addon_version() -> str:
     """Installed add-on version from manifest.json ("?" when unreadable)."""
     try:
-        data = json.loads((Path(__file__).parent / "manifest.json").read_text())
+        data = json.loads((ADDON_DIR / "manifest.json").read_text())
     except (OSError, json.JSONDecodeError):
         return "?"
     return str(data.get("version", "?"))
@@ -261,7 +261,7 @@ def _require_declared_files(
             return False
     # Background is optional (CSS-only / gear-only themes exist). When a
     # file-backed slot is declared, its file must be inside the bundle.
-    for slot in ("background", "gear", "cover"):
+    for slot in library.IMAGE_SLOTS:
         filename = assets.get(slot, "")
         if not isinstance(filename, str):
             report.skipped.append((label, f"{slot} slot is not a string"))

@@ -40,19 +40,25 @@ _TOOLBAR_CSS = {
 }
 
 
+def _css_basenames(web_content) -> list[str]:
+    """Basenames of the stylesheets attached to `web_content`."""
+    try:
+        items = getattr(web_content, "css", None) or []
+        return [str(path).split("/")[-1] for path in items]
+    except Exception:
+        return []
+
+
 def page_area(web_content, context) -> str:
     """Which background area this webview belongs to (default "main")."""
     cls = type(context)
     area = _TOOLBAR_CONTEXTS.get(f"{cls.__module__}.{cls.__name__}")
     if area:
         return area
-    try:
-        for path in getattr(web_content, "css", None) or []:
-            area = _TOOLBAR_CSS.get(str(path).split("/")[-1])
-            if area:
-                return area
-    except Exception:
-        pass
+    for base in _css_basenames(web_content):
+        area = _TOOLBAR_CSS.get(base)
+        if area:
+            return area
     return AREA_MAIN
 
 
@@ -105,12 +111,11 @@ def build_css(theme=None, area: str = AREA_MAIN) -> str:
 
 def _stock_names(web_content) -> set[str]:
     """Basenames (without ext) of the stock stylesheets a page loads."""
-    names = set()
-    for css in getattr(web_content, "css", []):
-        base = str(css).split("/")[-1]
-        if base.endswith(".css"):
-            names.add(base[: -len(".css")])
-    return names
+    return {
+        base[: -len(".css")]
+        for base in _css_basenames(web_content)
+        if base.endswith(".css")
+    }
 
 
 def css_urls(theme, web_content) -> list[str]:
@@ -134,13 +139,14 @@ def gear_url(theme) -> str:
     return _addon_file_url(theme.id, theme.gear_rel)
 
 
-def build_gear_css() -> str:
+def build_gear_css(theme=None) -> str:
     """CSS overriding the deck-list gear icon (.gears), or '' when none.
 
     Anki inverts .gears in night mode (filter: invert), which would flip
     a custom icon's colors too — so reset the filter to show the file as-is.
     """
-    theme = library.get_active()
+    if theme is None:
+        theme = library.get_active()
     if theme is None or not theme.gear_enabled:
         return ""
     url = gear_url(theme)
@@ -167,6 +173,6 @@ def inject_css(web_content, context) -> None:
     css = build_css(theme, area)
     if css:
         web_content.head += f"<style>{css}</style>"
-    gear_css = build_gear_css()
+    gear_css = build_gear_css(theme)
     if gear_css:
         web_content.head += f"<style>{gear_css}</style>"

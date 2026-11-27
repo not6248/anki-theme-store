@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- Refactor: รวมศูนย์รายการ `IMAGE_SLOTS` และ `KNOWN_SETTINGS` จาก `SLOT_DIRS`/`DEFAULT_SETTINGS` ใน `library.py` จุดเดียว — แก้ปัญหาที่ `bundle.py` เคยรายงาน `blur`, `background_fit`, `background_areas`, `toolbar_enabled`, `toolbar_bottom_enabled`, `areas` ว่าไม่รู้จักตอน import และตรวจไฟล์/ชื่อไฟล์ของทุก image slot (`toolbar`, `toolbar_bottom` ฯลฯ) ครบทั้งตอนโหลดและ import
+- Refactor: ลดความซ้ำซ้อนใน `dialog.py` (รวมการผูก signal ของ image slot เข้า `_build_image_section`, แยก helper สร้าง slider+spin / dropdown / debounce timer / slot preview / elided label / name prompt / Anki color token), `library.py`, `styling.py` (ส่ง `theme` ให้ `build_gear_css` ไม่ต้องอ่านดิสก์ซ้ำใน `inject_css`), และ `actions.py`
+- Typing & Tests: อัปเดต `typings/` ให้ครบตาม API ของ Qt และ `aqt.theme` ที่ใช้งานจริง และลบโค้ด fake ที่ประกาศซ้ำใน `tests/test_dialog.py`
+
 ## 0.7.0
 - UI ใหม่ทั้งหน้าต่าง: หน้า Library เป็นแถบบน (search + Clear + Add + Import + Export) + กริดการ์ด theme (ป้าย `Active`, ช่อง `No background`) + แถบขวา (พรีวิวใหญ่ ชื่อ theme, Apply/Customize/Rename/Duplicate/Open Folder/Delete); หน้า Detail เป็น header (‹ Themes + ชื่อ + Active/Preview + Apply) + เมนูซ้าย 5 section (Background/Top toolbar/Bottom toolbar/Gear icon/CSS มีจุดสถานะ) + การ์ดตั้งค่าทีละ section — ฟีเจอร์ Top/Bottom toolbar เท่าเดิม
 - UI อิงธีมของแอป Anki (ขาว/ดำ): เลิกบังคับพื้นหลังเข้มเอง ใช้ปุ่ม/หน้าต่างของระบบ เส้นกับการ์ดใช้สี `BORDER_SUBTLE`/`CANVAS_ELEVATED` ของ Anki ผ่าน `theme_manager` (มี fallback เป็น palette ของระบบ) สลับธีม Anki แล้วเปิดหน้าต่างใหม่สีตามโดยไม่ต้องรีสตาร์ท

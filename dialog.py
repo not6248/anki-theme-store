@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from functools import partial
+from pathlib import Path
 
 from aqt import mw
 from aqt.qt import (
@@ -30,7 +31,6 @@ from aqt.qt import (
     QStackedWidget,
     QStyle,
     QStyleOptionSlider,
-    QTabWidget,
     QTimer,
     QUrl,
     QVBoxLayout,
@@ -371,33 +371,26 @@ def _nav_style(active: bool) -> str:
 
 NAV_ACTIVE_STYLE = _nav_style(True)
 NAV_IDLE_STYLE = _nav_style(False)
-# Borders follow Anki's own theme colors: BORDER_SUBTLE is the same faint
-# line as the deck-browser header (dark #252525 / light #e4e4e4), so white
-# and dark Anki themes both look native. Resolved live on every call so a
-# day/night switch is picked up on reopen; falls back to palette(mid) when
-# Anki's theme manager is unavailable (e.g. unit tests).
-def _subtle_border() -> str:
+# Borders and elevated cards follow Anki's own theme colors (resolved live
+# on every call so a day/night switch is picked up on reopen; falls back to
+# Qt palette tokens when Anki's theme manager is unavailable, e.g. in tests).
+def _anki_color_var(token_name: str, fallback: str) -> str:
     try:
         from _aqt import colors as anki_colors
         from aqt.theme import theme_manager
-        return theme_manager.var(anki_colors.BORDER_SUBTLE)
+
+        return theme_manager.var(getattr(anki_colors, token_name))
     except Exception:
-        return "palette(mid)"
+        return fallback
+
+
+def _subtle_border() -> str:
+    return _anki_color_var("BORDER_SUBTLE", "palette(mid)")
 
 
 def _elevated_bg() -> str:
-    """Anki's container background for the current theme.
-
-    Matches the deck-browser card (CANVAS_ELEVATED: white on a #f5f5f5
-    window, #363636 on a #2c2c2c window). Falls back to transparent when
-    Anki's theme manager is unavailable (e.g. unit tests).
-    """
-    try:
-        from _aqt import colors as anki_colors
-        from aqt.theme import theme_manager
-        return theme_manager.var(anki_colors.CANVAS_ELEVATED)
-    except Exception:
-        return "transparent"
+    """Anki's container background for the current theme."""
+    return _anki_color_var("CANVAS_ELEVATED", "transparent")
 
 
 def _dot_on_color(selected: bool) -> str:
@@ -609,7 +602,7 @@ def _rounded_pixmap(pixmap: QPixmap, radius: int = 8) -> QPixmap:
     if not hasattr(pixmap, "devicePixelRatio") or pixmap.isNull():
         return pixmap
     try:
-        from aqt.qt import QBrush, QPainterPath
+        from aqt.qt import QPainterPath
 
         w, h = pixmap.width(), pixmap.height()
         out = QPixmap(w, h)
@@ -643,6 +636,38 @@ def _preview_image(label: QLabel, pixmap: QPixmap, radius: int = 8) -> None:
     label.clear()
     _set_style(label, _preview_image_style())
     label.setPixmap(_rounded_pixmap(pixmap, radius))
+
+
+def _render_slot_preview(
+    label: QLabel,
+    path: Path | None,
+    enabled: bool,
+    size: int,
+    empty_text: str,
+    disabled_text: str,
+) -> None:
+    """Render an image slot preview or the appropriate placeholder note."""
+    if path is None:
+        _preview_text(label, empty_text)
+        return
+    if not enabled:
+        _preview_text(label, disabled_text)
+        return
+    pixmap = QPixmap(str(path))
+    if pixmap.isNull():
+        _preview_text(label, "(cannot load image)")
+        return
+    _preview_image(label, _square_thumb(pixmap, size))
+
+
+def _set_elided_text(label: QLabel, text: str, max_width: int) -> None:
+    """Show `text` elided to `max_width` with the full string in the tooltip."""
+    label.setToolTip(text)
+    label.setText(
+        label.fontMetrics().elidedText(
+            text, Qt.TextElideMode.ElideRight, max_width
+        )
+    )
 
 
 def _square_thumb(pixmap: QPixmap, size: int) -> QPixmap:
@@ -754,8 +779,8 @@ class SettingsDialog(QDialog):
         # Anki-theme-dependent chrome re-applied in refresh() so a day/night
         # switch is picked up when the window is reopened.
         self._section_cards: list = []
-        self._nav_widget = None
-        self._bg_divider = None
+        self._nav_widget: QWidget | None = None
+        self._bg_divider: QWidget | None = None
 
         root = QVBoxLayout()
         root.setContentsMargins(0, 0, 0, 0)
@@ -770,22 +795,23 @@ class SettingsDialog(QDialog):
         self.pages.addWidget(self.page_detail)
 
         self._pending_opacity: int | None = None
-        self._opacity_timer = QTimer(self)
-        self._opacity_timer.setSingleShot(True)
-        self._opacity_timer.setInterval(OPACITY_DEBOUNCE_MS)
-        self._opacity_timer.timeout.connect(self._flush_opacity)
+        self._opacity_timer = self._make_debounce_timer(self._flush_opacity)
 
         self._pending_blur: int | None = None
-        self._blur_timer = QTimer(self)
-        self._blur_timer.setSingleShot(True)
-        self._blur_timer.setInterval(OPACITY_DEBOUNCE_MS)
-        self._blur_timer.timeout.connect(self._flush_blur)
+        self._blur_timer = self._make_debounce_timer(self._flush_blur)
 
         self.refresh()
         if library.get_active() is None:
             self.pages.setCurrentIndex(PAGE_LIBRARY)
         else:
             self._open_detail(library.get_active_id())
+
+    def _make_debounce_timer(self, callback) -> QTimer:
+        timer = QTimer(self)
+        timer.setSingleShot(True)
+        timer.setInterval(OPACITY_DEBOUNCE_MS)
+        timer.timeout.connect(callback)
+        return timer
 
     # -- library page (outer) ------------------------------------------
 
@@ -1043,13 +1069,8 @@ class SettingsDialog(QDialog):
             _preview_text(self.library_preview, "No background")
             return
         if row == 0 or not theme_id:
-            self.library_selected_name.setToolTip(DEFAULT_LABEL)
-            self.library_selected_name.setText(
-                self.library_selected_name.fontMetrics().elidedText(
-                    DEFAULT_LABEL,
-                    Qt.TextElideMode.ElideRight,
-                    LIBRARY_PREVIEW_SIZE,
-                )
+            _set_elided_text(
+                self.library_selected_name, DEFAULT_LABEL, LIBRARY_PREVIEW_SIZE
             )
             _preview_text(self.library_preview, "No background")
             return
@@ -1058,24 +1079,17 @@ class SettingsDialog(QDialog):
             self.library_selected_name.setText("")
             _preview_text(self.library_preview, "No background")
             return
-        self.library_selected_name.setToolTip(theme.name)
-        self.library_selected_name.setText(
-            self.library_selected_name.fontMetrics().elidedText(
-                theme.name,
-                Qt.TextElideMode.ElideRight,
-                LIBRARY_PREVIEW_SIZE,
-            )
+        _set_elided_text(
+            self.library_selected_name, theme.name, LIBRARY_PREVIEW_SIZE
         )
-        img = theme.display_image_path
-        if img is not None:
-            pixmap = QPixmap(str(img))
-            if not pixmap.isNull():
-                _preview_image(
-                    self.library_preview,
-                    _square_thumb(pixmap, LIBRARY_PREVIEW_SIZE),
-                )
-                return
-        _preview_text(self.library_preview, "No background")
+        _render_slot_preview(
+            self.library_preview,
+            theme.display_image_path,
+            True,
+            LIBRARY_PREVIEW_SIZE,
+            "No background",
+            "No background",
+        )
 
     def _on_library_activated(self, _item=None) -> None:
         theme_id = self._selected_id()
@@ -1275,7 +1289,13 @@ class SettingsDialog(QDialog):
         return row
 
     def _build_image_section(
-        self, layout, title: str, set_text: str, preview_w: int, preview_h: int
+        self,
+        layout,
+        title: str,
+        set_text: str,
+        preview_w: int,
+        preview_h: int,
+        slot: str = "",
     ):
         """One image-slot section: square preview on the left, enable + [Set | Clear] on the right."""
         row = QHBoxLayout()
@@ -1315,24 +1335,67 @@ class SettingsDialog(QDialog):
         btn_row.addWidget(clear_button)
         btn_row.addStretch(1)
         right_col.addStretch(1)
+        if slot:
+            set_button.clicked.connect(partial(self._on_set_slot, slot))
+            clear_button.clicked.connect(partial(self._on_clear_slot, slot))
+            enable.toggled.connect(partial(self._on_slot_toggled, slot))
         return enable, preview, set_button, clear_button
 
     def _build_toolbar_section(self, layout, area: str, title: str, set_text: str):
-        """One per-toolbar image section, fully wired (NOTES #14).
-
-        Returns (enable, preview, set, clear) like _build_image_section.
-        New toolbar areas only add one call site — the three signal
-        connections cannot be forgotten one by one.
-        """
-        section = self._build_image_section(
-            layout, title, set_text,
-            TOOLBAR_PREVIEW_W, TOOLBAR_PREVIEW_H,
+        """One per-toolbar image section, fully wired (NOTES #14)."""
+        return self._build_image_section(
+            layout,
+            title,
+            set_text,
+            TOOLBAR_PREVIEW_W,
+            TOOLBAR_PREVIEW_H,
+            slot=area,
         )
-        enable, _preview, set_button, clear_button = section
-        set_button.clicked.connect(partial(self._on_set_slot, area))
-        clear_button.clicked.connect(partial(self._on_clear_slot, area))
-        enable.toggled.connect(partial(self._on_slot_toggled, area))
-        return section
+
+    def _build_slider_spin_col(
+        self, parent_row, title: str, lo: int, hi: int, suffix: str
+    ) -> tuple[JumpSlider, QSpinBox]:
+        """Labeled horizontal JumpSlider + buttonless QSpinBox column."""
+        col = QVBoxLayout()
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(GAP)
+        parent_row.addLayout(col, 1)
+        label = QLabel(title)
+        _set_style(label, "QLabel { font-size: 12px; }")
+        col.addWidget(label)
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(GAP)
+        col.addLayout(row)
+        slider = JumpSlider()
+        slider.setOrientation(Qt.Orientation.Horizontal)
+        slider.setRange(lo, hi)
+        row.addWidget(slider, 1)
+        spin = QSpinBox()
+        spin.setRange(lo, hi)
+        spin.setSuffix(suffix)
+        try:
+            spin.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
+        except Exception:
+            pass
+        row.addWidget(spin)
+        return slider, spin
+
+    def _build_combo_col(
+        self, parent_row, title: str, items: list[str]
+    ) -> QComboBox:
+        """Labeled QComboBox column."""
+        col = QVBoxLayout()
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(GAP)
+        parent_row.addLayout(col, 1)
+        label = QLabel(title)
+        _set_style(label, "QLabel { font-size: 12px; }")
+        col.addWidget(label)
+        combo = QComboBox()
+        combo.addItems(items)
+        col.addWidget(combo)
+        return combo
 
     def _build_bg_section_page(self):
         page, page_layout, card_layout = self._build_section_card_page(
@@ -1340,15 +1403,14 @@ class SettingsDialog(QDialog):
         )
         self.bg_enable, self.preview, self.btn_set_bg, self.btn_clear_bg = (
             self._build_image_section(
-                card_layout, "Enable background", "Set Background...",
-                PREVIEW_W, PREVIEW_H,
+                card_layout,
+                "Enable background",
+                "Set Background...",
+                PREVIEW_W,
+                PREVIEW_H,
+                slot="background",
             )
         )
-        self.btn_set_bg.clicked.connect(partial(self._on_set_slot, "background"))
-        self.btn_clear_bg.clicked.connect(
-            partial(self._on_clear_slot, "background")
-        )
-        self.bg_enable.toggled.connect(partial(self._on_slot_toggled, "background"))
 
         divider = QWidget()
         try:
@@ -1363,81 +1425,23 @@ class SettingsDialog(QDialog):
         sliders_row.setContentsMargins(0, 0, 0, 0)
         sliders_row.setSpacing(PAD)
         card_layout.addLayout(sliders_row)
-
-        opacity_col = QVBoxLayout()
-        opacity_col.setContentsMargins(0, 0, 0, 0)
-        opacity_col.setSpacing(GAP)
-        sliders_row.addLayout(opacity_col, 1)
-        opacity_label = QLabel("Opacity")
-        _set_style(opacity_label, "QLabel { font-size: 12px; }")
-        opacity_col.addWidget(opacity_label)
-        opacity_row = QHBoxLayout()
-        opacity_row.setContentsMargins(0, 0, 0, 0)
-        opacity_row.setSpacing(GAP)
-        opacity_col.addLayout(opacity_row)
-        self.opacity_slider = JumpSlider()
-        self.opacity_slider.setOrientation(Qt.Orientation.Horizontal)
-        self.opacity_slider.setRange(0, 100)
-        opacity_row.addWidget(self.opacity_slider, 1)
-        self.opacity_spin = QSpinBox()
-        self.opacity_spin.setRange(0, 100)
-        self.opacity_spin.setSuffix(" %")
-        try:
-            self.opacity_spin.setButtonSymbols(
-                QSpinBox.ButtonSymbols.NoButtons
-            )
-        except Exception:
-            pass
-        opacity_row.addWidget(self.opacity_spin)
-
-        blur_col = QVBoxLayout()
-        blur_col.setContentsMargins(0, 0, 0, 0)
-        blur_col.setSpacing(GAP)
-        sliders_row.addLayout(blur_col, 1)
-        blur_label = QLabel("Blur")
-        _set_style(blur_label, "QLabel { font-size: 12px; }")
-        blur_col.addWidget(blur_label)
-        blur_row = QHBoxLayout()
-        blur_row.setContentsMargins(0, 0, 0, 0)
-        blur_row.setSpacing(GAP)
-        blur_col.addLayout(blur_row)
-        self.blur_slider = JumpSlider()
-        self.blur_slider.setOrientation(Qt.Orientation.Horizontal)
-        self.blur_slider.setRange(BLUR_MIN_PX, BLUR_MAX_PX)
-        blur_row.addWidget(self.blur_slider, 1)
-        self.blur_spin = QSpinBox()
-        self.blur_spin.setRange(BLUR_MIN_PX, BLUR_MAX_PX)
-        self.blur_spin.setSuffix(" px")
-        try:
-            self.blur_spin.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
-        except Exception:
-            pass
-        blur_row.addWidget(self.blur_spin)
+        self.opacity_slider, self.opacity_spin = self._build_slider_spin_col(
+            sliders_row, "Opacity", 0, 100, " %"
+        )
+        self.blur_slider, self.blur_spin = self._build_slider_spin_col(
+            sliders_row, "Blur", BLUR_MIN_PX, BLUR_MAX_PX, " px"
+        )
 
         fit_show_row = QHBoxLayout()
         fit_show_row.setContentsMargins(0, 0, 0, 0)
         fit_show_row.setSpacing(PAD)
         card_layout.addLayout(fit_show_row)
-        fit_col = QVBoxLayout()
-        fit_col.setContentsMargins(0, 0, 0, 0)
-        fit_col.setSpacing(GAP)
-        fit_show_row.addLayout(fit_col, 1)
-        fit_label = QLabel("Fit")
-        _set_style(fit_label, "QLabel { font-size: 12px; }")
-        fit_col.addWidget(fit_label)
-        self.fit_combo = QComboBox()
-        self.fit_combo.addItems(list(BACKGROUND_FITS))
-        fit_col.addWidget(self.fit_combo)
-        show_col = QVBoxLayout()
-        show_col.setContentsMargins(0, 0, 0, 0)
-        show_col.setSpacing(GAP)
-        fit_show_row.addLayout(show_col, 1)
-        show_label = QLabel("Show on")
-        _set_style(show_label, "QLabel { font-size: 12px; }")
-        show_col.addWidget(show_label)
-        self.areas_combo = QComboBox()
-        self.areas_combo.addItems(list(_AREA_LABELS.values()))
-        show_col.addWidget(self.areas_combo)
+        self.fit_combo = self._build_combo_col(
+            fit_show_row, "Fit", list(BACKGROUND_FITS)
+        )
+        self.areas_combo = self._build_combo_col(
+            fit_show_row, "Show on", list(_AREA_LABELS.values())
+        )
 
         page_layout.addStretch(1)
         return page
@@ -1486,11 +1490,9 @@ class SettingsDialog(QDialog):
                 "Set Gear...",
                 GEAR_PREVIEW_SIZE,
                 GEAR_PREVIEW_SIZE,
+                slot="gear",
             )
         )
-        self.btn_set_gear.clicked.connect(partial(self._on_set_slot, "gear"))
-        self.btn_clear_gear.clicked.connect(partial(self._on_clear_slot, "gear"))
-        self.gear_enable.toggled.connect(partial(self._on_slot_toggled, "gear"))
         page_layout.addStretch(1)
         return page
 
@@ -1518,26 +1520,27 @@ class SettingsDialog(QDialog):
         self._button_row(card_layout, self.btn_css_folder, self.btn_css_reset)
         return page
 
+    def _flush_pending(self) -> None:
+        self._flush_opacity()
+        self._flush_blur()
+
     def _open_detail(self, theme_id: str) -> None:
         """Open a theme for viewing (does NOT apply it)."""
         if library.get_theme(theme_id) is None:
             return
         if theme_id != self._detail_id:
-            self._flush_opacity()
-            self._flush_blur()
+            self._flush_pending()
         self._detail_id = theme_id
         self.refresh_detail()
         self.pages.setCurrentIndex(PAGE_DETAIL)
 
     def _on_apply(self) -> None:
-        self._flush_opacity()
-        self._flush_blur()
+        self._flush_pending()
         self._run_modal(actions.apply_theme, self._detail_id)
         self.refresh_detail()
 
     def _on_back(self) -> None:
-        self._flush_opacity()
-        self._flush_blur()
+        self._flush_pending()
         detail_id = self._detail_id
         self.pages.setCurrentIndex(PAGE_LIBRARY)
         self.refresh_library()
@@ -1549,13 +1552,11 @@ class SettingsDialog(QDialog):
         AboutDialog(self).exec()
 
     def accept(self) -> None:
-        self._flush_opacity()
-        self._flush_blur()
+        self._flush_pending()
         super().accept()
 
     def closeEvent(self, event) -> None:
-        self._flush_opacity()
-        self._flush_blur()
+        self._flush_pending()
         super().closeEvent(event)
 
     def _run_modal(self, func, *args, **kwargs):
@@ -1655,6 +1656,22 @@ class SettingsDialog(QDialog):
             except Exception:
                 continue
 
+    @staticmethod
+    def _sync_slot_controls(
+        enable: QCheckBox,
+        clear_btn: QPushButton,
+        has_file: bool,
+        is_enabled: bool,
+        set_btn: QPushButton | None = None,
+    ) -> None:
+        enable.blockSignals(True)
+        enable.setChecked(has_file and is_enabled)
+        enable.setEnabled(has_file)
+        enable.blockSignals(False)
+        if set_btn is not None:
+            set_btn.setEnabled(True)
+        clear_btn.setEnabled(has_file)
+
     def refresh_detail(self) -> None:
         theme = library.get_theme(self._detail_id)
         if theme is None:
@@ -1681,51 +1698,44 @@ class SettingsDialog(QDialog):
         self.areas_combo.blockSignals(False)
         has_bg = theme.background_path is not None
         bg_on = has_bg and theme.background_enabled
-        self.bg_enable.blockSignals(True)
-        self.bg_enable.setChecked(bg_on)
-        self.bg_enable.setEnabled(has_bg)
-        self.bg_enable.blockSignals(False)
-        self.btn_clear_bg.setEnabled(has_bg)
-        self.opacity_spin.setEnabled(bg_on)
-        self.opacity_slider.setEnabled(bg_on)
-        self.blur_spin.setEnabled(bg_on)
-        self.blur_slider.setEnabled(bg_on)
-        self.fit_combo.setEnabled(bg_on)
-        self.areas_combo.setEnabled(bg_on)
+        self._sync_slot_controls(
+            self.bg_enable, self.btn_clear_bg, has_bg, theme.background_enabled
+        )
+        for widget in (
+            self.opacity_spin,
+            self.opacity_slider,
+            self.blur_spin,
+            self.blur_slider,
+            self.fit_combo,
+            self.areas_combo,
+        ):
+            widget.setEnabled(bg_on)
         # Toolbar sections are always settable (NOTES #14): "Show on" only
         # controls whether the MAIN background spills into the toolbars.
         # An area's own image works even with "Show on = main".
-        for area, enable, preview, set_btn, clear_btn in (
-            (
-                "toolbar",
-                self.tb_enable,
-                self.tb_preview,
-                self.btn_set_tb,
-                self.btn_clear_tb,
-            ),
+        for area, enable, set_btn, clear_btn in (
+            ("toolbar", self.tb_enable, self.btn_set_tb, self.btn_clear_tb),
             (
                 "toolbar_bottom",
                 self.tb_bottom_enable,
-                self.tb_bottom_preview,
                 self.btn_set_tb_bottom,
                 self.btn_clear_tb_bottom,
             ),
         ):
-            has_own = bool(theme.area_rel(area))
-            enable.blockSignals(True)
-            enable.setChecked(has_own and theme.area_enabled(area))
-            enable.setEnabled(has_own)
-            enable.blockSignals(False)
-            set_btn.setEnabled(True)
-            clear_btn.setEnabled(has_own)
+            self._sync_slot_controls(
+                enable,
+                clear_btn,
+                bool(theme.area_rel(area)),
+                theme.area_enabled(area),
+                set_btn=set_btn,
+            )
         self._update_toolbar_previews(theme)
-        has_gear = theme.gear_path is not None
-        gear_on = has_gear and theme.gear_enabled
-        self.gear_enable.blockSignals(True)
-        self.gear_enable.setChecked(gear_on)
-        self.gear_enable.setEnabled(has_gear)
-        self.gear_enable.blockSignals(False)
-        self.btn_clear_gear.setEnabled(has_gear)
+        self._sync_slot_controls(
+            self.gear_enable,
+            self.btn_clear_gear,
+            theme.gear_path is not None,
+            theme.gear_enabled,
+        )
         self._update_preview()
         self._update_gear_preview()
         self.refresh_css_list()
@@ -1767,19 +1777,14 @@ class SettingsDialog(QDialog):
 
     def _apply_detail_name(self, name: str) -> None:
         """Show a short, elided name so the header never grows with it."""
-        self.detail_name.setToolTip(name)
-        self.detail_name.setText(
-            self.detail_name.fontMetrics().elidedText(
-                name, Qt.TextElideMode.ElideRight, NAME_MAX_W
-            )
-        )
+        _set_elided_text(self.detail_name, name, NAME_MAX_W)
 
     def refresh_css_list(self) -> None:
         theme = library.get_theme(self._detail_id)
         customized = set(theme.assets.get("css", [])) if theme else set()
         self.css_enable.blockSignals(True)
         self.css_enable.setChecked(
-            bool(theme) and library.css_enabled(theme)
+            theme is not None and library.css_enabled(theme)
         )
         self.css_enable.blockSignals(False)
 
@@ -1874,21 +1879,18 @@ class SettingsDialog(QDialog):
         actions.set_image_enabled(self._detail_id, slot, checked)
         self.refresh_detail()
 
+    @staticmethod
+    def _sync_slider_spin(slider: QSlider, spin: QSpinBox, value: int) -> None:
+        for widget in (slider, spin):
+            widget.blockSignals(True)
+            widget.setValue(value)
+            widget.blockSignals(False)
+
     def _sync_opacity_widgets(self, value: int) -> None:
-        self.opacity_slider.blockSignals(True)
-        self.opacity_slider.setValue(value)
-        self.opacity_slider.blockSignals(False)
-        self.opacity_spin.blockSignals(True)
-        self.opacity_spin.setValue(value)
-        self.opacity_spin.blockSignals(False)
+        self._sync_slider_spin(self.opacity_slider, self.opacity_spin, value)
 
     def _sync_blur_widgets(self, value: int) -> None:
-        self.blur_slider.blockSignals(True)
-        self.blur_slider.setValue(value)
-        self.blur_slider.blockSignals(False)
-        self.blur_spin.blockSignals(True)
-        self.blur_spin.setValue(value)
-        self.blur_spin.blockSignals(False)
+        self._sync_slider_spin(self.blur_slider, self.blur_spin, value)
 
     def _update_preview(self) -> None:
         theme = library.get_theme(self._detail_id)
@@ -1896,64 +1898,45 @@ class SettingsDialog(QDialog):
             _preview_text(self.preview, DEFAULT_LABEL)
             return
         # NOTES #9: cover wins when present, background is the fallback.
-        img = theme.display_image_path
-        if img is None:
-            _preview_text(self.preview, "(no background image yet)")
-            return
-        if not theme.background_enabled:
-            _preview_text(self.preview, "(background disabled)")
-            return
-        pixmap = QPixmap(str(img))
-        if pixmap.isNull():
-            _preview_text(self.preview, "(cannot load image)")
-            return
-        _preview_image(
+        _render_slot_preview(
             self.preview,
-            _square_thumb(pixmap, PREVIEW_W),
+            theme.display_image_path,
+            theme.background_enabled,
+            PREVIEW_W,
+            "(no background image yet)",
+            "(background disabled)",
         )
 
     def _update_toolbar_previews(self, theme) -> None:
         """Toolbar previews: own image, else a note that main is inherited."""
+        empty_note = (
+            "(uses the main background)"
+            if theme.background_areas == "all"
+            else "(plain \u2014 set an image)"
+        )
         for area, preview in (
             ("toolbar", self.tb_preview),
             ("toolbar_bottom", self.tb_bottom_preview),
         ):
             rel = theme.area_rel(area)
-            if not rel:
-                if theme.background_areas == "all":
-                    _preview_text(preview, "(uses the main background)")
-                else:
-                    _preview_text(preview, "(plain \u2014 set an image)")
-                continue
-            if not theme.area_enabled(area):
-                _preview_text(preview, "(hidden)")
-                continue
-            path = theme.dir / rel
-            pixmap = QPixmap(str(path))
-            if pixmap.isNull():
-                _preview_text(preview, "(cannot load image)")
-                continue
-            _preview_image(
+            _render_slot_preview(
                 preview,
-                _square_thumb(pixmap, TOOLBAR_PREVIEW_W),
+                (theme.dir / rel) if rel else None,
+                theme.area_enabled(area),
+                TOOLBAR_PREVIEW_W,
+                empty_note,
+                "(hidden)",
             )
 
     def _update_gear_preview(self) -> None:
         theme = library.get_theme(self._detail_id)
-        gear = theme.gear_path if theme else None
-        if gear is None:
-            _preview_text(self.gear_preview, "(default gear)")
-            return
-        if theme is not None and not theme.gear_enabled:
-            _preview_text(self.gear_preview, "(gear disabled)")
-            return
-        pixmap = QPixmap(str(gear))
-        if pixmap.isNull():
-            _preview_text(self.gear_preview, "(cannot load image)")
-            return
-        _preview_image(
+        _render_slot_preview(
             self.gear_preview,
-            _square_thumb(pixmap, GEAR_PREVIEW_SIZE),
+            theme.gear_path if theme else None,
+            theme.gear_enabled if theme else True,
+            GEAR_PREVIEW_SIZE,
+            "(default gear)",
+            "(gear disabled)",
         )
 
     # -- css tab callbacks --------------------------------------------------
@@ -2034,13 +2017,17 @@ class SettingsDialog(QDialog):
 
     # -- library page callbacks ----------------------------------------------
 
-    def _on_add(self) -> None:
-        editor = TextInputDialog(
-            self, "New Theme", "Theme name:", "My Theme"
-        )
+    def _prompt_name(self, title: str, label: str, initial: str) -> str | None:
+        editor = TextInputDialog(self, title, label, initial)
         if not editor.exec():
+            return None
+        return editor.value()
+
+    def _on_add(self) -> None:
+        name = self._prompt_name("New Theme", "Theme name:", "My Theme")
+        if name is None:
             return
-        theme = self._run_modal(actions.add_theme_to, editor.value())
+        theme = self._run_modal(actions.add_theme_to, name)
         if theme is not None:
             self.refresh_library()
             self._open_detail(theme.id)
@@ -2063,14 +2050,10 @@ class SettingsDialog(QDialog):
         theme = library.get_theme(theme_id)
         if theme is None:
             return
-        editor = TextInputDialog(
-            self, "Rename Theme", "Theme name:", theme.name
-        )
-        if not editor.exec():
+        name = self._prompt_name("Rename Theme", "Theme name:", theme.name)
+        if name is None:
             return
-        if self._run_modal(
-            actions.rename_theme_to, theme_id, editor.value()
-        ) is not None:
+        if self._run_modal(actions.rename_theme_to, theme_id, name) is not None:
             self.refresh_library()
 
     def _on_duplicate(self) -> None:
@@ -2080,12 +2063,12 @@ class SettingsDialog(QDialog):
         theme = library.get_theme(theme_id)
         if theme is None:
             return
-        editor = TextInputDialog(
-            self, "Duplicate Theme", "New theme name:", f"{theme.name} copy"
+        name = self._prompt_name(
+            "Duplicate Theme", "New theme name:", f"{theme.name} copy"
         )
-        if not editor.exec():
+        if name is None:
             return
-        clone = self._run_modal(actions.clone_theme, theme_id, editor.value())
+        clone = self._run_modal(actions.clone_theme, theme_id, name)
         if clone is not None:
             self.refresh_library()
             self._select_theme(clone.id)

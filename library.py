@@ -38,7 +38,7 @@ from .const import (
     LIBRARY_DIR,
     MAX_NAME_LEN,
 )
-from .utils import clamp_blur_px, clamp_opacity, unique_dest_name
+from .utils import clamp_blur_px, clamp_opacity, is_image_file, unique_dest_name
 
 THEME_JSON = "theme.json"
 
@@ -60,6 +60,7 @@ SLOT_DIRS = {
     "css": "css",
     "cover": "preview",
 }
+IMAGE_SLOTS = tuple(slot for slot in SLOT_DIRS if slot != "css")
 CATEGORY_BG = SLOT_DIRS["background"]
 CATEGORY_CSS = SLOT_DIRS["css"]
 CATEGORY_GEAR = SLOT_DIRS["gear"]
@@ -79,9 +80,9 @@ DEFAULT_SETTINGS = {
     "blur": 0,
     "background_fit": "cover",
     "background_areas": "main",
-    "toolbar_enabled": True,
-    "toolbar_bottom_enabled": True,
+    **{f"{slot}_enabled": True for slot in IMAGE_SLOTS},
 }
+KNOWN_SETTINGS = set(DEFAULT_SETTINGS) | {"areas"}
 
 
 @dataclass
@@ -119,7 +120,7 @@ class Theme:
         """
         category = SLOT_DIRS.get(slot)
         filename = self.assets.get(slot, "")
-        if not category or not filename or Path(filename).name != filename:
+        if not category or not isinstance(filename, str) or not _safe_filename(filename):
             return None
         path = self.dir / category / filename
         return path if path.is_file() else None
@@ -150,20 +151,17 @@ class Theme:
 
     @property
     def opacity(self) -> float:
-        return clamp_opacity(self.settings.get("opacity", 1.0))
+        return self.area_opacity(AREA_MAIN)
 
     @property
     def blur(self) -> int:
         """Background blur radius in px (filter: blur)."""
-        return clamp_blur_px(
-            self.settings.get("blur", 0), 0, BLUR_MIN_PX, BLUR_MAX_PX
-        )
+        return self.area_blur(AREA_MAIN)
 
     @property
     def background_fit(self) -> str:
-        """CSS background-size for the image (cover/contain)."""
-        fit = str(self.settings.get("background_fit", BACKGROUND_FITS[0]))
-        return fit if fit in BACKGROUND_FITS else BACKGROUND_FITS[0]
+        """CSS background-size for the image (cover/contain/fill)."""
+        return self.area_fit(AREA_MAIN)
 
     @property
     def background_areas(self) -> str:
@@ -233,12 +231,12 @@ class Theme:
     @property
     def background_enabled(self) -> bool:
         """Whether the background image is applied (default on)."""
-        return bool(self.settings.get("background_enabled", True))
+        return self.slot_enabled("background")
 
     @property
     def gear_enabled(self) -> bool:
         """Whether the custom gear icon is applied (default on)."""
-        return bool(self.settings.get("gear_enabled", True))
+        return self.slot_enabled("gear")
 
 
 def slugify(name: str) -> str:
@@ -279,19 +277,15 @@ def _read_theme(folder: Path) -> Theme | None:
     assets = data.get("assets", {})
     if not isinstance(assets, dict):
         return None
-    # Background is optional (a theme can be styles-only). When present it
-    # must be a bare filename inside bg/.
-    background = assets.get("background", "")
-    if background:
-        if _safe_filename(str(background)) is None:
-            return None
-        if not (folder / CATEGORY_BG / background).is_file():
-            return None
-    # Gear/cover are optional too — unsafe names reject the theme, but a
-    # missing file just means "no icon/cover" (asset_path returns None).
-    for slot in ("gear", "cover"):
+    # Image slots are optional (a theme can be styles-only). Every present
+    # slot must be a bare filename; background must also exist on disk.
+    for slot in IMAGE_SLOTS:
         value = assets.get(slot, "")
-        if value and _safe_filename(str(value)) is None:
+        if not value:
+            continue
+        if not isinstance(value, str) or _safe_filename(value) is None:
+            return None
+        if slot == "background" and not (folder / CATEGORY_BG / value).is_file():
             return None
     css = assets.get("css", [])
     if not isinstance(css, list) or any(
@@ -449,23 +443,9 @@ def create_theme_from_image(
     src: Path, name: str | None = None, opacity: float = 1.0
 ) -> Theme:
     """Copy an outside image in as a new theme package (asset -> bg/)."""
-    LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
-    stem = clean_name(Path(name).stem if name else src.stem)
-    theme_id = _unique_id(slugify(stem))
-    folder = LIBRARY_DIR / theme_id
-    bg_dir = folder / CATEGORY_BG
-    bg_dir.mkdir(parents=True, exist_ok=True)
-    dest = bg_dir / unique_dest_name(bg_dir, src.name)
-    dest.write_bytes(src.read_bytes())
-    theme = Theme(
-        id=theme_id,
-        name=stem,
-        dir=folder,
-        assets={"background": dest.name},
-        settings={"opacity": clamp_opacity(opacity)},
-    )
-    save_theme(theme)
-    return theme
+    stem = Path(name).stem if name else src.stem
+    theme = create_theme(stem, opacity=opacity)
+    return set_background(theme.id, src) or theme
 
 
 def set_background(theme_id: str, src: Path) -> Theme | None:
@@ -584,20 +564,24 @@ def delete_theme(theme_id: str) -> bool:
     return True
 
 
+def _remove_entry(path: Path) -> bool:
+    """Remove one file or directory tree; returns True on success."""
+    try:
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            path.unlink()
+    except OSError:
+        return False
+    return True
+
+
 def empty_trash() -> int:
     """Permanently remove trashed themes. Returns the count removed."""
     trash = _trash_dir()
     if not trash.is_dir():
         return 0
-    removed = 0
-    for child in trash.iterdir():
-        if child.is_dir():
-            shutil.rmtree(child)
-            removed += 1
-        else:
-            child.unlink()
-            removed += 1
-    return removed
+    return sum(1 for child in trash.iterdir() if _remove_entry(child))
 
 
 def prune_trash(max_age_days: int = 30) -> int:
@@ -618,16 +602,8 @@ def prune_trash(max_age_days: int = 30) -> int:
             mtime = datetime.fromtimestamp(child.stat().st_mtime)
         except OSError:
             continue
-        if mtime >= cutoff:
-            continue
-        try:
-            if child.is_dir():
-                shutil.rmtree(child)
-            else:
-                child.unlink()
-        except OSError:
-            continue
-        removed += 1
+        if mtime < cutoff and _remove_entry(child):
+            removed += 1
     return removed
 
 
@@ -731,23 +707,23 @@ def css_enabled(theme: Theme) -> bool:
     return bool(theme.settings.get("css_enabled", True))
 
 
+def _set_setting(theme_id: str, key: str, value) -> None:
+    theme = get_theme(theme_id)
+    if theme is None:
+        return
+    theme.settings[key] = value
+    save_theme(theme)
+
+
 def set_image_enabled(theme_id: str, slot: str, enabled: bool) -> None:
     """Turn a theme's image slot on/off (redraw is the caller's job)."""
     if slot not in SLOT_DIRS:
         return
-    theme = get_theme(theme_id)
-    if theme is None:
-        return
-    theme.settings[f"{slot}_enabled"] = bool(enabled)
-    save_theme(theme)
+    _set_setting(theme_id, f"{slot}_enabled", bool(enabled))
 
 
 def set_css_enabled(theme_id: str, enabled: bool) -> None:
-    theme = get_theme(theme_id)
-    if theme is None:
-        return
-    theme.settings["css_enabled"] = bool(enabled)
-    save_theme(theme)
+    _set_setting(theme_id, "css_enabled", bool(enabled))
 
 
 def _migrate_to_user_files() -> list[str]:
@@ -781,13 +757,7 @@ def migrate_legacy() -> list[str]:
     if not LEGACY_THEME_DIR.is_dir():
         return []
     images = sorted(
-        (
-            p
-            for p in LEGACY_THEME_DIR.iterdir()
-            if p.is_file()
-            and p.suffix.lower() in IMAGE_EXTS
-            and not p.name.startswith(".")
-        ),
+        (p for p in LEGACY_THEME_DIR.iterdir() if is_image_file(p, IMAGE_EXTS)),
         key=lambda p: p.name.lower(),
     )
     if not images:

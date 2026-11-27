@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any, Callable
 
 from . import qt as qt
+from . import theme as theme
 from . import utils as utils
 
 

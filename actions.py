@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from aqt import mw
 from aqt.qt import QFileDialog
@@ -18,24 +19,25 @@ from .const import (
     BACKGROUND_FITS,
     BLUR_MAX_PX,
     BLUR_MIN_PX,
-    FIT_CSS_SIZE,
+    IMAGE_EXTS,
     LARGE_IMAGE_WARN_BYTES,
     MAX_NAME_LEN,
 )
 from .utils import clamp_blur_px, clamp_opacity, shorten
 
-IMAGE_FILTER = "Images (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.svg)"
+IMAGE_FILTER = f"Images ({' '.join(f'*{ext}' for ext in IMAGE_EXTS)})"
 
-# Human nouns for the confirm/clear dialogs, keyed by image slot.
+# Human nouns for the pick/confirm/clear dialogs, keyed by image slot.
 _SLOT_NOUNS = {
     "background": "background image",
     "toolbar": "top toolbar image",
     "toolbar_bottom": "bottom toolbar image",
     "gear": "gear icon",
+    "cover": "cover image",
 }
 
 
-_active_parent = None
+_active_parent: Any = None
 
 
 def _ui_parent():
@@ -205,24 +207,22 @@ def add_theme_to(new_name: str):
 
 def set_theme_background(theme_id: str):
     """Pick an image file and set it as the theme's background."""
-    return _set_theme_image(theme_id, "background", "Select a background image")
+    return _set_theme_image(theme_id, "background")
 
 
 def set_theme_gear(theme_id: str):
     """Pick an image file and set it as the theme's deck-list gear icon."""
-    return _set_theme_image(theme_id, "gear", "Select a gear icon")
+    return _set_theme_image(theme_id, "gear")
 
 
 def set_theme_toolbar(theme_id: str):
     """Pick an image shown only on the top toolbar."""
-    return _set_theme_image(theme_id, "toolbar", "Select a top toolbar image")
+    return _set_theme_image(theme_id, "toolbar")
 
 
 def set_theme_toolbar_bottom(theme_id: str):
     """Pick an image shown only on the bottom toolbar."""
-    return _set_theme_image(
-        theme_id, "toolbar_bottom", "Select a bottom toolbar image"
-    )
+    return _set_theme_image(theme_id, "toolbar_bottom")
 
 
 def _pick_image_file(caption: str) -> Path | None:
@@ -255,11 +255,12 @@ def _warn_if_large_image(path: Path) -> None:
     )
 
 
-def _set_theme_image(theme_id: str, slot: str, caption: str):
+def _set_theme_image(theme_id: str, slot: str, caption: str = ""):
     """Shared Set ... flow: pick -> warn -> store -> re-enable -> redraw."""
     if library.get_theme(theme_id) is None:
         return None
-    path = _pick_image_file(caption)
+    noun = _SLOT_NOUNS.get(slot, "image")
+    path = _pick_image_file(caption or f"Select a {noun}")
     if path is None:
         return None
     _warn_if_large_image(path)

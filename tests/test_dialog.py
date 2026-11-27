@@ -43,7 +43,7 @@ class FakeShortcut:
 
 
 class FakeSize:
-    def __init__(self, w, h):
+    def __init__(self, w=0, h=0):
         self._w = w
         self._h = h
 
@@ -391,12 +391,6 @@ class FakeLineEdit:
     def setPlaceholderText(self, text):
         self.placeholder = text
 
-    def setText(self, text):
-        new = text[: self.max_length] if self.max_length else text
-        if new != self._text:
-            self._text = new
-            self.textChanged.emit(new)
-
     def text(self):
         return self._text
 
@@ -714,20 +708,6 @@ class FakeQt:
     ShortcutContext = FakeShortcutContext
     TextElideMode = FakeElide
     ScrollBarPolicy = FakeScrollBarPolicy
-    PenStyle = FakePenStyle
-    GlobalColor = FakeGlobalColor
-
-
-class FakeSizeObj:
-    def __init__(self, w=0, h=0):
-        self._w = w
-        self._h = h
-
-    def width(self):
-        return self._w
-
-    def height(self):
-        return self._h
 
 
 @pytest.fixture
@@ -765,7 +745,7 @@ def fake_qt(monkeypatch):
         "QPixmap": FakePixmap,
         "QPainter": FakePainter,
         "QIcon": FakeIcon,
-        "QSize": FakeSizeObj,
+        "QSize": FakeSize,
         "Qt": FakeQt,
     }
     for name, fake in fakes.items():

@@ -511,3 +511,53 @@ def test_import_never_merges_into_stray_folder(tmp_path, lib_dir):
     assert report.imported[0] != theme.id
     assert (stray / "junk.txt").read_text() == "do not touch"
     assert (stray / "theme.json").exists() is False
+
+
+def test_round_trip_recognizes_all_current_settings_and_toolbar_slots(
+    tmp_path, lib_dir, addon_mgr
+):
+    from theme_store import library
+
+    theme = _make_theme(tmp_path)
+    tb_src = tmp_path / "tb.png"
+    tb_src.write_bytes(b"tb-bytes")
+    library.set_toolbar(theme.id, tb_src)
+    theme = library.get_theme(theme.id)
+    assert theme is not None
+    theme.settings.update(
+        {
+            "blur": 6,
+            "background_fit": "contain",
+            "background_areas": "all",
+            "toolbar_enabled": True,
+            "toolbar_bottom_enabled": False,
+            "areas": {"toolbar": {"opacity": 0.9}},
+        }
+    )
+    library.save_theme(theme)
+    pack = bundle.export_theme(theme.id, tmp_path / "full.atheme")
+
+    library.delete_theme(theme.id)
+    library.empty_trash()
+    report = bundle.import_bundle(pack)
+
+    assert len(report.imported) == 1
+    assert report.ignored == []
+    restored = library.get_theme(report.imported[0])
+    assert restored is not None
+    assert restored.blur == 6
+    assert restored.background_fit == "contain"
+    assert restored.background_areas == "all"
+    assert restored.area_rel("toolbar") == "bg/tb.png"
+    assert restored.area_opacity("toolbar") == 0.9
+
+
+def test_import_rejects_missing_toolbar_slot_file(tmp_path, lib_dir):
+    theme = _make_theme(tmp_path)
+    pack = bundle.export_theme(theme.id, tmp_path / "p.atheme")
+    bad = _rewrite_manifest(
+        pack,
+        lambda m: m["themes"][0]["assets"].update({"toolbar": "ghost.png"}),
+    )
+    report = bundle.import_bundle(bad)
+    assert report.imported == [] and len(report.skipped) == 1

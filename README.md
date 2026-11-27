@@ -66,12 +66,14 @@ theme_store/
 │   ├── __init__.py     # entry point (migrate -> web exports -> CSS hook -> menu)
 │   ├── const.py        # ADDON id, paths, category slots
 │   ├── library.py      # Theme Store model: packages, active theme, migrate, trash
+│   ├── bundle.py       # .atheme export / import bundles
 │   ├── styling.py      # background CSS generation + injection
 │   ├── actions.py      # user actions (apply/restore/add/delete/folder/settings)
 │   ├── dialog.py       # settings window (Qt only)
 │   ├── menu.py         # single Tools-menu entry opening the settings window
 │   ├── config_store.py # read/write Anki config (active_theme id + defaults)
 │   └── utils.py        # pure helpers (clamp, unique names)
+├── icons/              # bundled UI icons (e.g. Ko-fi symbol)
 ├── user_files/        # USER DATA, gitignored — survives add-on updates:
 │   ├── library/        #   one folder per theme:
 │   │   └── <theme-id>/ #     theme.json + bg/ + gear/ + css/ + preview/

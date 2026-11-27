@@ -642,3 +642,14 @@ def test_unsafe_css_slot_rejects_theme(lib_dir, addon_mgr):
         manifest.write_text(json.dumps(data))
         assert library.get_theme(theme.id) is None
         assert theme.id not in [t.id for t in library.list_themes()]
+
+
+def test_unsafe_image_slots_reject_theme(lib_dir, addon_mgr):
+    for slot in library.IMAGE_SLOTS:
+        theme = library.create_theme(f"Bad-{slot}")
+        manifest = theme.dir / "theme.json"
+        data = json.loads(manifest.read_text())
+        data["assets"][slot] = "../evil.png"
+        manifest.write_text(json.dumps(data))
+        assert library.get_theme(theme.id) is None
+        assert theme.id not in [t.id for t in library.list_themes()]
