@@ -21,9 +21,10 @@
 - Export ห่อ `gear/` ไปด้วย, import รองรับ theme ที่ไม่มี background (gear-only / CSS-only)
 
 ## 3. ปรับปรุง UX/UI ให้ใช้ง่ายขึ้น [P1 - ทำแล้ว]
-- ทำแล้ว: หน้ารายชื่อ theme อยู่ซ้าย + คอลัมน์ปุ่มอยู่ขวา (จัดกลุ่ม: theme ที่เลือก -> library -> import/export)
+- ทำแล้ว (โครงตาม mockup): หน้า Library = แถบบน (search + Clear + Add + Import + Export) + กริดการ์ด theme ด้านซ้าย (`Active` badge / `No background` placeholder, คลิก = เลือกเฉยๆ, ดับเบิลคลิก/Customize เข้าหน้าใน) + แถบขวา (พรีวิวใหญ่ + ชื่อ + Apply/Customize/Rename+Duplicate/Open Folder/Delete); หน้า Detail = header (‹ Themes + ชื่อ elide + Active/Preview + Apply) + เมนูซ้าย 5 section (Background/Top toolbar/Bottom toolbar/Gear icon/CSS มีจุดสถานะน้ำเงิน/เทา) + การ์ดตั้งค่าทีละ section (ฟีเจอร์ Top/Bottom เท่าเดิม)
+- ทำแล้ว: หน้าตาอิงธีมแอป Anki (เลิกบังคับ dark skin) — หน้าต่าง/ปุ่ม/input ของระบบ, เส้น + การ์ดใช้สี Anki เอง (`BORDER_SUBTLE` + `CANVAS_ELEVATED` ผ่าน `theme_manager.var`, fallback palette, resolve ใหม่ทุกครั้งที่เปิด) — ปุ่มเมนูซ้ายล็อกขนาด 34px + ปัก pseudo-state ครบทุกตัว + ปิด auto-default กันกฎ global ของ Anki มาดันปุ่มตอนกด, จุดสถานะขาวบนปุ่มที่เลือก (ธีมขาวตกกลับ highlight), การ์ดที่เลือกเหลือขอบ highlight 1px + tint ไม่ขยายกรอบ, gap การ์ด 8px เท่า gap ปุ่ม
 - ปุ่มหลักตัวเดียว: `Apply Theme` เปลี่ยนเป็น `Restore Default` อัตโนมัติเมื่อเลือกแถว Default (ปุ่ม Restore แยกถูกเอาออกแล้ว)
-- `Close` มุมขวาล่าง, empty state ชวนกด `Add Theme...` เมื่อยังไม่มี theme ของตัวเอง
+- `Close` มุมขวาล่าง, empty state ชวนกด `+ Add` เมื่อยังไม่มี theme ของตัวเอง
 - Rename ใช้ dialog ของ addon: ล็อกความสูง ปรับได้เฉพาะความกว้าง, จำกัดชื่อ 60 ตัวอักษร, เป็น modal ของหน้าต่าง Theme Store
 - ชื่อ theme ถูกจำกัด 60 ตัวอักษรทั้งตอนสร้าง/rename/clone/import; ข้อความยืนยันถูกย่อด้วย `…`
 - เกณฑ์ผ่าน: คนไม่เคยใช้ เปิดมาแล้วสร้าง theme แรกได้โดยไม่อ่าน README (รอทดสอบจริงใน Anki)
@@ -59,7 +60,7 @@
 - ใช้ที่: รูปเล็กในหน้า Library + รูปใหญ่ในหน้า Detail (ตอนนี้ Detail ย่อจาก background ตรงๆ ไปก่อน)
 - UI ที่ต้องเพิ่ม (ยังไม่ทำ): `Set Cover...` / `Clear` ในหน้า Detail, export/import ห่อไฟล์ใน `preview/` ไปด้วย (export ปัจจุบันห่อทั้งโฟลเดอร์อยู่แล้ว)
 - เผื่อคนทำปก / ภาพรวม theme (เช่น theme CSS-only ไม่มี bg, หรืออยากทำปกแยกจาก bg จริง)
-- **ทางลัดก่อนทำเต็ม (ทำแล้ว):** ใส่ icon รูปย่อจาก `display_image_path` (cover > background) ใน `QListWidget` เลย (`QIcon` + `QPixmap.scaled`) — ไม่เก็บไฟล์เพิ่ม ไม่มี UI เพิ่ม ไม่กี่บรรทัด, ช่วยแยก theme ที่ชื่อเป็น id (`5vqvah3i6xb1`) ได้ทันที; `library.cover_path/display_image_path` + `set_cover/clear_cover` มีแล้ว (รอ UI)
+- **ทางลัดก่อนทำเต็ม (ทำแล้ว):** ใส่ icon รูปย่อจาก `display_image_path` (cover > background) ใน `QListWidget` เลย (`QIcon` + `QPixmap.scaled`) — ไม่เก็บไฟล์เพิ่ม ไม่มี UI เพิ่ม ไม่กี่บรรทัด, ช่วยแยก theme ที่ชื่อเป็น id (`5vqvah3i6xb1`) ได้ทันที; `library.cover_path/display_image_path` + `set_cover/clear_cover` มีแล้ว (รอ UI `Set Cover...` เต็ม) — ปัจจุบันอัปเกรดเป็นกริดการ์ดแล้ว (ป้าย `Active` วาดใน icon, placeholder `No background`, การ์ดที่เลือก = ขอบ highlight 1px + tint ไม่ขยายกรอบ, gap 8px)
 
 ## 10. แจ้งเตือนไฟล์ใหญ่ (ไม่ย่อ / ไม่แปลง) [P0 - ทำแล้ว]
 - ทำแล้ว: เก็บ original ตรงๆ ไม่ย่อ ไม่แปลง webp

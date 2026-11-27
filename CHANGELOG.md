@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- UI ใหม่ทั้งหน้าต่าง: หน้า Library เป็นแถบบน (search + Clear + Add + Import + Export) + กริดการ์ด theme (ป้าย `Active`, ช่อง `No background`) + แถบขวา (พรีวิวใหญ่ ชื่อ theme, Apply/Customize/Rename/Duplicate/Open Folder/Delete); หน้า Detail เป็น header (‹ Themes + ชื่อ + Active/Preview + Apply) + เมนูซ้าย 5 section (Background/Top toolbar/Bottom toolbar/Gear icon/CSS มีจุดสถานะ) + การ์ดตั้งค่าทีละ section — ฟีเจอร์ Top/Bottom toolbar เท่าเดิม
+- UI อิงธีมของแอป Anki (ขาว/ดำ): เลิกบังคับพื้นหลังเข้มเอง ใช้ปุ่ม/หน้าต่างของระบบ เส้นกับการ์ดใช้สี `BORDER_SUBTLE`/`CANVAS_ELEVATED` ของ Anki ผ่าน `theme_manager` (มี fallback เป็น palette ของระบบ) สลับธีม Anki แล้วเปิดหน้าต่างใหม่สีตามโดยไม่ต้องรีสตาร์ท
+- ปุ่มเมนูซ้ายล็อกขนาด + ปัก pseudo-state ครบ (`hover/pressed/focus/default/checked`) กันกฎ global ของ Anki มาดัน layout ตอนกด, ปิด auto-default (กดแล้วไม่มีกรอบ default โผล่), จุดสถานะใช้สีขาวบนปุ่มที่เลือก (ธีมขาวตกกลับเป็นสี highlight)
+- Library: การ์ดที่เลือกเหลือแค่ขอบ highlight 1px + tint พื้น (`alternate-base`) ไม่ขยายกรอบแล้ว; gap ระหว่างการ์ด = 8px เท่า gap ปุ่ม; sidebar กว้างขึ้นให้ `Rename...`/`Duplicate...` แถวคู่ไม่ตัดข้อความ
 - Images: แยก section รูปของ `Top toolbar` / `Bottom toolbar` (Set/Clear + Enable รายแถบ) — ใช้ได้เมื่อ `Show on = All areas` เท่านั้น (Show on มีสิทธิ์เหนือกว่า); ไม่ตั้งรูปเอง = ใช้รูป background หลัก, ปิด Enable = ซ่อนแถบนั้น
 - โครง per-area: แต่ละ area มีค่า opacity/blur/fit ของตัวเองได้ (ยังไม่มี UI แยก) — ไม่ตั้งไว้จะสืบทอดจาก main อัตโนมัติ เพิ่ม area ใหม่ = เพิ่มใน `const` จุดเดียว
 - Images: `Show on` เลือก `All areas` (ทั้ง 3 จอ บน/กลาง/ล่าง) หรือ `Main area only` (แค่จอกลาง toolbar เรียบ) — แก้แถบยืดบนล่างเพราะแต่ละ webview คำนวณ cover ของตัวเอง; default กลางอย่างเดียว ต่อ theme (`background_areas`); จับ toolbar จากชื่อ stylesheet จริงของ Anki (`toolbar.css`/`toolbar-bottom.css`) ไม่ใช่แค่ context object; `Fit`/`Show on` วางคู่กันซ้ายขวา
