@@ -46,6 +46,20 @@ ln -s "$PWD/theme_store" ~/anki-sandbox/data/addons21/theme_store
 
 `python3 -m pytest` รันเทสทั้งหมด (ไม่ต้องมี Anki — `aqt` ถูก stub ไว้แล้ว)
 
+### ทำไฟล์ release (`.ankiaddon`)
+
+รันจาก root ของ repo (โฟลเดอร์ `theme_store` นั่นเอง):
+
+```bash
+rm -rf /tmp/ankiaddon && mkdir -p /tmp/ankiaddon/theme_store/user_files/library
+cp *.py manifest.json config.json config.md LICENSE README.md README.th.md /tmp/ankiaddon/theme_store/
+cp -r icons /tmp/ankiaddon/theme_store/
+cd /tmp/ankiaddon && zip -qr theme_store.ankiaddon theme_store && unzip -l theme_store.ankiaddon
+```
+
+แพ็กเฉพาะไฟล์รันไทม์: ไม่เอา `tests/`, `typings/`, notes, caches และของใต้
+`user_files/` (ข้อมูลผู้ใช้) กับ `themes/` (legacy)
+
 ## License
 
 MIT — ดู [LICENSE](LICENSE)

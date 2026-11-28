@@ -46,6 +46,20 @@ Settings at `Tools > Add-ons > Theme Store > Config`: `active_theme` (`""` = no 
 
 `python3 -m pytest` runs the test suite (no Anki needed — `aqt` is stubbed).
 
+### Release build (`.ankiaddon`)
+
+From the repo root (the `theme_store` folder itself):
+
+```bash
+rm -rf /tmp/ankiaddon && mkdir -p /tmp/ankiaddon/theme_store/user_files/library
+cp *.py manifest.json config.json config.md LICENSE README.md README.th.md /tmp/ankiaddon/theme_store/
+cp -r icons /tmp/ankiaddon/theme_store/
+cd /tmp/ankiaddon && zip -qr theme_store.ankiaddon theme_store && unzip -l theme_store.ankiaddon
+```
+
+Ship runtime files only: no `tests/`, `typings/`, notes, caches, or anything
+under `user_files/` (user data) and `themes/` (legacy).
+
 ## License
 
 MIT — see [LICENSE](LICENSE)
