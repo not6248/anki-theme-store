@@ -868,3 +868,24 @@ def test_set_theme_reenables_slot(addon_mgr, lib_dir, monkeypatch, tmp_path):
     updated_gear = actions.set_theme_gear(theme.id)
 
     assert updated_gear is not None and updated_gear.gear_enabled is True
+
+
+def test_export_theme_to_directory_notifies_no_crash(
+    addon_mgr, lib_dir, monkeypatch, tmp_path
+):
+    # F-01: dest is a directory must notify, not raise IsADirectoryError.
+    from theme_store import library as lib_mod
+
+    src = tmp_path / "a.png"
+    src.write_bytes(b"img")
+    theme = lib_mod.create_theme_from_image(src, name="A")
+    out_dir = tmp_path / "out.atheme"
+    out_dir.mkdir()
+    monkeypatch.setattr(
+        actions.QFileDialog, "getSaveFileName", lambda *a, **k: (str(out_dir), "")
+    )
+    noticed = []
+    monkeypatch.setattr(actions, "showInfo", lambda *a, **k: noticed.append(a))
+
+    assert actions.export_theme_file(theme.id) is None
+    assert any("Export failed" in str(m) for m in noticed)

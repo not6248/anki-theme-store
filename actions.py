@@ -387,7 +387,7 @@ def export_theme_file(theme_id: str):
         return None
     try:
         dest = bundle_mod.export_theme(theme_id, Path(path))
-    except bundle_mod.BundleError as exc:
+    except (bundle_mod.BundleError, OSError) as exc:
         showInfo(f"Export failed: {exc}", parent=_ui_parent())
         return None
     showInfo(f"Exported theme '{shorten(theme.name, MAX_NAME_LEN)}'", parent=_ui_parent())
