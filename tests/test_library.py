@@ -690,3 +690,22 @@ def test_delete_theme_rejects_path_traversal(tmp_path, monkeypatch, addon_mgr):
     (outside / "x.txt").write_text("keep")
     assert library.delete_theme("../outside") is False
     assert (outside / "x.txt").exists()
+
+
+def test_clone_cleans_partial_folder_on_copy_failure(
+    lib_dir, tmp_path, monkeypatch, addon_mgr
+):
+    # R-02: copytree failure must not leave a half-copied folder behind.
+    import shutil
+
+    src = tmp_path / "a.png"
+    src.write_bytes(b"a")
+    theme = library.create_theme_from_image(src)
+    before = {p.name for p in lib_dir.iterdir()}
+
+    def _boom(*a, **k):
+        raise OSError("copy failed")
+
+    monkeypatch.setattr(shutil, "copytree", _boom)
+    assert library.clone_theme(theme.id) is None
+    assert {p.name for p in lib_dir.iterdir()} == before

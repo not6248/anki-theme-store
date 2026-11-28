@@ -409,9 +409,13 @@ def clone_theme(theme_id: str, name: str | None = None) -> Theme | None:
             return None
         new_name = _unique_display_name(text)
     folder = LIBRARY_DIR / new_id
-    shutil.copytree(
-        theme.dir, folder, ignore=shutil.ignore_patterns(".*")
-    )
+    try:
+        shutil.copytree(
+            theme.dir, folder, ignore=shutil.ignore_patterns(".*")
+        )
+    except OSError:
+        shutil.rmtree(folder, ignore_errors=True)
+        return None
     manifest = folder / THEME_JSON
     try:
         data = json.loads(manifest.read_text(encoding="utf-8"))
@@ -809,4 +813,6 @@ def ensure_migrated() -> None:
         migrate_legacy()
         prune_trash()
     except OSError:
+        # Intentional: migration must never break Anki startup (user data
+        # stays as-is and will be retried next launch). No log channel here.
         pass
