@@ -622,7 +622,7 @@ def test_import_theme_failure_notifies(addon_mgr, lib_dir, monkeypatch, tmp_path
     assert any("Import failed" in msg for msg in noticed)
 
 
-def test_import_theme_success_activates_first(
+def test_import_theme_success_does_not_activate(
     addon_mgr, lib_dir, monkeypatch, tmp_path
 ):
     from theme_store import bundle as bundle_mod
@@ -641,7 +641,7 @@ def test_import_theme_success_activates_first(
     report = actions.import_theme_file()
 
     assert report is not None and len(report.imported) == 1
-    assert config_store.get_cfg()["active_theme"] == report.imported[0]
+    assert config_store.get_cfg()["active_theme"] == ""
     assert any("Installed" in msg for msg in noticed)
 
 

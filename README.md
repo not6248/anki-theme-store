@@ -21,7 +21,7 @@ Then restart Anki (`~/anki-sandbox/run.sh`).
 
 ## Import / Export (`.atheme` files)
 
-`Export...` saves the selected theme to one file; `Import...` installs a file and activates it. Imports never overwrite — different content installs as a copy.
+`Export...` saves the selected theme to one file; `Import...` installs a file without applying it — click the theme to preview, then press `Apply`. Imports never overwrite — different content installs as a copy.
 
 ## Config
 

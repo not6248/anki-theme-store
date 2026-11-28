@@ -418,9 +418,6 @@ def import_theme_file():
     except bundle_mod.BundleError as exc:
         showInfo(f"Import failed: {exc}", parent=_ui_parent())
         return None
-    if report.imported:
-        # Activate the first imported theme so the user sees it right away.
-        set_theme(report.imported[0])
     showInfo(_format_report(report), parent=_ui_parent())
     return report
 
