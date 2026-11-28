@@ -43,7 +43,6 @@ from aqt.utils import showInfo
 
 from . import actions, library
 from .bundle import addon_version
-from .utils import atomic_write_text
 from .const import (
     BACKGROUND_FITS,
     BLUR_MAX_PX,
@@ -53,7 +52,44 @@ from .const import (
     REPO_URL,
     SUPPORT_URL,
 )
+from .dialog_consts import (
+    ABOUT_WIDTH,
+    BUTTON_H,
+    CARD_H,
+    CARD_W,
+    DETAIL_BG,
+    DETAIL_BOTTOM_TOOLBAR,
+    DETAIL_CSS,
+    DETAIL_GEAR,
+    DETAIL_TOP_TOOLBAR,
+    GAP,
+    GEAR_PREVIEW_SIZE,
+    INDICATOR_W,
+    LIBRARY_PREVIEW_SIZE,
+    NAME_MAX_W,
+    NAV_W,
+    OPACITY_DEBOUNCE_MS,
+    PAD,
+    PAGE_DETAIL,
+    PAGE_LIBRARY,
+    PILL_H,
+    PILL_RADIUS,
+    PILL_W,
+    PREVIEW_H,
+    PREVIEW_W,
+    SIDE_W,
+    STATUS_ICON_W,
+    THUMB_SIZE,
+    TITLE,
+    TOOLBAR_PREVIEW_H,
+    TOOLBAR_PREVIEW_W,
+    WINDOW_H,
+    WINDOW_W,
+    _AREA_LABELS,
+    DEFAULT_LABEL,
+)
 from .library import CSS_TARGETS, Theme
+from .utils import atomic_write_text
 
 # Explicit slot -> action mapping (F-06). No getattr(f"set_theme_{slot}"):
 # unsupported slots (e.g. "cover", library-only, no UI per instruction)
@@ -71,45 +107,6 @@ _SLOT_CLEAR_ACTIONS = {
     "toolbar_bottom": lambda tid: actions.clear_theme_toolbar_bottom(tid),
     "gear": lambda tid: actions.clear_theme_gear(tid),
 }
-
-TITLE = "Theme Store Settings"
-DEFAULT_LABEL = "Default (no background)"
-_AREA_LABELS = {"main": "Main area only", "all": "All areas"}
-PREVIEW_W, PREVIEW_H = 88, 88
-THUMB_SIZE = 112
-GEAR_PREVIEW_SIZE = 88
-TOOLBAR_PREVIEW_W, TOOLBAR_PREVIEW_H = 88, 88
-CARD_W, CARD_H = 124, 154
-SIDE_W = 240
-NAV_W = 176
-# Indicator lane in front of every library thumbnail (0 in card grid mode).
-INDICATOR_W = 0
-PILL_W = 4
-PILL_H = 24
-PILL_RADIUS = 2
-STATUS_ICON_W = INDICATOR_W + THUMB_SIZE
-PAGE_LIBRARY = 0
-PAGE_DETAIL = 1
-DETAIL_BG = 0
-DETAIL_TOP_TOOLBAR = 1
-DETAIL_BOTTOM_TOOLBAR = 2
-DETAIL_GEAR = 3
-DETAIL_CSS = 4
-# Fixed About box width (height follows the content, like TextInputDialog).
-ABOUT_WIDTH = 360
-# One spacing scale for the whole window: outer padding and gaps.
-PAD = 12
-GAP = 8
-# Sidebar preview frame fills the button width (sidebar is SIDE_W wide with
-# a PAD left margin, buttons stretch the remaining width).
-LIBRARY_PREVIEW_SIZE = SIDE_W - PAD
-BUTTON_H = 30
-WINDOW_W = 800
-WINDOW_H = 560
-# Max width of the theme name in the detail header; longer names are elided.
-NAME_MAX_W = 240
-# Wait this long after the last opacity change before saving + redrawing.
-OPACITY_DEBOUNCE_MS = 250
 
 _instance: "SettingsDialog | None" = None
 
