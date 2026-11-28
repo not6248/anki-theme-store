@@ -55,7 +55,7 @@ def _anki_color_var(token_name: str, fallback: str) -> str:
         from aqt.theme import theme_manager
 
         return theme_manager.var(getattr(anki_colors, token_name))
-    except (ImportError, AttributeError, RuntimeError):
+    except (ImportError, AttributeError, RuntimeError, KeyError, ValueError):
         return fallback
 
 

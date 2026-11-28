@@ -387,11 +387,20 @@ def _render_slot_preview(
     if not enabled:
         _preview_text(label, disabled_text)
         return
-    pixmap = QPixmap(str(path))
+    try:
+        pixmap = QPixmap(str(path))
+    except MemoryError:
+        # Giant image decode OOM: file size does not predict decode size,
+        # so catch at load (precise) instead of pre-checking size.
+        _preview_text(label, "(cannot load image)")
+        return
     if pixmap.isNull():
         _preview_text(label, "(cannot load image)")
         return
-    _preview_image(label, _square_thumb(pixmap, size))
+    try:
+        _preview_image(label, _square_thumb(pixmap, size))
+    except MemoryError:
+        _preview_text(label, "(cannot load image)")
 
 
 def _set_elided_text(label: QLabel, text: str, max_width: int) -> None:
@@ -420,7 +429,7 @@ def _square_thumb(pixmap: QPixmap, size: int) -> QPixmap:
         w = filled.width()
         h = filled.height()
         return filled.copy(max(0, (w - size) // 2), max(0, (h - size) // 2), size, size)
-    except (AttributeError, RuntimeError, TypeError):
+    except (AttributeError, RuntimeError, TypeError, MemoryError):
         return pixmap.scaled(
             size,
             size,
@@ -501,7 +510,7 @@ def _status_thumb(base: QPixmap | None, active: bool, brush) -> QPixmap:
         finally:
             painter.end()
         return canvas
-    except (AttributeError, RuntimeError, TypeError):
+    except (AttributeError, RuntimeError, TypeError, MemoryError):
         # Fall back: thumbnail alone (or nothing) without the lane.
         if base is not None:
             return _square_thumb(base, THUMB_SIZE)

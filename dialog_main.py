@@ -1055,7 +1055,7 @@ class SettingsDialog(QDialog):
             if img is not None:
                 try:
                     pixmap = QPixmap(str(img))
-                except (AttributeError, RuntimeError, TypeError):
+                except (AttributeError, RuntimeError, TypeError, MemoryError):
                     pixmap = None
                 if pixmap is not None and not pixmap.isNull():
                     base = pixmap

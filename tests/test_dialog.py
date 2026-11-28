@@ -2517,3 +2517,48 @@ def test_refresh_detail_with_huge_settings_does_not_raise(
     dlg.refresh_detail()  # must not raise OverflowError
     assert dlg.opacity_slider.value() == 100
     assert dlg.blur_slider.value() == 20
+
+
+def test_anki_color_var_falls_back_on_key_or_value_error(monkeypatch):
+    # P2: future Anki token mismatch must fall back, not crash dialog open.
+    import sys
+    import types
+
+    import theme_store.dialog_qss as qss_mod
+
+    for exc in (KeyError("BORDER_SUBTLE"), ValueError("bad token")):
+        fake_aqt = types.ModuleType("_aqt")
+        fake_colors = types.ModuleType("_aqt.colors")
+        fake_colors.BORDER_SUBTLE = "BORDER_SUBTLE"
+        fake_colors.CANVAS_ELEVATED = "CANVAS_ELEVATED"
+        fake_aqt.colors = fake_colors
+        fake_theme = types.ModuleType("aqt.theme")
+
+        class BadManager:
+            def var(self, token, _e=exc):
+                raise _e
+
+        fake_theme.theme_manager = BadManager()
+        monkeypatch.setitem(sys.modules, "_aqt", fake_aqt)
+        monkeypatch.setitem(sys.modules, "_aqt.colors", fake_colors)
+        monkeypatch.setitem(sys.modules, "aqt.theme", fake_theme)
+        assert qss_mod._anki_color_var("BORDER_SUBTLE", "fallback") == "fallback"
+        assert qss_mod._subtle_border() == "palette(mid)"
+
+
+def test_render_slot_preview_memory_error_uses_placeholder(
+    addon_mgr, fake_qt, lib_dir, monkeypatch
+):
+    # P2: giant image OOM must show placeholder, not crash dialog.
+    # Choice: catch MemoryError at QPixmap load points (file size does not
+    # predict decode size; catching at load is precise, no false rejects).
+    import theme_store.dialog_widgets as widgets_mod
+
+    label = widgets_mod.QLabel()
+    monkeypatch.setattr(
+        widgets_mod, "QPixmap", lambda *a, **k: (_ for _ in ()).throw(MemoryError())
+    )
+    widgets_mod._render_slot_preview(
+        label, lib_dir[1].dir / "bg" / "b.png", True, 88, "empty-note", "off-note"
+    )
+    assert "empty-note" in label.text or "cannot load" in label.text
