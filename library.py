@@ -131,7 +131,7 @@ class Theme:
         """
         category = SLOT_DIRS.get(slot)
         filename = self.assets.get(slot, "")
-        if not category or not isinstance(filename, str) or not _safe_filename(filename):
+        if not category or not isinstance(filename, str) or not is_safe_filename(filename):
             return None
         path = self.dir / category / filename
         return path if path.is_file() else None
@@ -272,14 +272,6 @@ def _unique_id(base: str) -> str:
     return candidate
 
 
-def _safe_filename(value: str) -> str | None:
-    """Accept bare filenames only — no subpaths, no absolute paths, no '..'.
-
-    Thin wrapper over utils.is_safe_filename (D-01 single source).
-    """
-    return value if is_safe_filename(value) else None
-
-
 def _safe_id(theme_id: str) -> bool:
     """Theme ids are folder names: bare names only (defense-in-depth, S-01).
 
@@ -308,14 +300,14 @@ def _read_theme(folder: Path) -> Theme | None:
         value = assets.get(slot, "")
         if not value:
             continue
-        if not isinstance(value, str) or _safe_filename(value) is None:
+        if not isinstance(value, str) or not is_safe_filename(value):
             return None
         if slot == "background" and not (folder / SLOT_DIRS["background"] / value).is_file():
             return None
     css = assets.get("css", [])
     if not isinstance(css, list) or any(
         not isinstance(name, str)
-        or _safe_filename(name) is None
+        or not is_safe_filename(name)
         or Path(name).suffix.lower() != ".css"
         for name in css
     ):
@@ -648,7 +640,7 @@ def css_files(theme: Theme) -> list[str]:
     out = []
     for name in declared:
         if (
-            _safe_filename(str(name))
+            is_safe_filename(str(name))
             and Path(name).suffix.lower() == ".css"
             and (theme.dir / SLOT_DIRS["css"] / name).is_file()
         ):
@@ -658,7 +650,7 @@ def css_files(theme: Theme) -> list[str]:
 
 def css_path(theme: Theme, filename: str) -> Path | None:
     """Resolve a theme CSS file, or None if invalid/missing."""
-    if _safe_filename(filename) is None or Path(filename).suffix.lower() != ".css":
+    if not is_safe_filename(filename) or Path(filename).suffix.lower() != ".css":
         return None
     path = theme.dir / SLOT_DIRS["css"] / filename
     return path if path.is_file() else None
@@ -680,7 +672,7 @@ def reset_css_file(theme_id: str, filename: str) -> bool:
     Returns False when the theme/file does not exist.
     """
     theme = get_theme(theme_id)
-    if theme is None or _safe_filename(filename) is None:
+    if theme is None or not is_safe_filename(filename):
         return False
     path = theme.dir / SLOT_DIRS["css"] / filename
     if not path.is_file():
@@ -715,7 +707,7 @@ def add_css_file(theme_id: str, target: str) -> Path | None:
 def remove_css_file(theme_id: str, filename: str) -> bool:
     """Delete a custom CSS file and unregister it. Returns True if removed."""
     theme = get_theme(theme_id)
-    if theme is None or _safe_filename(filename) is None:
+    if theme is None or not is_safe_filename(filename):
         return False
     path = theme.dir / SLOT_DIRS["css"] / filename
     if not path.is_file():

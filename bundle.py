@@ -293,7 +293,7 @@ def _collect_staged_files(
     staged: dict[str, bytes] = {}
     symlinks = symlink_names or set()
     for rel, expected_sha in files.items():
-        if not _safe_rel(rel):
+        if not is_safe_rel(rel):
             report.skipped.append((label, f"unsafe path rejected: {rel}"))
             return None
         if rel in symlinks:
@@ -461,11 +461,3 @@ def _same_files(folder: Path, staged: dict[str, bytes]) -> bool:
     if set(current) != set(staged):
         return False
     return all(_sha256_bytes(current[rel]) == _sha256_bytes(staged[rel]) for rel in staged)
-
-
-def _safe_rel(rel: str) -> bool:
-    """Bundle paths must be plain relative paths with no escapes.
-
-    Thin wrapper over utils.is_safe_rel (D-01 single source).
-    """
-    return is_safe_rel(rel)

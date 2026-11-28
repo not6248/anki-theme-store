@@ -57,7 +57,7 @@ def is_image_file(path: Path, exts: tuple[str, ...]) -> bool:
 def is_safe_filename(value: object) -> bool:
     """Bare filename only — no subpaths, no absolutes, no backslashes (D-01).
 
-    Single source for library._safe_filename and bundle path parts.
+    Single source for filename checks used by library and bundle path parts.
     """
     return (
         isinstance(value, str)
