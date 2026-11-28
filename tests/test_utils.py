@@ -132,3 +132,17 @@ def test_atomic_write_bytes_roundtrip(tmp_path):
     dest = tmp_path / "a.bin"
     utils.atomic_write_bytes(dest, b"\x00\x01")
     assert dest.read_bytes() == b"\x00\x01"
+
+
+def test_is_safe_filename_and_rel():
+    from theme_store import utils
+
+    assert utils.is_safe_filename("a.png")
+    assert not utils.is_safe_filename("../evil.png")
+    assert not utils.is_safe_filename("a/b.png")
+    assert not utils.is_safe_filename("")
+    assert not utils.is_safe_filename("a\\b.png")
+    assert utils.is_safe_rel("bg/a.png")
+    assert not utils.is_safe_rel("../evil.png")
+    assert not utils.is_safe_rel("/abs.png")
+    assert not utils.is_safe_rel("")

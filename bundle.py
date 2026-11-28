@@ -27,7 +27,7 @@ from typing import Any, Callable
 
 from . import library
 from .const import ADDON_DIR
-from .utils import atomic_write_bytes
+from .utils import atomic_write_bytes, is_safe_rel
 
 FORMAT = "theme-store-bundle"
 FORMAT_VERSION = 1
@@ -91,6 +91,34 @@ def _migrate_theme_data(data: dict, from_version: int) -> tuple[dict, list[str]]
     return data, notes
 
 
+def _export_candidates(theme: library.Theme) -> list[tuple[Path, str]]:
+    """Files to pack: skip hidden/symlink/escapes/manifest (S-02)."""
+    base = theme.dir.resolve()
+    out: list[tuple[Path, str]] = []
+    for path in sorted(theme.dir.rglob("*")):
+        if not path.is_file() or path.is_symlink() or path.name == library.THEME_JSON:
+            continue
+        try:
+            if not path.resolve().is_relative_to(base):
+                continue  # symlink dir escape
+        except OSError:
+            continue
+        rel = path.relative_to(theme.dir).as_posix()
+        if any(part.startswith(".") for part in Path(rel).parts):
+            continue  # skip hidden files
+        out.append((path, rel))
+    return out
+
+
+def _write_export_zip(staging: Path, dest: Path) -> None:
+    """Zip staging dir to dest."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as zf:
+        for path in sorted(staging.rglob("*")):
+            if path.is_file():
+                zf.write(path, path.relative_to(staging).as_posix())
+
+
 def export_theme(theme_id: str, dest: Path) -> Path:
     """Pack one installed theme into a .atheme bundle."""
     theme = library.get_theme(theme_id)
@@ -102,18 +130,7 @@ def export_theme(theme_id: str, dest: Path) -> Path:
     files: dict[str, str] = {}
     with tempfile.TemporaryDirectory(prefix="stheme-export-") as tmp:
         staging = Path(tmp)
-        base = theme.dir.resolve()
-        for path in sorted(theme.dir.rglob("*")):
-            if not path.is_file() or path.is_symlink() or path.name == library.THEME_JSON:
-                continue
-            try:
-                if not path.resolve().is_relative_to(base):
-                    continue  # symlink dir escape
-            except OSError:
-                continue
-            rel = path.relative_to(theme.dir).as_posix()
-            if any(part.startswith(".") for part in Path(rel).parts):
-                continue  # skip hidden files
+        for path, rel in _export_candidates(theme):
             target = staging / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             data = path.read_bytes()
@@ -140,11 +157,7 @@ def export_theme(theme_id: str, dest: Path) -> Path:
         (staging / MANIFEST_NAME).write_text(
             json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8"
         )
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as zf:
-            for path in sorted(staging.rglob("*")):
-                if path.is_file():
-                    zf.write(path, path.relative_to(staging).as_posix())
+        _write_export_zip(staging, dest)
     return dest
 
 
@@ -436,8 +449,8 @@ def _same_files(folder: Path, staged: dict[str, bytes]) -> bool:
 
 
 def _safe_rel(rel: str) -> bool:
-    """Bundle paths must be plain relative paths with no escapes."""
-    if not rel or Path(rel).is_absolute():
-        return False
-    parts = Path(rel).parts
-    return bool(parts) and ".." not in parts and not rel.startswith("/")
+    """Bundle paths must be plain relative paths with no escapes.
+
+    Thin wrapper over utils.is_safe_rel (D-01 single source).
+    """
+    return is_safe_rel(rel)

@@ -38,6 +38,34 @@ def is_image_file(path: Path, exts: tuple[str, ...]) -> bool:
     )
 
 
+def is_safe_filename(value: object) -> bool:
+    """Bare filename only — no subpaths, no absolutes, no backslashes (D-01).
+
+    Single source for library._safe_filename and bundle path parts.
+    """
+    return (
+        isinstance(value, str)
+        and bool(value)
+        and Path(value).name == value
+        and "\\" not in value
+    )
+
+
+def is_safe_rel(rel: object) -> bool:
+    """Bundle/export rel path: plain relative, no escapes, all parts safe (D-01)."""
+    if (
+        not isinstance(rel, str)
+        or not rel
+        or Path(rel).is_absolute()
+        or rel.startswith("/")
+    ):
+        return False
+    parts = Path(rel).parts
+    if not parts or ".." in parts:
+        return False
+    return all(is_safe_filename(p) for p in parts)
+
+
 def unique_dest_name(folder: Path, filename: str) -> str:
     """Return a non-colliding filename inside `folder`.
 

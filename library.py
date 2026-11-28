@@ -21,6 +21,7 @@ import shutil
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from . import config_store
 from .const import (
@@ -44,6 +45,7 @@ from .utils import (
     clamp_blur_px,
     clamp_opacity,
     is_image_file,
+    is_safe_filename,
     unique_dest_name,
 )
 
@@ -68,8 +70,6 @@ SLOT_DIRS = {
     "cover": "preview",
 }
 IMAGE_SLOTS = tuple(slot for slot in SLOT_DIRS if slot != "css")
-CATEGORY_BG = SLOT_DIRS["background"]
-CATEGORY_CSS = SLOT_DIRS["css"]
 # Reserved for cover UI (NOTES.md #9): preview/ folder + cover slot exist,
 # UI not built yet per instruction (no new feature). Kept + tested.
 CATEGORY_COVER = SLOT_DIRS["cover"]
@@ -100,8 +100,8 @@ class Theme:
     id: str
     name: str
     dir: Path
-    assets: dict = field(default_factory=dict)
-    settings: dict = field(default_factory=dict)
+    assets: dict[str, Any] = field(default_factory=dict)
+    settings: dict[str, Any] = field(default_factory=dict)
     version: str = "1.0"
     created_by: str = ""
 
@@ -143,7 +143,7 @@ class Theme:
         bg = self.assets.get("background", "")
         if not bg:
             return None
-        return self.dir / CATEGORY_BG / str(bg)
+        return self.dir / SLOT_DIRS["background"] / str(bg)
 
     @property
     def gear_path(self) -> Path | None:
@@ -184,7 +184,7 @@ class Theme:
     # Each area inherits any effect it does not set itself from "main",
     # which in turn falls back to the legacy top-level keys.
 
-    def area_block(self, area: str) -> dict:
+    def area_block(self, area: str) -> dict[str, Any]:
         """Per-area override dict (never shared/mutated by callers)."""
         areas = self.settings.get("areas")
         if not isinstance(areas, dict):
@@ -192,8 +192,10 @@ class Theme:
         block = areas.get(area)
         return block if isinstance(block, dict) else {}
 
-    def area_setting(self, area: str, key: str):
+    def area_setting(self, area: str, key: str) -> Any:
         """Resolve one effect: own value -> main override -> legacy -> default."""
+        if key not in AREA_SETTING_DEFAULTS:
+            raise KeyError(f"Unknown area effect: {key}")
         blocks = [self.area_block(area)]
         if area != AREA_MAIN:
             # An explicit main-area override wins over the legacy keys.
@@ -271,10 +273,11 @@ def _unique_id(base: str) -> str:
 
 
 def _safe_filename(value: str) -> str | None:
-    """Accept bare filenames only — no subpaths, no absolute paths, no '..'."""
-    if not value or Path(value).name != value:
-        return None
-    return value
+    """Accept bare filenames only — no subpaths, no absolute paths, no '..'.
+
+    Thin wrapper over utils.is_safe_filename (D-01 single source).
+    """
+    return value if is_safe_filename(value) else None
 
 
 def _safe_id(theme_id: str) -> bool:
@@ -284,11 +287,7 @@ def _safe_id(theme_id: str) -> bool:
     so get_theme/delete_theme must never escape LIBRARY_DIR.
     Keeps cover API (cover_rel) untouched.
     """
-    return (
-        isinstance(theme_id, str)
-        and _safe_filename(theme_id) is not None
-        and "\\" not in theme_id
-    )
+    return is_safe_filename(theme_id)
 
 
 def _read_theme(folder: Path) -> Theme | None:
@@ -310,7 +309,7 @@ def _read_theme(folder: Path) -> Theme | None:
             continue
         if not isinstance(value, str) or _safe_filename(value) is None:
             return None
-        if slot == "background" and not (folder / CATEGORY_BG / value).is_file():
+        if slot == "background" and not (folder / SLOT_DIRS["background"] / value).is_file():
             return None
     css = assets.get("css", [])
     if not isinstance(css, list) or any(
@@ -650,7 +649,7 @@ def css_files(theme: Theme) -> list[str]:
         if (
             _safe_filename(str(name))
             and Path(name).suffix.lower() == ".css"
-            and (theme.dir / CATEGORY_CSS / name).is_file()
+            and (theme.dir / SLOT_DIRS["css"] / name).is_file()
         ):
             out.append(name)
     return out
@@ -660,7 +659,7 @@ def css_path(theme: Theme, filename: str) -> Path | None:
     """Resolve a theme CSS file, or None if invalid/missing."""
     if _safe_filename(filename) is None or Path(filename).suffix.lower() != ".css":
         return None
-    path = theme.dir / CATEGORY_CSS / filename
+    path = theme.dir / SLOT_DIRS["css"] / filename
     return path if path.is_file() else None
 
 
@@ -669,7 +668,7 @@ def css_dir(theme_id: str) -> Path | None:
     theme = get_theme(theme_id)
     if theme is None:
         return None
-    d = theme.dir / CATEGORY_CSS
+    d = theme.dir / SLOT_DIRS["css"]
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -682,7 +681,7 @@ def reset_css_file(theme_id: str, filename: str) -> bool:
     theme = get_theme(theme_id)
     if theme is None or _safe_filename(filename) is None:
         return False
-    path = theme.dir / CATEGORY_CSS / filename
+    path = theme.dir / SLOT_DIRS["css"] / filename
     if not path.is_file():
         return False
     try:
@@ -698,7 +697,7 @@ def add_css_file(theme_id: str, target: str) -> Path | None:
     theme = get_theme(theme_id)
     if theme is None or target not in CSS_TARGETS:
         return None
-    css_folder = theme.dir / CATEGORY_CSS
+    css_folder = theme.dir / SLOT_DIRS["css"]
     css_folder.mkdir(parents=True, exist_ok=True)
     dest = css_folder / f"{target}.css"
     if not dest.is_file():
@@ -717,7 +716,7 @@ def remove_css_file(theme_id: str, filename: str) -> bool:
     theme = get_theme(theme_id)
     if theme is None or _safe_filename(filename) is None:
         return False
-    path = theme.dir / CATEGORY_CSS / filename
+    path = theme.dir / SLOT_DIRS["css"] / filename
     if not path.is_file():
         return False
     try:
