@@ -802,6 +802,37 @@ def _rows(dlg):
     return cast(FakeList, dlg.theme_list).rows
 
 
+def _patch_text_dialog(monkeypatch, fake):
+    """Patch TextInputDialog where dialog_main looks it up (single path).
+
+    dialog_main binds the name via from-import, so tests must patch
+    theme_store.dialog_main.TextInputDialog. Keep the lookup path here so
+    a future move needs exactly one edit; the fake itself stays in each
+    test so the accept/cancel behavior under test remains visible.
+    """
+    monkeypatch.setattr("theme_store.dialog_main.TextInputDialog", fake)
+
+
+def _patch_css_editor(monkeypatch, fake):
+    """Patch CssEditorDialog where dialog_main looks it up (single path)."""
+    monkeypatch.setattr("theme_store.dialog_main.CssEditorDialog", fake)
+
+
+def _patch_about_dialog(monkeypatch, fake):
+    """Patch AboutDialog where dialog_main looks it up (single path)."""
+    monkeypatch.setattr("theme_store.dialog_main.AboutDialog", fake)
+
+
+@pytest.fixture
+def silence_info(monkeypatch):
+    """Mute actions.showInfo for tests that assert other behavior.
+
+    Only for tests that never inspect showInfo output; tests asserting
+    on notified messages keep their own capturing patch.
+    """
+    monkeypatch.setattr(actions, "showInfo", lambda *a, **k: None)
+
+
 def test_starts_on_detail_when_active(addon_mgr, fake_qt, lib_dir):
     dlg, theme = _open(addon_mgr, lib_dir)
 
@@ -993,11 +1024,12 @@ def test_double_click_opens_detail_without_applying(addon_mgr, fake_qt, lib_dir)
     assert library.get_active_id() == ""
 
 
-def test_apply_button_activates_viewed_theme(addon_mgr, fake_qt, lib_dir, monkeypatch):
+def test_apply_button_activates_viewed_theme(
+    addon_mgr, fake_qt, lib_dir, monkeypatch, silence_info
+):
     from theme_store import library
 
     monkeypatch.setattr(actions, "redraw", lambda: None)
-    monkeypatch.setattr(actions, "showInfo", lambda *a, **k: None)
     library.set_active_id("")
     dlg = dialog.show_settings()
     dlg.theme_list.setCurrentRow(1)
@@ -1179,7 +1211,7 @@ def test_add_button_uses_name_dialog(addon_mgr, fake_qt, lib_dir, monkeypatch):
         def value(self):
             return "Fresh"
 
-    monkeypatch.setattr("theme_store.dialog_main.TextInputDialog", FakeNameDialog)
+    _patch_text_dialog(monkeypatch, FakeNameDialog)
     dlg, _ = _open(addon_mgr, lib_dir)
     dlg.pages.setCurrentIndex(0)
 
@@ -1206,7 +1238,7 @@ def test_add_button_creates_and_opens_detail(addon_mgr, fake_qt, lib_dir, monkey
         def value(self):
             return "Fresh"
 
-    monkeypatch.setattr("theme_store.dialog_main.TextInputDialog", FakeNameDialog)
+    _patch_text_dialog(monkeypatch, FakeNameDialog)
     real_create = library.create_theme
     monkeypatch.setattr(
         library, "create_theme", lambda *a, **k: created.append(True) or real_create(*a, **k)
@@ -1234,7 +1266,7 @@ def test_add_button_cancel_does_nothing(addon_mgr, fake_qt, lib_dir, monkeypatch
         def value(self):
             return "Should not save"
 
-    monkeypatch.setattr("theme_store.dialog_main.TextInputDialog", CancelNameDialog)
+    _patch_text_dialog(monkeypatch, CancelNameDialog)
     library.set_active_id("")
     dlg = dialog.show_settings()
 
@@ -1262,11 +1294,12 @@ def test_set_background_button_updates_preview(addon_mgr, fake_qt, lib_dir, monk
     assert dlg._detail_id and cast(FakeLabel, dlg.preview).pixmap is not None
 
 
-def test_apply_button_on_list_applies_selected(addon_mgr, fake_qt, lib_dir, monkeypatch):
+def test_apply_button_on_list_applies_selected(
+    addon_mgr, fake_qt, lib_dir, monkeypatch, silence_info
+):
     from theme_store import library
 
     monkeypatch.setattr(actions, "redraw", lambda: None)
-    monkeypatch.setattr(actions, "showInfo", lambda *a, **k: None)
     library.set_active_id("")
     dlg = dialog.show_settings()
     dlg.theme_list.setCurrentRow(1)
@@ -1278,12 +1311,11 @@ def test_apply_button_on_list_applies_selected(addon_mgr, fake_qt, lib_dir, monk
     assert dlg.btn_apply_list.isEnabled() is False  # already active
 
 
-def test_apply_on_default_row_restores(addon_mgr, fake_qt, lib_dir, monkeypatch):
+def test_apply_on_default_row_restores(addon_mgr, fake_qt, lib_dir, monkeypatch, silence_info):
     """NOTES #6: Apply on Default row = Restore Default."""
     from theme_store import library
 
     monkeypatch.setattr(actions, "redraw", lambda: None)
-    monkeypatch.setattr(actions, "showInfo", lambda *a, **k: None)
     dlg, theme = _open(addon_mgr, lib_dir)  # active = B
     assert library.get_active_id() == theme.id
     dlg.pages.setCurrentIndex(0)
@@ -1324,7 +1356,7 @@ def test_rename_button_updates_name(addon_mgr, fake_qt, lib_dir, monkeypatch):
         def value(self):
             return "Renamed"
 
-    monkeypatch.setattr("theme_store.dialog_main.TextInputDialog", FakeNameDialog)
+    _patch_text_dialog(monkeypatch, FakeNameDialog)
     monkeypatch.setattr(actions, "redraw", lambda: None)
     library.set_active_id("")
     dlg = dialog.show_settings()
@@ -1355,7 +1387,7 @@ def test_rename_dialog_cancel_keeps_name(
         def value(self):
             return "Should not save"
 
-    monkeypatch.setattr("theme_store.dialog_main.TextInputDialog", CancelNameDialog)
+    _patch_text_dialog(monkeypatch, CancelNameDialog)
     library.set_active_id("")
     dlg = dialog.show_settings()
     dlg.theme_list.setCurrentRow(1)
@@ -1367,12 +1399,11 @@ def test_rename_dialog_cancel_keeps_name(
 
 
 def test_duplicate_button_creates_and_selects_clone(
-    addon_mgr, fake_qt, lib_dir, monkeypatch
+    addon_mgr, fake_qt, lib_dir, monkeypatch, silence_info
 ):
     from theme_store import library
 
     monkeypatch.setattr(actions, "redraw", lambda: None)
-    monkeypatch.setattr(actions, "showInfo", lambda *a, **k: None)
     library.set_active_id("")
     dlg = dialog.show_settings()
     dlg.theme_list.setCurrentRow(1)
@@ -1398,7 +1429,7 @@ def test_duplicate_button_disabled_on_default_row(addon_mgr, fake_qt, lib_dir):
 
 
 def test_duplicate_button_prefills_name_and_creates(
-    addon_mgr, fake_qt, lib_dir, monkeypatch
+    addon_mgr, fake_qt, lib_dir, monkeypatch, silence_info
 ):
     from theme_store import library
 
@@ -1415,9 +1446,8 @@ def test_duplicate_button_prefills_name_and_creates(
         def value(self):
             return "B copy edited"
 
-    monkeypatch.setattr("theme_store.dialog_main.TextInputDialog", FakeNameDialog)
+    _patch_text_dialog(monkeypatch, FakeNameDialog)
     monkeypatch.setattr(actions, "redraw", lambda: None)
-    monkeypatch.setattr(actions, "showInfo", lambda *a, **k: None)
     library.set_active_id("")
     dlg = dialog.show_settings()
     dlg.theme_list.setCurrentRow(1)
@@ -1446,7 +1476,7 @@ def test_duplicate_button_cancel_creates_nothing(
         def value(self):
             return "Should not save"
 
-    monkeypatch.setattr("theme_store.dialog_main.TextInputDialog", CancelNameDialog)
+    _patch_text_dialog(monkeypatch, CancelNameDialog)
     library.set_active_id("")
     dlg = dialog.show_settings()
     dlg.theme_list.setCurrentRow(1)
@@ -1628,7 +1658,7 @@ def test_css_edit_creates_file_and_saves(addon_mgr, fake_qt, lib_dir, monkeypatc
             created["opened"] = True
             return 0
 
-    monkeypatch.setattr("theme_store.dialog_main.CssEditorDialog", FakeEditor)
+    _patch_css_editor(monkeypatch, FakeEditor)
     dlg, theme = _open_css(addon_mgr, fake_qt, lib_dir)
     dlg.css_list.setCurrentRow(3)  # reviewer
     redrawn = []
@@ -1667,7 +1697,7 @@ def test_css_edit_cancel_creates_nothing(addon_mgr, fake_qt, lib_dir, monkeypatc
         def exec(self):
             return 0
 
-    monkeypatch.setattr("theme_store.dialog_main.CssEditorDialog", CancelEditor)
+    _patch_css_editor(monkeypatch, CancelEditor)
     redrawn = []
     monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
     dlg, theme = _open_css(addon_mgr, fake_qt, lib_dir)
@@ -1698,7 +1728,7 @@ def test_css_edit_opens_existing_content(addon_mgr, fake_qt, lib_dir, monkeypatc
         def exec(self):
             return 0
 
-    monkeypatch.setattr("theme_store.dialog_main.CssEditorDialog", FakeEditor)
+    _patch_css_editor(monkeypatch, FakeEditor)
     dlg, theme = _open_css(addon_mgr, fake_qt, lib_dir)
     library.add_css_file(theme.id, "toolbar")
     (theme.dir / "css" / "toolbar.css").write_text("old")
@@ -2240,7 +2270,7 @@ def test_f2_opens_rename_for_selected_theme(addon_mgr, fake_qt, lib_dir, monkeyp
         def exec(self):
             return 0  # cancel: only the opening matters here
 
-    monkeypatch.setattr("theme_store.dialog_main.TextInputDialog", FakeNameDialog)
+    _patch_text_dialog(monkeypatch, FakeNameDialog)
     dlg, theme = _open(addon_mgr, lib_dir)
 
     assert dlg._shortcut_rename.key == "F2"
@@ -2377,7 +2407,7 @@ def test_support_buttons_open_about(addon_mgr, fake_qt, lib_dir, monkeypatch):
             opened.append(self.parent)
             return 1
 
-    monkeypatch.setattr("theme_store.dialog_main.AboutDialog", FakeAbout)
+    _patch_about_dialog(monkeypatch, FakeAbout)
     dlg, _ = _open(addon_mgr, lib_dir)
 
     dlg.btn_about.clicked.emit()
