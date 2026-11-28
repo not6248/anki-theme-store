@@ -662,3 +662,31 @@ def test_get_active_id_tolerates_non_string_config(lib_dir, addon_mgr):
     assert library.get_active() is None
     addon_mgr._configs[library.config_store.ADDON] = {"active_theme": ["x"]}
     assert library.get_active_id() == ""
+
+
+def test_get_theme_rejects_path_traversal(tmp_path, monkeypatch, addon_mgr):
+    # S-01: theme_id with separators must not escape LIBRARY_DIR.
+    import json
+
+    lib = tmp_path / "library"
+    lib.mkdir()
+    monkeypatch.setattr(library, "LIBRARY_DIR", lib)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "theme.json").write_text(
+        json.dumps({"id": "evil", "name": "evil", "assets": {}, "settings": {}})
+    )
+    assert library.get_theme("../outside") is None
+    assert library.get_theme("a/b") is None
+    assert library.get_theme("") is None
+
+
+def test_delete_theme_rejects_path_traversal(tmp_path, monkeypatch, addon_mgr):
+    lib = tmp_path / "library"
+    lib.mkdir()
+    monkeypatch.setattr(library, "LIBRARY_DIR", lib)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "x.txt").write_text("keep")
+    assert library.delete_theme("../outside") is False
+    assert (outside / "x.txt").exists()

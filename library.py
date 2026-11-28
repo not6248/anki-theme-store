@@ -266,6 +266,20 @@ def _safe_filename(value: str) -> str | None:
     return value
 
 
+def _safe_id(theme_id: str) -> bool:
+    """Theme ids are folder names: bare names only (defense-in-depth, S-01).
+
+    Callers today pass ids from the list (safe), but config is user-editable
+    so get_theme/delete_theme must never escape LIBRARY_DIR.
+    Keeps cover API (cover_rel) untouched.
+    """
+    return (
+        isinstance(theme_id, str)
+        and _safe_filename(theme_id) is not None
+        and "\\" not in theme_id
+    )
+
+
 def _read_theme(folder: Path) -> Theme | None:
     manifest = folder / THEME_JSON
     if not manifest.is_file():
@@ -338,7 +352,7 @@ def list_themes() -> list[Theme]:
 
 
 def get_theme(theme_id: str) -> Theme | None:
-    if not theme_id:
+    if not _safe_id(theme_id):
         return None
     return _read_theme(LIBRARY_DIR / theme_id)
 
@@ -542,8 +556,10 @@ def clear_slot(theme_id: str, slot: str) -> Theme | None:
 
 def delete_theme(theme_id: str) -> bool:
     """Move a theme package to .trash/ (recoverable). Clears active select."""
+    if not _safe_id(theme_id):
+        return False
     folder = LIBRARY_DIR / theme_id
-    if not theme_id or not folder.is_dir():
+    if not folder.is_dir():
         return False
     trash = _trash_dir()
     trash.mkdir(parents=True, exist_ok=True)
