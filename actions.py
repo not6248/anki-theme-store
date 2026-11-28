@@ -313,9 +313,7 @@ def _clear_theme_image(theme_id: str, slot: str):
 
 def set_image_enabled(theme_id: str, slot: str, enabled: bool) -> None:
     """Turn a theme's image slot on/off (redraws so pages pick it up)."""
-    from .library import SLOT_DIRS
-
-    if library.get_theme(theme_id) is None or slot not in SLOT_DIRS:
+    if library.get_theme(theme_id) is None or slot not in library.SLOT_DIRS:
         return
     library.set_image_enabled(theme_id, slot, enabled)
     redraw()
