@@ -96,3 +96,39 @@ def test_shorten_elides_long_text():
     assert shorten("abcdef", 5) == "abcd\u2026"
     assert len(shorten("x" * 100, 10)) == 10
     assert shorten("x" * 100, 1) == "\u2026"
+
+
+def test_atomic_write_preserves_original_on_failure(tmp_path, monkeypatch):
+    import os
+
+    from theme_store import utils
+
+    dest = tmp_path / "theme.json"
+    dest.write_text("original", encoding="utf-8")
+    real_replace = os.replace
+
+    def _boom(src, dst):
+        raise OSError("replace failed")
+
+    monkeypatch.setattr(os, "replace", _boom)
+    try:
+        utils.atomic_write_text(dest, "new-content")
+    except OSError:
+        pass
+    else:
+        raise AssertionError("should have raised")
+    assert dest.read_text(encoding="utf-8") == "original"
+    # no tmp leftovers
+    assert [p.name for p in tmp_path.iterdir()] == ["theme.json"]
+    # success path still works (restore replace)
+    monkeypatch.setattr(os, "replace", real_replace)
+    utils.atomic_write_text(dest, "new-content")
+    assert dest.read_text(encoding="utf-8") == "new-content"
+
+
+def test_atomic_write_bytes_roundtrip(tmp_path):
+    from theme_store import utils
+
+    dest = tmp_path / "a.bin"
+    utils.atomic_write_bytes(dest, b"\x00\x01")
+    assert dest.read_bytes() == b"\x00\x01"

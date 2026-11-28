@@ -27,6 +27,7 @@ from typing import Any, Callable
 
 from . import library
 from .const import ADDON_DIR
+from .utils import atomic_write_bytes
 
 FORMAT = "theme-store-bundle"
 FORMAT_VERSION = 1
@@ -342,8 +343,7 @@ def _install_staged_theme(
     try:
         for rel, blob in staged.items():
             target = folder / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(blob)
+            atomic_write_bytes(target, blob)
     except OSError as exc:
         shutil.rmtree(folder, ignore_errors=True)
         report.skipped.append((label, f"cannot write files: {exc}"))

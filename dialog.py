@@ -43,6 +43,7 @@ from aqt.utils import showInfo
 
 from . import actions, library
 from .bundle import addon_version
+from .utils import atomic_write_text
 from .const import (
     BACKGROUND_FITS,
     BLUR_MAX_PX,
@@ -1977,7 +1978,7 @@ class SettingsDialog(QDialog):
             showInfo(f"Could not save {target}.css", parent=self)
             return
         try:
-            path.write_text(text, encoding="utf-8")
+            atomic_write_text(path, text)
         except OSError as exc:
             showInfo(f"Could not save {target}.css: {exc}", parent=self)
             return

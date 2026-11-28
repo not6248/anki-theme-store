@@ -1,6 +1,8 @@
 # Pure helpers — no Anki imports on purpose, so `tests/` can run
 # with plain pytest and no Anki installed.
 
+import os
+import tempfile
 from pathlib import Path
 
 
@@ -65,3 +67,29 @@ def shorten(text: str, limit: int) -> str:
     if limit == 1:
         return "\u2026"
     return text[: limit - 1].rstrip() + "\u2026"
+
+
+def atomic_write_bytes(dest: Path, data: bytes) -> None:
+    """Write bytes atomically (tmp in same dir + os.replace, R-01).
+
+    Crash/power-loss mid-write leaves the original intact instead of
+    a truncated file. Cleans the tmp file when replace fails.
+    """
+    dest = Path(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(dest.parent), prefix=dest.name + ".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, dest)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def atomic_write_text(dest: Path, text: str, encoding: str = "utf-8") -> None:
+    """Text variant of atomic_write_bytes (same guarantees)."""
+    atomic_write_bytes(dest, text.encode(encoding))

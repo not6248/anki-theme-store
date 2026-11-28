@@ -2443,11 +2443,13 @@ def test_save_css_write_failure_notifies(addon_mgr, fake_qt, lib_dir, monkeypatc
 
     dlg, theme = _open(addon_mgr, lib_dir)
 
-    class BoomPath:
-        def write_text(self, *a, **k):
-            raise OSError("disk full")
+    fake_path = theme.dir / "css" / "reviewer.css"
+    monkeypatch.setattr(library, "add_css_file", lambda tid, target: fake_path)
 
-    monkeypatch.setattr(library, "add_css_file", lambda tid, target: BoomPath())
+    def _boom(path, text):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(dialog_mod, "atomic_write_text", _boom)
     noticed = []
     monkeypatch.setattr(
         dialog_mod, "showInfo", lambda msg, parent=None: noticed.append(msg)

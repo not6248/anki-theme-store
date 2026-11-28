@@ -38,7 +38,13 @@ from .const import (
     LIBRARY_DIR,
     MAX_NAME_LEN,
 )
-from .utils import clamp_blur_px, clamp_opacity, is_image_file, unique_dest_name
+from .utils import (
+    atomic_write_text,
+    clamp_blur_px,
+    clamp_opacity,
+    is_image_file,
+    unique_dest_name,
+)
 
 THEME_JSON = "theme.json"
 
@@ -334,8 +340,9 @@ def save_theme(theme: Theme) -> None:
         "assets": theme.assets,
         "settings": theme.settings,
     }
-    (theme.dir / THEME_JSON).write_text(
-        json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8"
+    atomic_write_text(
+        theme.dir / THEME_JSON,
+        json.dumps(data, indent=2, ensure_ascii=False),
     )
 
 
@@ -414,8 +421,8 @@ def clone_theme(theme_id: str, name: str | None = None) -> Theme | None:
         data = {}
     data.update({"id": new_id, "name": new_name})
     try:
-        manifest.write_text(
-            json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8"
+        atomic_write_text(
+            manifest, json.dumps(data, indent=2, ensure_ascii=False)
         )
     except OSError:
         shutil.rmtree(folder, ignore_errors=True)
@@ -673,9 +680,7 @@ def reset_css_file(theme_id: str, filename: str) -> bool:
     if not path.is_file():
         return False
     try:
-        path.write_text(
-            CSS_STARTER.format(target=Path(filename).stem), encoding="utf-8"
-        )
+        atomic_write_text(path, CSS_STARTER.format(target=Path(filename).stem))
     except OSError:
         return False
     return True
@@ -691,7 +696,7 @@ def add_css_file(theme_id: str, target: str) -> Path | None:
     css_folder.mkdir(parents=True, exist_ok=True)
     dest = css_folder / f"{target}.css"
     if not dest.is_file():
-        dest.write_text(CSS_STARTER.format(target=target), encoding="utf-8")
+        atomic_write_text(dest, CSS_STARTER.format(target=target))
     declared = theme.assets.get("css", [])
     if not isinstance(declared, list):
         declared = []
