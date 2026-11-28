@@ -744,3 +744,23 @@ def test_read_skips_non_utf8_and_binary_manifests(tmp_path, monkeypatch, addon_m
     assert [t.id for t in library.list_themes()] == [good.id]
     # ensure_migrated (startup path) must not raise with broken packages present.
     library.ensure_migrated()
+
+
+def test_remove_and_migrate_tolerate_shutil_error(tmp_path, monkeypatch):
+    # Audit: shutil.move/rmtree raise shutil.Error (subclass of OSError).
+    import shutil
+
+    def _boom(*a, **k):
+        raise shutil.Error("odd perms")
+
+    monkeypatch.setattr(shutil, "rmtree", _boom)
+    d = tmp_path / "x"
+    d.mkdir()
+    assert library._remove_entry(d) is False
+    monkeypatch.setattr(shutil, "move", _boom)
+    addon_dir = tmp_path / "addon2"
+    addon_dir.mkdir()
+    (addon_dir / "library").mkdir()
+    monkeypatch.setattr(library, "ADDON_DIR", addon_dir)
+    monkeypatch.setattr(library, "LIBRARY_DIR", addon_dir / "user_files" / "library")
+    assert library._migrate_to_user_files() == []

@@ -64,7 +64,8 @@ def addon_version() -> str:
     """Installed add-on version from manifest.json ("?" when unreadable)."""
     try:
         data = json.loads((ADDON_DIR / "manifest.json").read_text())
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError):
+        # ValueError covers JSONDecodeError + UnicodeDecodeError (bad bytes).
         return "?"
     return str(data.get("version", "?"))
 

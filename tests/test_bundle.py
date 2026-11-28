@@ -708,3 +708,14 @@ def test_import_action_notifies_on_truncated_bundle(
     )
     assert actions.import_theme_file() is None
     assert any("Import failed" in str(m) for m in noticed)
+
+
+def test_addon_version_bad_manifest_returns_question_mark(tmp_path, monkeypatch):
+    # Audit: manifest.json with invalid bytes must not crash (was UnicodeDecodeError).
+    import theme_store.bundle as bmod
+
+    fake_addon = tmp_path / "addon"
+    fake_addon.mkdir()
+    (fake_addon / "manifest.json").write_bytes(b"\xff\xfe not utf-8")
+    monkeypatch.setattr(bmod, "ADDON_DIR", fake_addon)
+    assert bmod.addon_version() == "?"
