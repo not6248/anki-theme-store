@@ -647,3 +647,64 @@ def test_import_cumulative_size_guard_catches_lying_header(
         assert "too large" in str(exc).lower()
     else:
         raise AssertionError("lying header should still be rejected by cumulative guard")
+
+
+def test_import_truncated_bundle_raises_bundle_error(tmp_path, lib_dir):
+    # R1-P0-3: truncated zip must raise BundleError (was uncaught EOFError/BadZipFile).
+    theme = _make_theme(tmp_path)
+    pack = bundle.export_theme(theme.id, tmp_path / "p.atheme")
+    data = pack.read_bytes()
+    truncated = tmp_path / "cut.atheme"
+    truncated.write_bytes(data[: max(64, len(data) // 2)])
+    try:
+        bundle.import_bundle(truncated)
+    except bundle.BundleError as exc:
+        assert "bundle" in str(exc).lower()
+    else:
+        raise AssertionError("truncated bundle must raise BundleError")
+
+
+def test_import_payload_io_error_becomes_bundle_error(tmp_path, lib_dir, monkeypatch):
+    # R1-P0-3: zlib/EOFError during payload read must become BundleError.
+    import zlib
+
+    theme = _make_theme(tmp_path)
+    pack = bundle.export_theme(theme.id, tmp_path / "p.atheme")
+    import zipfile as zf_mod
+
+    orig_read = zf_mod.ZipFile.read
+
+    def _boom(self, name, *a, **k):
+        if name == "manifest.json":
+            return orig_read(self, name, *a, **k)
+        raise zlib.error("bad compressed data")
+
+    monkeypatch.setattr(zf_mod.ZipFile, "read", _boom)
+    try:
+        bundle.import_bundle(pack)
+    except bundle.BundleError as exc:
+        assert "bundle" in str(exc).lower()
+    else:
+        raise AssertionError("zlib.error must become BundleError")
+
+
+def test_import_action_notifies_on_truncated_bundle(
+    tmp_path, lib_dir, monkeypatch, addon_mgr
+):
+    # R1-P0-3 end-to-end: dialog shows "Import failed", no crash.
+    from theme_store import actions
+
+    theme = _make_theme(tmp_path)
+    pack = bundle.export_theme(theme.id, tmp_path / "p.atheme")
+    data = pack.read_bytes()
+    bad = tmp_path / "bad.atheme"
+    bad.write_bytes(data[: max(64, len(data) // 2)])
+    monkeypatch.setattr(
+        actions.QFileDialog, "getOpenFileName", lambda *a, **k: (str(bad), "")
+    )
+    noticed = []
+    monkeypatch.setattr(
+        actions, "showInfo", lambda msg, parent=None: noticed.append(msg)
+    )
+    assert actions.import_theme_file() is None
+    assert any("Import failed" in str(m) for m in noticed)

@@ -20,6 +20,7 @@ import json
 import shutil
 import tempfile
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -191,44 +192,48 @@ def import_bundle(zip_path: Path) -> ImportReport:
         zf = zipfile.ZipFile(zip_path)
     except (zipfile.BadZipFile, OSError) as exc:
         raise BundleError(f"Cannot open bundle: {exc}")
-    with zf:
-        infos = zf.infolist()
-        if len(infos) > MAX_FILES:
-            raise BundleError(f"Bundle has too many files ({len(infos)})")
-        if sum(i.file_size for i in infos) > MAX_TOTAL_BYTES:
-            raise BundleError("Bundle is too large")
-        manifest = _read_manifest(zf)
-        try:
-            bundle_version = int(manifest.get("format_version", 1))
-        except (TypeError, ValueError):
-            raise BundleError("Bundle has an invalid format_version")
-        if bundle_version > FORMAT_VERSION:
-            report.warnings.append(
-                f"Bundle is format v{bundle_version} (this add-on reads "
-                f"v{FORMAT_VERSION}); unknown fields will be kept but ignored"
-            )
-        entries = manifest.get("themes", [])
-        if not isinstance(entries, list):
-            raise BundleError("Bundle manifest 'themes' is not a list")
-        # Read with cumulative decompressed-size guard: header file_size can
-        # be forged, so sum(len(blob)) is checked too (zip-bomb defense).
-        # Symlink entries are never installed (S-02).
-        payloads: dict[str, bytes] = {}
-        symlink_names = {i.filename for i in infos if _is_symlink_info(i)}
-        total = 0
-        for info in infos:
-            if info.is_dir() or info.filename in symlink_names:
-                continue
+    try:
+        with zf:
+            infos = zf.infolist()
+            if len(infos) > MAX_FILES:
+                raise BundleError(f"Bundle has too many files ({len(infos)})")
+            if sum(i.file_size for i in infos) > MAX_TOTAL_BYTES:
+                raise BundleError("Bundle is too large")
+            manifest = _read_manifest(zf)
             try:
+                bundle_version = int(manifest.get("format_version", 1))
+            except (TypeError, ValueError):
+                raise BundleError("Bundle has an invalid format_version")
+            if bundle_version > FORMAT_VERSION:
+                report.warnings.append(
+                    f"Bundle is format v{bundle_version} (this add-on reads "
+                    f"v{FORMAT_VERSION}); unknown fields will be kept but ignored"
+                )
+            entries = manifest.get("themes", [])
+            if not isinstance(entries, list):
+                raise BundleError("Bundle manifest 'themes' is not a list")
+            # Read with cumulative decompressed-size guard: header file_size can
+            # be forged, so sum(len(blob)) is checked too (zip-bomb defense).
+            # Symlink entries are never installed (S-02).
+            # Single I/O boundary: any zip/decompression failure below becomes
+            # BundleError (R1-P0-3), never an uncaught BadZipFile/zlib/EOFError.
+            payloads: dict[str, bytes] = {}
+            symlink_names = {i.filename for i in infos if _is_symlink_info(i)}
+            total = 0
+            for info in infos:
+                if info.is_dir() or info.filename in symlink_names:
+                    continue
                 blob = zf.read(info.filename)
-            except (zipfile.BadZipFile, OSError) as exc:
-                raise BundleError(f"Cannot read bundle: {exc}")
-            total += len(blob)
-            if total > MAX_TOTAL_BYTES:
-                raise BundleError("Bundle is too large (decompressed)")
-            payloads[info.filename] = blob
-        for entry in entries:
-            _import_entry(entry, bundle_version, payloads, report, symlink_names)
+                total += len(blob)
+                if total > MAX_TOTAL_BYTES:
+                    raise BundleError("Bundle is too large (decompressed)")
+                payloads[info.filename] = blob
+            for entry in entries:
+                _import_entry(entry, bundle_version, payloads, report, symlink_names)
+    except BundleError:
+        raise
+    except (zipfile.BadZipFile, OSError, EOFError, zlib.error) as exc:
+        raise BundleError(f"Cannot read bundle: {exc}")
     return report
 
 
