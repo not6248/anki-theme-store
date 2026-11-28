@@ -2,6 +2,11 @@
 
 > โพยกันลืมเฉยๆ หมายเลขข้อคงเดิมไว้กันอ้างอิงพัง — ดูลำดับทำก่อนหลังที่ "ลำดับแนะนำ" ข้างล่าง
 
+## Known limitation — dialog_main.py 1551 บรรทัด (R1-P1-1, ตั้งใจไม่แยกเพิ่ม)
+- สถานะ: P1 คงค้าง (หักคะแนน Structure -0.5 ตามรูบริก) ไม่นับว่า converged ด้วยข้อนี้
+- เหตุผลที่ไม่แยกเพิ่ม: SettingsDialog คือหน้าต่าง Qt เดียวที่แชร์ state/timer/parent เดียวกันทั้ง 5 section + library (`_detail_id`, `pages/stack`, debounce timers, search filter) แยกคลาสข้ามไฟล์ต้องใช้ mixin หรือ state ข้ามไฟล์ ทำให้ reload order สำหรับ fake Qt เปราะกว่าเดิม (ซ่อมไปแล้วใน 4b) ส่วนที่แยกได้อย่างปลอดภัย (consts/qss/widgets) แยกไปแล้ว ที่เหลือคือ cohesive window logic เดียว
+- เงื่อนไขที่จะกลับมาแยก: หลังทดสอบ Anki จริงผ่าน (MANUAL_TEST ติ๊กโดยผู้ใช้) และมี test ครอบ layout เพิ่ม (ไม่ใช่แค่ fake) จนย้ายชิ้นส่วนโดยไม่เสี่ยง regression
+
 ## ลำดับแนะนำ (P0 = ทำก่อน)
 - P0 (บั๊ก/กันพัง, เร็ว): 6. Default กด Apply ได้ → 10. เตือนไฟล์ >15MB
 - P1 (workflow หลัก): 3. UX/UI ให้สร้าง theme แรกได้เอง → 1. Clone theme
