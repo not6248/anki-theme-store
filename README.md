@@ -10,9 +10,9 @@ Background theme manager for Anki — pick a background image from the menu, add
 
 ## Install
 
-Requires Anki 2.1.50 or newer. Download the latest source zip from
-[Releases](https://github.com/not6248/anki-theme-store/releases), extract it
-as `theme_store` into Anki's `addons21` folder, then restart Anki.
+Requires Anki 2.1.50 or newer. Download `theme_store.ankiaddon` from the
+latest [release](https://github.com/not6248/anki-theme-store/releases),
+double-click it to install into Anki, then restart Anki.
 
 ### Install (dev / sandbox)
 

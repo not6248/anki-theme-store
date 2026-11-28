@@ -10,9 +10,9 @@
 
 ## วิธีติดตั้ง
 
-ต้องใช้ Anki 2.1.50 ขึ้นไป โหลด zip ล่าสุดจาก
-[Releases](https://github.com/not6248/anki-theme-store/releases) แตกไฟล์เป็นโฟลเดอร์
-`theme_store` ไว้ในโฟลเดอร์ `addons21` ของ Anki แล้วรีสตาร์ท Anki
+ต้องใช้ Anki 2.1.50 ขึ้นไป โหลดไฟล์ `theme_store.ankiaddon` จาก
+[release ล่าสุด](https://github.com/not6248/anki-theme-store/releases)
+ดับเบิลคลิกเพื่อติดตั้งเข้า Anki แล้วรีสตาร์ท Anki
 
 ### วิธีติดตั้ง (dev / sandbox)
 
