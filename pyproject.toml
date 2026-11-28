@@ -15,10 +15,17 @@ omit = ["tests/*", "typings/*", "__pycache__/*"]
 fail_under = 88
 show_missing = true
 
+[tool.ruff]
+# Anki min_point_version 50 bundles Python 3.9 -> enforce py39 compat.
+# (mypy tool itself needs 3.10+, see [tool.mypy] comment.)
+target-version = "py39"
+
 [tool.ruff.lint]
 select = ["F", "E4", "E7", "E9"]
 exclude = ["__pycache__", ".mypy_cache", ".pytest_cache", "typings"]
 
 [tool.mypy]
+# Tool minimum is 3.10 (mypy 2.4 dropped 3.9); code itself stays 3.9-compatible
+# for Anki min_point_version 50 (future annotations, no 3.10-only runtime API).
 python_version = "3.10"
 ignore_missing_imports = true
