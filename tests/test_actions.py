@@ -889,3 +889,28 @@ def test_export_theme_to_directory_notifies_no_crash(
 
     assert actions.export_theme_file(theme.id) is None
     assert any("Export failed" in str(m) for m in noticed)
+
+
+def test_set_image_enabled_unknown_slot_no_redraw(addon_mgr, lib_dir, monkeypatch):
+    # F-04: unknown slot must be a no-op without redraw (was: redraw anyway).
+    theme = _make_theme(lib_dir)
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    actions.set_image_enabled(theme.id, "hologram", False)
+
+    assert redrawn == []
+    assert library.get_theme(theme.id).settings.get("hologram_enabled") is None
+
+
+def test_redraw_moveToState_failure_does_not_raise(addon_mgr, monkeypatch):
+    # F-05: moveToState failure must not propagate (was outside try).
+    class BadMw:
+        state = "deckBrowser"
+        toolbar = type("T", (), {"draw": lambda self: None})()
+
+        def moveToState(self, *a):
+            raise RuntimeError("gone")
+
+    monkeypatch.setattr(actions, "mw", BadMw())
+    actions.redraw()  # must not raise

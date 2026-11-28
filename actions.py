@@ -53,18 +53,21 @@ def redraw() -> None:
     """
     try:
         state = mw.state
-    except Exception:
+    except (AttributeError, RuntimeError):
         state = ""
     if state in ("overview", "review"):
         try:
             mw.reset()
-        except Exception:
+        except (AttributeError, RuntimeError):
             pass
         return
-    mw.moveToState("deckBrowser")
+    try:
+        mw.moveToState("deckBrowser")
+    except (AttributeError, RuntimeError):
+        pass
     try:
         mw.toolbar.draw()
-    except Exception:
+    except (AttributeError, RuntimeError):
         pass
 
 
@@ -310,7 +313,9 @@ def _clear_theme_image(theme_id: str, slot: str):
 
 def set_image_enabled(theme_id: str, slot: str, enabled: bool) -> None:
     """Turn a theme's image slot on/off (redraws so pages pick it up)."""
-    if library.get_theme(theme_id) is None:
+    from .library import SLOT_DIRS
+
+    if library.get_theme(theme_id) is None or slot not in SLOT_DIRS:
         return
     library.set_image_enabled(theme_id, slot, enabled)
     redraw()
