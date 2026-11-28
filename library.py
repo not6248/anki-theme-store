@@ -70,7 +70,8 @@ SLOT_DIRS = {
 IMAGE_SLOTS = tuple(slot for slot in SLOT_DIRS if slot != "css")
 CATEGORY_BG = SLOT_DIRS["background"]
 CATEGORY_CSS = SLOT_DIRS["css"]
-CATEGORY_GEAR = SLOT_DIRS["gear"]
+# Reserved for cover UI (NOTES.md #9): preview/ folder + cover slot exist,
+# UI not built yet per instruction (no new feature). Kept + tested.
 CATEGORY_COVER = SLOT_DIRS["cover"]
 CSS_TARGETS = (
     "webview",
@@ -116,7 +117,10 @@ class Theme:
 
     @property
     def cover_rel(self) -> str:
-        """Category-relative location, e.g. 'preview/cover.jpg' (for URLs)."""
+        """Category-relative location, e.g. 'preview/cover.jpg' (for URLs).
+
+        Reserved for cover UI (NOTES.md #9). No UI yet per instruction.
+        """
         return self.slot_rel("cover")
 
     def asset_path(self, slot: str) -> Path | None:
@@ -543,11 +547,6 @@ def clear_cover(theme_id: str) -> Theme | None:
 def clear_toolbar(theme_id: str) -> Theme | None:
     """Remove the top toolbar's own image (falls back to the theme background)."""
     return clear_slot(theme_id, "toolbar")
-
-
-def clear_toolbar_bottom(theme_id: str) -> Theme | None:
-    """Remove the bottom toolbar's own image (falls back to the background)."""
-    return clear_slot(theme_id, "toolbar_bottom")
 
 
 def clear_slot(theme_id: str, slot: str) -> Theme | None:

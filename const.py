@@ -41,15 +41,12 @@ BACKGROUND_AREAS = ("all", "main")
 AREA_MAIN = "main"
 AREA_TOOLBAR = "toolbar"
 AREA_TOOLBAR_BOTTOM = "toolbar_bottom"
-BACKGROUND_AREAS_ALL = (AREA_MAIN, AREA_TOOLBAR, AREA_TOOLBAR_BOTTOM)
 # Area -> asset slot that stores its own image ("" = no per-area image).
 AREA_SLOTS = {
     AREA_MAIN: "background",
     AREA_TOOLBAR: "toolbar",
     AREA_TOOLBAR_BOTTOM: "toolbar_bottom",
 }
-# Toolbar areas: only shown when the theme's "Show on" is "all".
-TOOLBAR_AREAS = (AREA_TOOLBAR, AREA_TOOLBAR_BOTTOM)
 # Per-area effect keys and their defaults (all inherit from "main").
 AREA_SETTING_DEFAULTS = {"opacity": 1.0, "blur": 0, "fit": "cover"}
 # Effect key -> legacy top-level settings key used by the main area.
