@@ -48,17 +48,19 @@ Settings at `Tools > Add-ons > Theme Store > Config`: `active_theme` (`""` = no 
 
 ### Release build (`.ankiaddon`)
 
+AnkiWeb and double-click install expect a **flat** zip: `__init__.py` at the
+root, no top-level folder ([docs](https://docs.ankiweb.net/addons/sharing)).
 From the repo root (the `theme_store` folder itself):
 
 ```bash
-rm -rf /tmp/ankiaddon && mkdir -p /tmp/ankiaddon/theme_store/user_files/library
-cp *.py manifest.json config.json config.md LICENSE README.md README.th.md /tmp/ankiaddon/theme_store/
-cp -r icons /tmp/ankiaddon/theme_store/
-cd /tmp/ankiaddon && zip -qr theme_store.ankiaddon theme_store && unzip -l theme_store.ankiaddon
+rm -rf /tmp/ankiaddon && mkdir -p /tmp/ankiaddon/user_files/library
+cp *.py manifest.json config.json config.md LICENSE README.md README.th.md /tmp/ankiaddon/
+cp -r icons /tmp/ankiaddon/
+cd /tmp/ankiaddon && zip -qr theme_store.ankiaddon * && unzip -l theme_store.ankiaddon
 ```
 
-Ship runtime files only: no `tests/`, `typings/`, notes, caches, or anything
-under `user_files/` (user data) and `themes/` (legacy).
+Ship runtime files only: no `tests/`, `typings/`, notes, caches, `__pycache__`,
+or anything under `user_files/` (user data) and `themes/` (legacy).
 
 ## License
 

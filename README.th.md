@@ -48,16 +48,19 @@ ln -s "$PWD/theme_store" ~/anki-sandbox/data/addons21/theme_store
 
 ### ทำไฟล์ release (`.ankiaddon`)
 
+AnkiWeb กับการดับเบิลคลิกติดตั้งต้องการ zip แบบ **flat**: `__init__.py`
+อยู่ root ไม่มีโฟลเดอร์ชั้นนอก ([docs](https://docs.ankiweb.net/addons/sharing))
 รันจาก root ของ repo (โฟลเดอร์ `theme_store` นั่นเอง):
 
 ```bash
-rm -rf /tmp/ankiaddon && mkdir -p /tmp/ankiaddon/theme_store/user_files/library
-cp *.py manifest.json config.json config.md LICENSE README.md README.th.md /tmp/ankiaddon/theme_store/
-cp -r icons /tmp/ankiaddon/theme_store/
-cd /tmp/ankiaddon && zip -qr theme_store.ankiaddon theme_store && unzip -l theme_store.ankiaddon
+rm -rf /tmp/ankiaddon && mkdir -p /tmp/ankiaddon/user_files/library
+cp *.py manifest.json config.json config.md LICENSE README.md README.th.md /tmp/ankiaddon/
+cp -r icons /tmp/ankiaddon/
+cd /tmp/ankiaddon && zip -qr theme_store.ankiaddon * && unzip -l theme_store.ankiaddon
 ```
 
-แพ็กเฉพาะไฟล์รันไทม์: ไม่เอา `tests/`, `typings/`, notes, caches และของใต้
+แพ็กเฉพาะไฟล์รันไทม์: ไม่เอา `tests/`, `typings/`, notes, caches, `__pycache__`
+และของใต้ `user_files/` (ข้อมูลผู้ใช้) กับ `themes/` (legacy)
 `user_files/` (ข้อมูลผู้ใช้) กับ `themes/` (legacy)
 
 ## License
