@@ -55,6 +55,23 @@ from .const import (
 )
 from .library import CSS_TARGETS, Theme
 
+# Explicit slot -> action mapping (F-06). No getattr(f"set_theme_{slot}"):
+# unsupported slots (e.g. "cover", library-only, no UI per instruction)
+# raise ValueError instead of AttributeError. Lambdas defer attribute lookup
+# so tests can monkeypatch actions.* as before.
+_SLOT_SET_ACTIONS = {
+    "background": lambda tid: actions.set_theme_background(tid),
+    "toolbar": lambda tid: actions.set_theme_toolbar(tid),
+    "toolbar_bottom": lambda tid: actions.set_theme_toolbar_bottom(tid),
+    "gear": lambda tid: actions.set_theme_gear(tid),
+}
+_SLOT_CLEAR_ACTIONS = {
+    "background": lambda tid: actions.clear_theme_background(tid),
+    "toolbar": lambda tid: actions.clear_theme_toolbar(tid),
+    "toolbar_bottom": lambda tid: actions.clear_theme_toolbar_bottom(tid),
+    "gear": lambda tid: actions.clear_theme_gear(tid),
+}
+
 TITLE = "Theme Store Settings"
 DEFAULT_LABEL = "Default (no background)"
 _AREA_LABELS = {"main": "Main area only", "all": "All areas"}
@@ -1862,7 +1879,10 @@ class SettingsDialog(QDialog):
                 return
 
     def _on_set_slot(self, slot: str, _checked: bool = False) -> None:
-        set_action = getattr(actions, f"set_theme_{slot}")
+        try:
+            set_action = _SLOT_SET_ACTIONS[slot]
+        except KeyError:
+            raise ValueError(f"Unsupported slot: {slot}")
         if self._run_modal(set_action, self._detail_id) is not None:
             if slot == "background":
                 # List thumbnails show the background: redraw the list too.
@@ -1870,7 +1890,10 @@ class SettingsDialog(QDialog):
             self.refresh_detail()
 
     def _on_clear_slot(self, slot: str, _checked: bool = False) -> None:
-        clear_action = getattr(actions, f"clear_theme_{slot}")
+        try:
+            clear_action = _SLOT_CLEAR_ACTIONS[slot]
+        except KeyError:
+            raise ValueError(f"Unsupported slot: {slot}")
         if self._run_modal(clear_action, self._detail_id) is not None:
             if slot == "background":
                 self.refresh_library()

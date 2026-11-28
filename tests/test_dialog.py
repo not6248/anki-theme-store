@@ -2461,3 +2461,26 @@ def test_save_css_write_failure_notifies(addon_mgr, fake_qt, lib_dir, monkeypatc
 
     assert redrawn == []
     assert any("save" in str(m).lower() for m in noticed)
+
+
+def test_on_set_clear_slot_rejects_unknown_slot(addon_mgr, fake_qt, lib_dir):
+    # F-06: unsupported slot must raise ValueError (was AttributeError via getattr).
+    # cover exists in library but has no actions/UI (per instruction: no new feature).
+    import theme_store.dialog as dialog_mod
+
+    dlg, theme = _open(addon_mgr, lib_dir)
+    try:
+        dlg._on_set_slot("cover")
+    except ValueError as exc:
+        assert "cover" in str(exc).lower()
+    else:
+        raise AssertionError("expected ValueError for unsupported slot 'cover'")
+    try:
+        dlg._on_clear_slot("cover")
+    except ValueError as exc:
+        assert "cover" in str(exc).lower()
+    else:
+        raise AssertionError("expected ValueError for unsupported slot 'cover'")
+    # supported slots still work (no raise)
+    assert "background" in dialog_mod._SLOT_SET_ACTIONS
+    assert "gear" in dialog_mod._SLOT_CLEAR_ACTIONS
