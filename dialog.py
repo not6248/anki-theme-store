@@ -1974,10 +1974,12 @@ class SettingsDialog(QDialog):
     def _save_css(self, target, text: str) -> None:
         path = library.add_css_file(self._detail_id, target)
         if path is None:
+            showInfo(f"Could not save {target}.css", parent=self)
             return
         try:
             path.write_text(text, encoding="utf-8")
-        except OSError:
+        except OSError as exc:
+            showInfo(f"Could not save {target}.css: {exc}", parent=self)
             return
         actions.redraw()
         self.refresh_css_list()

@@ -2434,3 +2434,28 @@ def test_about_inner_support_with_url_opens_browser(
     dialog_mod.QDesktopServices.openUrl.assert_called_once_with(
         dialog_mod.QUrl.return_value
     )
+
+
+def test_save_css_write_failure_notifies(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    # F-03: write failure must not be silent (was: return with no redraw/error).
+    import theme_store.dialog as dialog_mod
+    from theme_store import library
+
+    dlg, theme = _open(addon_mgr, lib_dir)
+
+    class BoomPath:
+        def write_text(self, *a, **k):
+            raise OSError("disk full")
+
+    monkeypatch.setattr(library, "add_css_file", lambda tid, target: BoomPath())
+    noticed = []
+    monkeypatch.setattr(
+        dialog_mod, "showInfo", lambda msg, parent=None: noticed.append(msg)
+    )
+    redrawn = []
+    monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
+
+    dlg._save_css("reviewer", "body{}")
+
+    assert redrawn == []
+    assert any("save" in str(m).lower() for m in noticed)
