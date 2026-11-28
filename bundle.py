@@ -102,8 +102,14 @@ def export_theme(theme_id: str, dest: Path) -> Path:
     files: dict[str, str] = {}
     with tempfile.TemporaryDirectory(prefix="stheme-export-") as tmp:
         staging = Path(tmp)
+        base = theme.dir.resolve()
         for path in sorted(theme.dir.rglob("*")):
-            if not path.is_file() or path.name == library.THEME_JSON:
+            if not path.is_file() or path.is_symlink() or path.name == library.THEME_JSON:
+                continue
+            try:
+                if not path.resolve().is_relative_to(base):
+                    continue  # symlink dir escape
+            except OSError:
                 continue
             rel = path.relative_to(theme.dir).as_posix()
             if any(part.startswith(".") for part in Path(rel).parts):
@@ -156,6 +162,11 @@ def _read_manifest(zf: zipfile.ZipFile) -> dict:
     return manifest
 
 
+def _is_symlink_info(info: zipfile.ZipInfo) -> bool:
+    """True when a zip entry is a symlink (not a regular file/dir)."""
+    return ((info.external_attr >> 16) & 0o170000) == 0o120000
+
+
 def import_bundle(zip_path: Path) -> ImportReport:
     """Install themes from a bundle.
 
@@ -186,14 +197,34 @@ def import_bundle(zip_path: Path) -> ImportReport:
         entries = manifest.get("themes", [])
         if not isinstance(entries, list):
             raise BundleError("Bundle manifest 'themes' is not a list")
-        payloads = {i.filename: zf.read(i.filename) for i in infos if not i.is_dir()}
+        # Read with cumulative decompressed-size guard: header file_size can
+        # be forged, so sum(len(blob)) is checked too (zip-bomb defense).
+        # Symlink entries are never installed (S-02).
+        payloads: dict[str, bytes] = {}
+        symlink_names = {i.filename for i in infos if _is_symlink_info(i)}
+        total = 0
+        for info in infos:
+            if info.is_dir() or info.filename in symlink_names:
+                continue
+            try:
+                blob = zf.read(info.filename)
+            except (zipfile.BadZipFile, OSError) as exc:
+                raise BundleError(f"Cannot read bundle: {exc}")
+            total += len(blob)
+            if total > MAX_TOTAL_BYTES:
+                raise BundleError("Bundle is too large (decompressed)")
+            payloads[info.filename] = blob
         for entry in entries:
-            _import_entry(entry, bundle_version, payloads, report)
+            _import_entry(entry, bundle_version, payloads, report, symlink_names)
     return report
 
 
 def _import_entry(
-    entry: Any, bundle_version: int, payloads: dict[str, bytes], report: ImportReport
+    entry: Any,
+    bundle_version: int,
+    payloads: dict[str, bytes],
+    report: ImportReport,
+    symlink_names: set[str] | None = None,
 ) -> None:
     if not isinstance(entry, dict):
         report.skipped.append(("(invalid entry)", "not an object"))
@@ -212,7 +243,7 @@ def _import_entry(
         report.skipped.append((label, "no files listed"))
         return
 
-    staged = _collect_staged_files(label, files, payloads, report)
+    staged = _collect_staged_files(label, files, payloads, report, symlink_names)
     if staged is None:
         return
     if not _require_declared_files(label, assets, staged, report):
@@ -224,13 +255,21 @@ def _import_entry(
 
 
 def _collect_staged_files(
-    label: str, files: dict, payloads: dict[str, bytes], report: ImportReport
+    label: str,
+    files: dict,
+    payloads: dict[str, bytes],
+    report: ImportReport,
+    symlink_names: set[str] | None = None,
 ) -> dict[str, bytes] | None:
     """Collect + verify payload bytes first; touch nothing on disk until valid."""
     staged: dict[str, bytes] = {}
+    symlinks = symlink_names or set()
     for rel, expected_sha in files.items():
         if not _safe_rel(rel):
             report.skipped.append((label, f"unsafe path rejected: {rel}"))
+            return None
+        if rel in symlinks:
+            report.skipped.append((label, f"symlink rejected: {rel}"))
             return None
         blob = payloads.get(rel)
         if blob is None:

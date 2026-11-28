@@ -557,3 +557,93 @@ def test_import_rejects_missing_toolbar_slot_file(tmp_path, lib_dir):
     )
     report = bundle.import_bundle(bad)
     assert report.imported == [] and len(report.skipped) == 1
+
+
+def test_export_skips_symlink_outside(tmp_path, lib_dir):
+    # S-02: export must not follow symlinks outside the theme.
+    import zipfile
+
+    theme = _make_theme(tmp_path, content=b"inner")
+    outside = tmp_path / "secret.bin"
+    outside.write_bytes(b"TOP-SECRET-OUTSIDE")
+    link = theme.dir / "bg" / "link.png"
+    try:
+        link.symlink_to(outside)
+    except OSError:
+        pytest.skip("symlinks not supported")
+    pack = bundle.export_theme(theme.id, tmp_path / "s.atheme")
+    with zipfile.ZipFile(pack) as zf:
+        assert "bg/link.png" not in zf.namelist()
+        for name in zf.namelist():
+            if name == "manifest.json":
+                continue
+            assert zf.read(name) != b"TOP-SECRET-OUTSIDE"
+
+
+def test_import_rejects_symlink_entry(tmp_path, lib_dir):
+    # S-02: symlink zip entries are never installed.
+    import zipfile
+
+    payload = b"link-target"
+    manifest = {
+        "format": bundle.FORMAT,
+        "format_version": 1,
+        "themes": [
+            {
+                "id": "evil",
+                "name": "evil",
+                "assets": {"background": "evil.png"},
+                "settings": {},
+                "files": {"bg/evil.png": bundle._sha256_bytes(payload)},
+            }
+        ],
+    }
+    evil = tmp_path / "evil.atheme"
+    with zipfile.ZipFile(evil, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("manifest.json", __import__("json").dumps(manifest))
+        info = zipfile.ZipInfo("bg/evil.png")
+        info.create_system = 3
+        info.external_attr = (0o120777 << 16)
+        zf.writestr(info, payload)
+    report = bundle.import_bundle(evil)
+    assert report.imported == []
+    assert any("symlink" in reason for _, reason in report.skipped)
+    assert list(lib_dir.iterdir()) == []
+
+
+def test_import_cumulative_size_guard_catches_lying_header(
+    tmp_path, lib_dir, monkeypatch
+):
+    # S-02: header file_size forged small must still fail on decompressed size.
+    import zipfile as zf_mod
+
+    theme = _make_theme(tmp_path, content=b"x" * 100)
+    pack = bundle.export_theme(theme.id, tmp_path / "p.atheme")
+    monkeypatch.setattr(bundle, "MAX_TOTAL_BYTES", 50)
+
+    orig_zip = zf_mod.ZipFile
+
+    class FakeInfo:
+        def __init__(self, name):
+            self.filename = name
+            self.file_size = 1  # lie: tiny header
+            self.external_attr = 0
+
+        def is_dir(self):
+            return False
+
+    class LyingZip(orig_zip):
+        def infolist(self):
+            # Return fakes for the header check only; read() still uses the
+            # real NameToInfo internally, so payload bytes stay real.
+            return [FakeInfo(n) for n in super().namelist() if not n.endswith("/")]
+
+    monkeypatch.setattr(zf_mod, "ZipFile", LyingZip)
+    # Also patch bundle.zipfile.ZipFile reference (same module object)
+    monkeypatch.setattr(bundle.zipfile, "ZipFile", LyingZip)
+    try:
+        bundle.import_bundle(pack)
+    except bundle.BundleError as exc:
+        assert "too large" in str(exc).lower()
+    else:
+        raise AssertionError("lying header should still be rejected by cumulative guard")
