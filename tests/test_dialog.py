@@ -2502,3 +2502,18 @@ def test_on_set_clear_slot_rejects_unknown_slot(addon_mgr, fake_qt, lib_dir):
     # supported slots still work (no raise)
     assert "background" in dialog_mod._SLOT_SET_ACTIONS
     assert "gear" in dialog_mod._SLOT_CLEAR_ACTIONS
+
+
+def test_refresh_detail_with_huge_settings_does_not_raise(
+    addon_mgr, fake_qt, lib_dir
+):
+    # R1-P0-1 dialog side: crafted settings must clamp, not crash detail page.
+    from theme_store import library
+
+    dlg, theme = _open(addon_mgr, lib_dir)
+    theme.settings["opacity"] = 10**1000
+    theme.settings["blur"] = 10**1000
+    library.save_theme(theme)
+    dlg.refresh_detail()  # must not raise OverflowError
+    assert dlg.opacity_slider.value() == 100
+    assert dlg.blur_slider.value() == 20

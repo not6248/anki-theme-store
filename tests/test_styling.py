@@ -368,3 +368,15 @@ def test_disabled_gear_skips_css(monkeypatch, lib_dir, tmp_path):
 
     library.set_image_enabled(theme.id, "gear", False)
     assert styling.build_gear_css() == ""
+
+
+def test_build_css_with_huge_settings_does_not_raise(monkeypatch, lib_dir, tmp_path):
+    # R1-P0-1 integration: crafted theme.json values must clamp, not crash inject.
+    theme = _theme(lib_dir, tmp_path)
+    theme.settings["opacity"] = 10**1000
+    theme.settings["blur"] = 10**1000
+    library.save_theme(theme)
+    monkeypatch.setattr(library, "get_active", lambda: theme)
+    css = styling.build_css()
+    assert "opacity: 1.0" in css
+    assert "blur(20px)" in css

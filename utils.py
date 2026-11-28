@@ -10,22 +10,38 @@ def clamp_opacity(value, default=1.0) -> float:
     """Coerce to float and clamp into 0.0–1.0. Falls back to `default`."""
     try:
         number = float(value)
+    except OverflowError:
+        # Huge ints overflow float(): clamp by sign instead of defaulting.
+        try:
+            return 1.0 if value > 0 else 0.0
+        except TypeError:
+            number = 1.0
+            return max(0.0, min(1.0, number))
     except (TypeError, ValueError):
         try:
             number = float(default)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             number = 1.0
     return max(0.0, min(1.0, number))
 
 
 def clamp_blur_px(value, default=0, lo=0, hi=20) -> int:
-    """Coerce to int px and clamp into [lo, hi]. Falls back to `default`."""
+    """Coerce to int px and clamp into [lo, hi]. Falls back to `default`.
+
+    Huge ints overflow float(): clamp by sign instead of defaulting.
+    """
     try:
         number = int(float(value))
+    except OverflowError:
+        try:
+            return hi if value > 0 else lo
+        except TypeError:
+            number = 0
+            return max(lo, min(hi, number))
     except (TypeError, ValueError):
         try:
             number = int(float(default))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             number = 0
     return max(lo, min(hi, number))
 

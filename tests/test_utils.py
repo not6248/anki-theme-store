@@ -146,3 +146,19 @@ def test_is_safe_filename_and_rel():
     assert not utils.is_safe_rel("../evil.png")
     assert not utils.is_safe_rel("/abs.png")
     assert not utils.is_safe_rel("")
+
+
+def test_clamp_rejects_huge_and_nonfinite_without_throw():
+    # R1-P0-1: 10**1000 / inf must clamp by sign, never raise OverflowError.
+    assert clamp_opacity(10**1000) == 1.0
+    assert clamp_opacity(-10**1000) == 0.0
+    assert clamp_opacity(float("inf")) == 1.0
+    assert clamp_opacity(float("-inf")) == 0.0
+    assert clamp_opacity(float("nan")) == 1.0  # nan -> default path
+    assert clamp_blur_px(10**1000) == 20
+    assert clamp_blur_px(-10**1000) == 0
+    assert clamp_blur_px(float("inf")) == 20
+    assert clamp_blur_px(float("-inf")) == 0
+    assert clamp_blur_px(float("nan")) == 0
+    assert clamp_opacity("bad") == 1.0
+    assert clamp_blur_px("bad") == 0
