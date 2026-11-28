@@ -4,9 +4,17 @@
 
 ระบบธีมพื้นหลังสำหรับ Anki — เลือกรูปพื้นหลังจากเมนู เพิ่มรูปใหม่เองได้ เปลี่ยนใจก็ Restore กลับค่าเริ่มต้นในคลิกเดียว
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/A8T22BBACQ)
+
 > เก็บรูปไว้ใน `user_files/library/<theme-id>/bg/` ไฟล์ละ 1 ธีม ไม่แก้ card template ลบ addon แล้วกลับปกติทันที
 
-## วิธีติดตั้ง (dev / sandbox)
+## วิธีติดตั้ง
+
+ต้องใช้ Anki 2.1.50 ขึ้นไป โหลด zip ล่าสุดจาก
+[Releases](https://github.com/not6248/anki-theme-store/releases) แตกไฟล์เป็นโฟลเดอร์
+`theme_store` ไว้ในโฟลเดอร์ `addons21` ของ Anki แล้วรีสตาร์ท Anki
+
+### วิธีติดตั้ง (dev / sandbox)
 
 ```bash
 git clone https://github.com/not6248/anki-theme-store.git theme_store
@@ -33,6 +41,10 @@ ln -s "$PWD/theme_store" ~/anki-sandbox/data/addons21/theme_store
   "opacity": 1.0
 }
 ```
+
+## การพัฒนา
+
+`python3 -m pytest` รันเทสทั้งหมด (ไม่ต้องมี Anki — `aqt` ถูก stub ไว้แล้ว)
 
 ## License
 

@@ -4,9 +4,17 @@
 
 Background theme manager for Anki — pick a background image from the menu, add your own, and restore the default in one click.
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/A8T22BBACQ)
+
 > Images live in `user_files/library/<theme-id>/bg/`, one theme per folder. Never edits your card templates. Remove the add-on and everything is back to normal.
 
-## Install (dev / sandbox)
+## Install
+
+Requires Anki 2.1.50 or newer. Download the latest source zip from
+[Releases](https://github.com/not6248/anki-theme-store/releases), extract it
+as `theme_store` into Anki's `addons21` folder, then restart Anki.
+
+### Install (dev / sandbox)
 
 ```bash
 git clone https://github.com/not6248/anki-theme-store.git theme_store
@@ -33,6 +41,10 @@ Settings at `Tools > Add-ons > Theme Store > Config`: `active_theme` (`""` = no 
   "opacity": 1.0
 }
 ```
+
+## Development
+
+`python3 -m pytest` runs the test suite (no Anki needed — `aqt` is stubbed).
 
 ## License
 
