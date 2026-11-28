@@ -1312,7 +1312,7 @@ def test_apply_button_on_list_applies_selected(
 
 
 def test_apply_on_default_row_restores(addon_mgr, fake_qt, lib_dir, monkeypatch, silence_info):
-    """NOTES #6: Apply on Default row = Restore Default."""
+    """NOTES: Apply on Default row = Restore Default."""
     from theme_store import library
 
     monkeypatch.setattr(actions, "redraw", lambda: None)
@@ -1835,7 +1835,7 @@ def test_css_delete_button_cancelled_keeps_file(addon_mgr, fake_qt, lib_dir, mon
     assert (theme.dir / "css" / "reviewer.css").exists()
 
 
-# -- gear icon (NOTES #2) + library thumbnails (NOTES #9 shortcut) --------
+# -- gear icon (NOTES) + library thumbnails (NOTES shortcut) --------
 
 
 def test_library_list_shows_thumbnails(addon_mgr, fake_qt, lib_dir):

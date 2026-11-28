@@ -127,7 +127,7 @@ def test_set_theme_background_cancel_or_unknown(
 def test_set_theme_background_warns_on_large_file(
     addon_mgr, lib_dir, monkeypatch, tmp_path
 ):
-    """NOTES #10: >15MB warns (kept as-is) but still sets."""
+    """NOTES: >15MB warns (kept as-is) but still sets."""
     theme = _make_theme(lib_dir, "a.png", name="A")
     big = tmp_path / "big.jpg"
     big.write_bytes(b"x" * 20)

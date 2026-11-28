@@ -23,7 +23,7 @@ IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg")
 # Longest stored theme name (display/confirmations are shortened further).
 MAX_NAME_LEN = 60
 
-# Warn-only threshold for Set Background (NOTES #10): keep original,
+# Warn-only threshold for Set Background (NOTES): keep original,
 # no resize/webp — just notify when a single image is this big.
 LARGE_IMAGE_WARN_BYTES = 15 * 1024 * 1024
 
@@ -59,7 +59,7 @@ BLUR_MAX_PX = 20
 # Regex handed to setWebExports so Anki serves installed theme files.
 WEB_EXPORTS_PATTERN = r"user_files/library/.*"
 
-# About dialog (NOTES #5): links shown there.
+# About dialog (NOTES): links shown there.
 REPO_URL = "https://github.com/not6248/anki-theme-store"
 SUPPORT_URL = "https://ko-fi.com/A8T22BBACQ"
 

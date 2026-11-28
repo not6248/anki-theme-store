@@ -438,7 +438,7 @@ class SettingsDialog(QDialog):
         self.btn_duplicate.setEnabled(has_theme)
         if self.theme_list.currentRow() == 0:
             # Default row: the primary button becomes Restore Default and is
-            # only active while a theme is applied (NOTES #6 — one button).
+            # only active while a theme is applied (NOTES — one button).
             self.btn_apply_list.setText("Restore Default")
             self.btn_apply_list.setEnabled(bool(library.get_active_id()))
         else:
@@ -754,7 +754,7 @@ class SettingsDialog(QDialog):
         return enable, preview, set_button, clear_button
 
     def _build_toolbar_section(self, layout, area: str, title: str, set_text: str):
-        """One per-toolbar image section, fully wired (NOTES #14)."""
+        """One per-toolbar image section, fully wired (NOTES)."""
         return self._build_image_section(
             layout,
             title,
@@ -1034,7 +1034,7 @@ class SettingsDialog(QDialog):
         self._apply_search_filter()
 
     def _update_library_icons(self, active: str = "") -> None:
-        """NOTES #9 shortcut: uniform status icons (dot lane + thumbnail).
+        """NOTES shortcut: uniform status icons (dot lane + thumbnail).
 
         Every row — including Default and imageless themes — gets the same
         {STATUS_ICON_W}x{THUMB_SIZE} icon, so all names align on the left.
@@ -1125,7 +1125,7 @@ class SettingsDialog(QDialog):
 
     def _refresh_detail_sections(self, theme) -> None:
         """Toolbar/gear sections + previews + CSS + nav dots."""
-        # Toolbar sections are always settable (NOTES #14): "Show on" only
+        # Toolbar sections are always settable (NOTES): "Show on" only
         # controls whether the MAIN background spills into the toolbars.
         # An area's own image works even with "Show on = main".
         for area, enable, set_btn, clear_btn in (
@@ -1328,7 +1328,7 @@ class SettingsDialog(QDialog):
         if theme is None:
             _preview_text(self.preview, DEFAULT_LABEL)
             return
-        # NOTES #9: cover wins when present, background is the fallback.
+        # NOTES: cover wins when present, background is the fallback.
         _render_slot_preview(
             self.preview,
             theme.display_image_path,
@@ -1466,7 +1466,7 @@ class SettingsDialog(QDialog):
             self._open_detail(theme.id)
 
     def _on_apply_selected(self) -> None:
-        # NOTES #6: row 0 is Default — Apply here = Restore Default.
+        # NOTES: row 0 is Default — Apply here = Restore Default.
         if self.theme_list.currentRow() == 0:
             self._run_modal(actions.restore_default)
             self.refresh_library()

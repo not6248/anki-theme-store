@@ -70,7 +70,7 @@ SLOT_DIRS = {
     "cover": "preview",
 }
 IMAGE_SLOTS = tuple(slot for slot in SLOT_DIRS if slot != "css")
-# Reserved for cover UI (NOTES.md #9): preview/ folder + cover slot exist,
+# Reserved for cover UI (NOTES.md): preview/ folder + cover slot exist,
 # UI not built yet per instruction (no new feature). Kept + tested.
 CATEGORY_COVER = SLOT_DIRS["cover"]
 CSS_TARGETS = (
@@ -119,7 +119,7 @@ class Theme:
     def cover_rel(self) -> str:
         """Category-relative location, e.g. 'preview/cover.jpg' (for URLs).
 
-        Reserved for cover UI (NOTES.md #9). No UI yet per instruction.
+        Reserved for cover UI (NOTES.md). No UI yet per instruction.
         """
         return self.slot_rel("cover")
 
@@ -180,7 +180,7 @@ class Theme:
         areas = str(self.settings.get("background_areas", "main"))
         return areas if areas in BACKGROUND_AREAS else "main"
 
-    # -- per-area settings (NOTES #14) ---------------------------------
+    # -- per-area settings (NOTES) ---------------------------------
     # Each area inherits any effect it does not set itself from "main",
     # which in turn falls back to the legacy top-level keys.
 

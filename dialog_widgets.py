@@ -194,7 +194,7 @@ class TextInputDialog(QDialog):
 
 
 class AboutDialog(QDialog):
-    """Small About box: version + support + credits (NOTES #5).
+    """Small About box: version + support + credits (NOTES).
 
     Reached from the About / Support buttons in either page footer —
     one quiet line of text until opened.

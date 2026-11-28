@@ -1,4 +1,4 @@
-# Step 0 — reserved cover API (NOTES.md #9).
+# Step 0 — reserved cover API (NOTES.md).
 # cover UI ยังไม่มี (ตามคำสั่ง: ห้ามเพิ่มฟีเจอร์) แต่ library รองรับแล้ว
 # เทสต์นี้ล็อกพฤติกรรมเดิมไว้กันลบผิดตอน X-01.
 

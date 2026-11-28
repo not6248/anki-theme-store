@@ -1,7 +1,7 @@
 # CSS generation + injection. All background styling lives here —
 # pages, night mode tweaks, reviewer vs. browser differences go here later.
 #
-# Areas (NOTES #14): every page belongs to one area ("main", "toolbar",
+# Areas (NOTES): every page belongs to one area ("main", "toolbar",
 # "toolbar_bottom"). An area can carry its own image and its own effects;
 # anything unset inherits from "main" (library.Theme.area_* does that).
 
