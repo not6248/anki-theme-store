@@ -6,7 +6,7 @@
 
 Background theme manager for Anki — pick a background image from the menu, add your own, and restore the default in one click.
 
-> Images live in `user_files/library/<theme-id>/bg/`, one theme per folder. Never touches your cards' CSS. Remove the add-on and everything is back to normal.
+> Images live in `user_files/library/<theme-id>/bg/`, one theme per folder. Never edits your card templates (optional per-page CSS is injected into webviews only, e.g. reviewer). Remove the add-on and everything is back to normal.
 
 ## Install (dev / sandbox)
 
