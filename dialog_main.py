@@ -222,12 +222,12 @@ class SettingsDialog(QDialog):
         )
         try:
             self.theme_list.setIconSize(QSize(STATUS_ICON_W, THUMB_SIZE))
-        except Exception:
+        except (AttributeError, RuntimeError, TypeError):
             pass
         # Fixed row/card size: don't let portrait/landscape images stretch items.
         try:
             self.theme_list.setUniformItemSizes(True)
-        except Exception:
+        except (AttributeError, RuntimeError, TypeError):
             pass
         try:
             self.theme_list.setViewMode(QListWidget.ViewMode.IconMode)
@@ -237,7 +237,7 @@ class SettingsDialog(QDialog):
             self.theme_list.setWordWrap(False)
             self.theme_list.setSpacing(GAP)
             self.theme_list.setGridSize(QSize(CARD_W + GAP, CARD_H + GAP))
-        except Exception:
+        except (AttributeError, RuntimeError, TypeError):
             pass
         list_col.addWidget(self.theme_list, 1)
         self.empty_hint = QLabel(
@@ -396,7 +396,7 @@ class SettingsDialog(QDialog):
                 hide = bool(query) and query not in label.casefold()
                 try:
                     self.theme_list.setRowHidden(row, hide)
-                except Exception:
+                except (AttributeError, RuntimeError, TypeError):
                     continue
             current = self.theme_list.currentRow()
             count = self.theme_list.count()
@@ -405,7 +405,7 @@ class SettingsDialog(QDialog):
             else:
                 try:
                     current_hidden = self.theme_list.isRowHidden(current)
-                except Exception:
+                except (AttributeError, RuntimeError, TypeError):
                     current_hidden = False
             if current_hidden:
                 first = next(
@@ -529,11 +529,11 @@ class SettingsDialog(QDialog):
         btn = QPushButton(label)
         try:
             btn.setFixedHeight(NAV_ROW_H)
-        except Exception:
+        except (AttributeError, RuntimeError, TypeError):
             try:
                 btn.setMinimumHeight(NAV_ROW_H)
                 btn.setMaximumHeight(NAV_ROW_H)
-            except Exception:
+            except (AttributeError, RuntimeError, TypeError):
                 pass
         btn.setCursor(Qt.CursorShape.PointingHandCursor)
         # Nav buttons only switch sections: they must never become the
@@ -543,7 +543,7 @@ class SettingsDialog(QDialog):
         try:
             btn.setAutoDefault(False)
             btn.setDefault(False)
-        except Exception:
+        except (AttributeError, RuntimeError, TypeError):
             pass
         dot = QLabel("\u25cf")
         _set_style(
@@ -558,7 +558,7 @@ class SettingsDialog(QDialog):
             inner.addStretch(1)
             inner.addWidget(dot)
             btn.setLayout(inner)
-        except Exception:
+        except (AttributeError, RuntimeError, TypeError):
             pass
         btn.clicked.connect(partial(self._select_detail_section, index))
         return btn, dot
@@ -788,7 +788,7 @@ class SettingsDialog(QDialog):
         spin.setSuffix(suffix)
         try:
             spin.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
-        except Exception:
+        except (AttributeError, RuntimeError, TypeError):
             pass
         row.addWidget(spin)
         return slider, spin
@@ -827,7 +827,7 @@ class SettingsDialog(QDialog):
         divider = QWidget()
         try:
             divider.setFixedHeight(1)
-        except Exception:
+        except (AttributeError, RuntimeError, TypeError):
             pass
         _set_style(divider, _divider_style())
         self._bg_divider = divider
@@ -1042,11 +1042,11 @@ class SettingsDialog(QDialog):
         if not active:
             try:
                 active = library.get_active_id()
-            except Exception:
+            except (AttributeError, RuntimeError, OSError):
                 active = ""
         try:
             brush = self.theme_list.palette().highlight()
-        except Exception:
+        except (AttributeError, RuntimeError, TypeError):
             brush = None
         rows: list[tuple[int, QPixmap | None, bool]] = [(0, None, not active)]
         for row, theme in enumerate(self._themes, start=1):
@@ -1055,7 +1055,7 @@ class SettingsDialog(QDialog):
             if img is not None:
                 try:
                     pixmap = QPixmap(str(img))
-                except Exception:
+                except (AttributeError, RuntimeError, TypeError):
                     pixmap = None
                 if pixmap is not None and not pixmap.isNull():
                     base = pixmap
@@ -1065,7 +1065,7 @@ class SettingsDialog(QDialog):
                 item = self.theme_list.item(row)
                 if item is not None:
                     item.setIcon(QIcon(_status_thumb(base, is_active, brush)))
-            except Exception:
+            except (AttributeError, RuntimeError, TypeError):
                 continue
 
     @staticmethod

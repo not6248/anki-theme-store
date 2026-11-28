@@ -55,7 +55,7 @@ def _anki_color_var(token_name: str, fallback: str) -> str:
         from aqt.theme import theme_manager
 
         return theme_manager.var(getattr(anki_colors, token_name))
-    except Exception:
+    except (ImportError, AttributeError, RuntimeError):
         return fallback
 
 
@@ -82,7 +82,7 @@ def _dot_on_color(selected: bool) -> str:
         from aqt.theme import theme_manager
         if theme_manager.night_mode:
             return "#ffffff"
-    except Exception:
+    except (ImportError, AttributeError, RuntimeError):
         pass
     return "palette(highlight)"
 
@@ -111,7 +111,7 @@ def _apply_card_shadow(widget) -> None:
         effect.setOffset(0, 1)
         effect.setColor(QColor(20, 20, 20, 30))
         widget.setGraphicsEffect(effect)
-    except Exception:
+    except (ImportError, AttributeError, RuntimeError, TypeError):
         pass
 
 
@@ -217,21 +217,22 @@ def _dialog_style() -> str:
 
 
 def _set_style(widget, qss: str) -> None:
+    # Fakes lack setStyleSheet (AttributeError); deleted Qt objects raise RuntimeError.
     try:
         widget.setStyleSheet(qss)
-    except Exception:
+    except (AttributeError, RuntimeError, TypeError):
         pass
 
 
 def _set_object_name(widget, name: str) -> None:
     try:
         widget.setObjectName(name)
-    except Exception:
+    except (AttributeError, RuntimeError, TypeError):
         pass
 
 
 def _set_fixed_size(widget, w: int, h: int) -> None:
     try:
         widget.setFixedSize(w, h)
-    except Exception:
+    except (AttributeError, RuntimeError, TypeError):
         pass

@@ -45,7 +45,7 @@ def _css_basenames(web_content) -> list[str]:
     try:
         items = getattr(web_content, "css", None) or []
         return [str(path).split("/")[-1] for path in items]
-    except Exception:
+    except (AttributeError, TypeError):
         return []
 
 

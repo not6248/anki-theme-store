@@ -213,7 +213,7 @@ class AboutDialog(QDialog):
                         Qt.TransformationMode.SmoothTransformation,
                     )
                 )
-        except Exception:
+        except (AttributeError, RuntimeError, TypeError):
             pass
         self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.icon_label)
@@ -354,7 +354,7 @@ def _rounded_pixmap(pixmap: QPixmap, radius: int = 8) -> QPixmap:
         finally:
             painter.end()
         return out
-    except Exception:
+    except (ImportError, AttributeError, RuntimeError, TypeError):
         return pixmap
 
 
@@ -420,7 +420,7 @@ def _square_thumb(pixmap: QPixmap, size: int) -> QPixmap:
         w = filled.width()
         h = filled.height()
         return filled.copy(max(0, (w - size) // 2), max(0, (h - size) // 2), size, size)
-    except Exception:
+    except (AttributeError, RuntimeError, TypeError):
         return pixmap.scaled(
             size,
             size,
@@ -501,7 +501,7 @@ def _status_thumb(base: QPixmap | None, active: bool, brush) -> QPixmap:
         finally:
             painter.end()
         return canvas
-    except Exception:
+    except (AttributeError, RuntimeError, TypeError):
         # Fall back: thumbnail alone (or nothing) without the lane.
         if base is not None:
             return _square_thumb(base, THUMB_SIZE)
