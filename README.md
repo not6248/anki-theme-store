@@ -2,7 +2,7 @@
 
 > **English** | [ภาษาไทย](README.th.md)
 
-Background theme manager for Anki — pick a background image from the menu, add your own, and restore the default in one click.
+Theme manager for Anki — install, customize, and share full themes: backgrounds, toolbars, icons, and custom CSS.
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/A8T22BBACQ)
 

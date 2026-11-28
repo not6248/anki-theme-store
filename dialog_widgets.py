@@ -225,7 +225,7 @@ class AboutDialog(QDialog):
         self.version_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.version_label)
 
-        self.desc = QLabel("Background theme manager for Anki.")
+        self.desc = QLabel("Install, customize, and share full Anki themes.")
         self.desc.setWordWrap(True)
         self.desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.desc)
