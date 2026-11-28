@@ -254,6 +254,14 @@ class SettingsDialog(QDialog):
             Qt.ShortcutContext.WidgetWithChildrenShortcut
         )
         self._shortcut_rename.activated.connect(self._on_rename)
+        # Delete removes the selected theme (same window as the Delete button).
+        self._shortcut_delete = QShortcut(
+            QKeySequence("Delete"), self.theme_list
+        )
+        self._shortcut_delete.setContext(
+            Qt.ShortcutContext.WidgetWithChildrenShortcut
+        )
+        self._shortcut_delete.activated.connect(self._on_delete)
 
     def _build_library_preview(self, side) -> None:
         """Right sidebar top: large preview + selected theme name."""
@@ -301,7 +309,6 @@ class SettingsDialog(QDialog):
         side.addWidget(self.btn_customize)
         self._button_row(side, self.btn_rename, self.btn_duplicate)
         side.addWidget(self.btn_folder)
-        side.addStretch(1)
         side.addWidget(self.btn_delete)
 
     def _build_library_side(self, content) -> QVBoxLayout:
@@ -481,6 +488,15 @@ class SettingsDialog(QDialog):
         )
 
     def _on_library_activated(self, _item=None) -> None:
+        # Double-click opens with the left button only; other buttons merely
+        # select (QApplication is absent in unit tests: then allow as before).
+        try:
+            from aqt.qt import QApplication
+
+            if not (QApplication.mouseButtons() & Qt.MouseButton.LeftButton):
+                return
+        except (ImportError, AttributeError, RuntimeError, TypeError):
+            pass
         theme_id = self._selected_id()
         if theme_id:
             self._open_detail(theme_id)

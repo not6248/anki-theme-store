@@ -2319,6 +2319,56 @@ def test_f2_opens_rename_for_selected_theme(addon_mgr, fake_qt, lib_dir, monkeyp
     assert len(opened) == 1
 
 
+def test_library_double_click_left_button_only(
+    addon_mgr, fake_qt, lib_dir, monkeypatch
+):
+    """Double-click opens the theme with the left button only."""
+    import sys
+
+    from theme_store import dialog_consts as consts_mod
+
+    class FakeButtons:
+        LeftButton = 1
+        RightButton = 2
+
+    held = {"buttons": 2}
+
+    class FakeApp:
+        @staticmethod
+        def mouseButtons():
+            return held["buttons"]
+
+    stub_qt = sys.modules["aqt.qt"]
+    monkeypatch.setattr(stub_qt, "QApplication", FakeApp, raising=False)
+    monkeypatch.setattr(stub_qt.Qt, "MouseButton", FakeButtons, raising=False)
+
+    dlg, theme = _open(addon_mgr, lib_dir)
+    dlg._on_back()  # library page, theme row selected
+    assert dlg.pages.currentIndex() == consts_mod.PAGE_LIBRARY
+
+    dlg._on_library_activated()  # right button: select only
+    assert dlg.pages.currentIndex() == consts_mod.PAGE_LIBRARY
+
+    held["buttons"] = 1
+    dlg._on_library_activated()  # left button: opens detail
+    assert dlg.pages.currentIndex() == consts_mod.PAGE_DETAIL
+    assert dlg._detail_id == theme.id
+
+
+def test_delete_shortcut_removes_selected_theme(addon_mgr, fake_qt, lib_dir):
+    from theme_store import library
+
+    dlg, theme = _open(addon_mgr, lib_dir)
+
+    assert dlg._shortcut_delete.key == "Delete"
+    dlg._shortcut_delete.activated.emit()
+
+    assert library.get_theme(theme.id) is None
+
+    dlg._shortcut_delete.activated.emit()  # Default row: nothing to delete
+    assert library.get_theme(theme.id) is None
+
+
 def test_about_dialog_has_fixed_size(addon_mgr, fake_qt):
     import theme_store.dialog as dialog_mod
     from theme_store import dialog_consts as consts_mod
