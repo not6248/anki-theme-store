@@ -721,3 +721,26 @@ def test_set_slot_image_rejects_non_image(lib_dir, tmp_path, addon_mgr):
     exe = tmp_path / "run.png.exe"
     exe.write_bytes(b"x")
     assert library.set_slot_image(theme.id, "gear", exe) is None
+
+
+def test_read_skips_non_utf8_and_binary_manifests(tmp_path, monkeypatch, addon_mgr):
+    # R1-P0-2: corrupt theme.json must be skipped, never crash startup.
+    lib = tmp_path / "library"
+    lib.mkdir()
+    monkeypatch.setattr(library, "LIBRARY_DIR", lib)
+    bad = lib / "bad-encoding"
+    bad.mkdir()
+    (bad / "theme.json").write_bytes(b"\xff\xfe\x00invalid-utf8")
+    empty = lib / "empty-file"
+    empty.mkdir()
+    (empty / "theme.json").write_bytes(b"")
+    binary = lib / "binary-file"
+    binary.mkdir()
+    (binary / "theme.json").write_bytes(bytes(range(256)))
+    good_src = tmp_path / "ok.png"
+    good_src.write_bytes(b"x")
+    good = library.create_theme_from_image(good_src)
+    # list_themes must skip broken ones, keep the good one (no raise).
+    assert [t.id for t in library.list_themes()] == [good.id]
+    # ensure_migrated (startup path) must not raise with broken packages present.
+    library.ensure_migrated()

@@ -296,7 +296,8 @@ def _read_theme(folder: Path) -> Theme | None:
         return None
     try:
         data = json.loads(manifest.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
+    except (ValueError, OSError):
+        # ValueError covers JSONDecodeError + UnicodeDecodeError (bad bytes).
         return None
     assets = data.get("assets", {})
     if not isinstance(assets, dict):
@@ -423,7 +424,7 @@ def clone_theme(theme_id: str, name: str | None = None) -> Theme | None:
     manifest = folder / THEME_JSON
     try:
         data = json.loads(manifest.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError):
         data = {}
     if not isinstance(data, dict):
         data = {}
