@@ -181,6 +181,28 @@ def _is_symlink_info(info: zipfile.ZipInfo) -> bool:
     return ((info.external_attr >> 16) & 0o170000) == 0o120000
 
 
+def _read_payloads(
+    zf: zipfile.ZipFile, infos: list[zipfile.ZipInfo]
+) -> tuple[dict[str, bytes], set[str]]:
+    """Read entry bytes with cumulative size guard + symlink skip (S-02).
+
+    Single I/O boundary is in import_bundle; this helper only holds the loop
+    so import_bundle stays under 50 lines. Raises BundleError on oversize.
+    """
+    payloads: dict[str, bytes] = {}
+    symlink_names = {i.filename for i in infos if _is_symlink_info(i)}
+    total = 0
+    for info in infos:
+        if info.is_dir() or info.filename in symlink_names:
+            continue
+        blob = zf.read(info.filename)
+        total += len(blob)
+        if total > MAX_TOTAL_BYTES:
+            raise BundleError("Bundle is too large (decompressed)")
+        payloads[info.filename] = blob
+    return payloads, symlink_names
+
+
 def import_bundle(zip_path: Path) -> ImportReport:
     """Install themes from a bundle.
 
@@ -212,22 +234,9 @@ def import_bundle(zip_path: Path) -> ImportReport:
             entries = manifest.get("themes", [])
             if not isinstance(entries, list):
                 raise BundleError("Bundle manifest 'themes' is not a list")
-            # Read with cumulative decompressed-size guard: header file_size can
-            # be forged, so sum(len(blob)) is checked too (zip-bomb defense).
-            # Symlink entries are never installed (S-02).
             # Single I/O boundary: any zip/decompression failure below becomes
             # BundleError (R1-P0-3), never an uncaught BadZipFile/zlib/EOFError.
-            payloads: dict[str, bytes] = {}
-            symlink_names = {i.filename for i in infos if _is_symlink_info(i)}
-            total = 0
-            for info in infos:
-                if info.is_dir() or info.filename in symlink_names:
-                    continue
-                blob = zf.read(info.filename)
-                total += len(blob)
-                if total > MAX_TOTAL_BYTES:
-                    raise BundleError("Bundle is too large (decompressed)")
-                payloads[info.filename] = blob
+            payloads, symlink_names = _read_payloads(zf, infos)
             for entry in entries:
                 _import_entry(entry, bundle_version, payloads, report, symlink_names)
     except BundleError:
