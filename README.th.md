@@ -33,29 +33,18 @@ ln -s "$PWD/theme_store" ~/anki-sandbox/data/addons21/theme_store
 
 ## ภาพหน้าจอ
 
-ห้องสมุด:
-
-![ห้องสมุด Theme Store](screenshots/library.png)
-
-หน้ารายละเอียดธีม — Background:
-
-![ส่วน Background](screenshots/detail-background.png)
-
-หน้ารายละเอียดธีม — Top toolbar:
-
-![ส่วน Top toolbar](screenshots/detail-top-toolbar.png)
-
-หน้ารายละเอียดธีม — Bottom toolbar:
-
-![ส่วน Bottom toolbar](screenshots/detail-bottom-toolbar.png)
-
-หน้ารายละเอียดธีม — Gear icon:
-
-![ส่วน Gear icon](screenshots/detail-gear.png)
-
-หน้ารายละเอียดธีม — CSS:
-
-![ส่วน CSS](screenshots/detail-css.png)
+<table>
+  <tr>
+    <td>ห้องสมุด<br><img src="screenshots/library.png" alt="ห้องสมุด Theme Store"></td>
+    <td>Background<br><img src="screenshots/detail-background.png" alt="ส่วน Background"></td>
+    <td>Top toolbar<br><img src="screenshots/detail-top-toolbar.png" alt="ส่วน Top toolbar"></td>
+  </tr>
+  <tr>
+    <td>Bottom toolbar<br><img src="screenshots/detail-bottom-toolbar.png" alt="ส่วน Bottom toolbar"></td>
+    <td>Gear icon<br><img src="screenshots/detail-gear.png" alt="ส่วน Gear icon"></td>
+    <td>CSS<br><img src="screenshots/detail-css.png" alt="ส่วน CSS"></td>
+  </tr>
+</table>
 
 ## Config
 

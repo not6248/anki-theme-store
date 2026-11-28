@@ -33,29 +33,18 @@ Then restart Anki (`~/anki-sandbox/run.sh`).
 
 ## Screenshots
 
-Library:
-
-![Theme Store library](screenshots/library.png)
-
-Theme detail — Background:
-
-![Background section](screenshots/detail-background.png)
-
-Theme detail — Top toolbar:
-
-![Top toolbar section](screenshots/detail-top-toolbar.png)
-
-Theme detail — Bottom toolbar:
-
-![Bottom toolbar section](screenshots/detail-bottom-toolbar.png)
-
-Theme detail — Gear icon:
-
-![Gear icon section](screenshots/detail-gear.png)
-
-Theme detail — CSS:
-
-![CSS section](screenshots/detail-css.png)
+<table>
+  <tr>
+    <td>Library<br><img src="screenshots/library.png" alt="Theme Store library"></td>
+    <td>Background<br><img src="screenshots/detail-background.png" alt="Background section"></td>
+    <td>Top toolbar<br><img src="screenshots/detail-top-toolbar.png" alt="Top toolbar section"></td>
+  </tr>
+  <tr>
+    <td>Bottom toolbar<br><img src="screenshots/detail-bottom-toolbar.png" alt="Bottom toolbar section"></td>
+    <td>Gear icon<br><img src="screenshots/detail-gear.png" alt="Gear icon section"></td>
+    <td>CSS<br><img src="screenshots/detail-css.png" alt="CSS section"></td>
+  </tr>
+</table>
 
 ## Config
 
