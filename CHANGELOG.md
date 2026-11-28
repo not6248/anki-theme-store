@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- Fixed: กด ESC ปิดหน้าต่างเหมือนปุ่ม Close / `X` (flush ค่าที่ค้างเหมือนกันทุกทางปิด)
+- Fixed: หน้า section เป็น `QWidget` แทน `QDialog` ที่ซ้อนกัน — เดิม ESC ไปตกที่ dialog ตัวในสุด ทำให้ซ่อนแค่หน้านั้นแล้วจอว่าง (refresh ไม่ซ่อม ต้องรีสตาร์ท) ตอนนี้ ESC ปิดทั้งหน้าต่าง
+- Changed: `Import...` ติดตั้งโดยไม่เปิดใช้ theme นั้น — ดูตัวอย่างก่อนแล้วค่อยกด `Apply` (กติกาเดียวกับหน้า detail: ไม่อะไรใช้จนกว่าจะกด Apply)
+
 ## 0.7.2
 - Fixed: กัน `theme.json` เสีย (`id`/`name` ผิด type กลับไปใช้ชื่อโฟลเดอร์ ไม่ล้มทั้งลิสต์), import เข้มเท่าโหลด (slot ไม่ใช่ bare filename ปัดตกตั้งแต่ import ไม่หายล่องหลังรีสตาร์ท), `background_path`/`slot_rel` ใช้เกณฑ์เดียวกับ `asset_path` + URL กัน `/` ใน id, เขียน effect ข้าม area ไม่ล้มเมื่อ `areas` เพี้ยน
 - Changed: `get_active` จำค่าตาม id+mtime (วาดทุกหน้าไม่ต้องอ่านไฟล์ใหม่), ไอคอนห้องสมุด cache ตาม path+mtime (ล้างตัวที่ลบแล้ว), import สตรีมลง temp ทีละ chunk (peak เหลือไฟล์เดียว ไม่ใช่ทั้ง bundle), `clone` ข้าม symlink/hidden เหมือน export

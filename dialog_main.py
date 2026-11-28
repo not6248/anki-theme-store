@@ -335,7 +335,9 @@ class SettingsDialog(QDialog):
         self.btn_folder.clicked.connect(self._on_open_folder)
 
     def _build_library_page(self):
-        page = QDialog()
+        # Plain widget: a nested QDialog would reject ESC itself and hide
+        # only this page, leaving a blank window refresh() never repairs.
+        page = QWidget()
         layout = QVBoxLayout()
         layout.setContentsMargins(PAD, PAD, PAD, PAD)
         layout.setSpacing(PAD)
@@ -624,7 +626,8 @@ class SettingsDialog(QDialog):
         self.btn_css_reset.clicked.connect(self._on_css_reset)
 
     def _build_detail_page(self):
-        page = QDialog()
+        # Plain widget (see _build_library_page): never a nested QDialog.
+        page = QWidget()
         layout = QVBoxLayout()
         layout.setContentsMargins(PAD, PAD, PAD, PAD)
         layout.setSpacing(PAD)
@@ -659,7 +662,8 @@ class SettingsDialog(QDialog):
 
     def _build_section_card_page(self, title: str):
         """A detail section page: bold section title + rounded card + bottom stretch."""
-        page = QDialog()
+        # Plain widget (see _build_library_page): never a nested QDialog.
+        page = QWidget()
         page_layout = QVBoxLayout()
         page_layout.setContentsMargins(0, 0, 0, 0)
         page_layout.setSpacing(GAP)
@@ -967,6 +971,11 @@ class SettingsDialog(QDialog):
     def accept(self) -> None:
         self._flush_pending()
         super().accept()
+
+    def reject(self) -> None:
+        # ESC closes through here (not closeEvent): same flush-then-hide.
+        self._flush_pending()
+        super().reject()
 
     def closeEvent(self, event) -> None:
         self._flush_pending()

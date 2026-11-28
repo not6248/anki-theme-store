@@ -1162,6 +1162,35 @@ def test_close_flushes_pending_opacity(addon_mgr, fake_qt, lib_dir, monkeypatch)
     assert dlg.accepted is True
 
 
+def test_esc_reject_flushes_pending_opacity(addon_mgr, fake_qt, lib_dir, monkeypatch):
+    seen = []
+    monkeypatch.setattr(actions, "set_opacity", lambda tid, v: seen.append((tid, v)))
+    dlg, _ = _open(addon_mgr, lib_dir)
+
+    dlg.opacity_slider.setValue(30)
+    assert seen == []
+
+    dlg.reject()  # ESC path
+
+    assert seen == [(dlg._detail_id, 0.3)]
+    assert dlg.accepted is False
+
+
+def test_pages_are_plain_widgets_not_dialogs(addon_mgr, fake_qt, lib_dir):
+    """ESC must reach the main window: no nested QDialog may swallow it.
+
+    A nested QDialog rejects ESC itself and hides only its own page, leaving
+    a blank window that refresh() never repairs (only a restart fixed it).
+    """
+    dlg, _ = _open(addon_mgr, lib_dir)
+
+    pages = [dlg.page_library, dlg.page_detail, *dlg.detail_stack.widgets]
+    assert len(pages) == 2 + len(dlg.detail_stack.widgets) > 2
+    for page in pages:
+        assert isinstance(page, FakeWidget)
+        assert not isinstance(page, FakeDialogBase)
+
+
 def test_back_flushes_pending_opacity(addon_mgr, fake_qt, lib_dir, monkeypatch):
     seen = []
     monkeypatch.setattr(actions, "set_opacity", lambda tid, v: seen.append((tid, v)))
