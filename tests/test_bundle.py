@@ -634,11 +634,15 @@ def test_import_cumulative_size_guard_catches_lying_header(
 
     class LyingZip(orig_zip):
         def infolist(self):
-            # Return fakes for the header check only; read() still uses the
-            # real NameToInfo internally, so payload bytes stay real.
+            # Return fakes for the header check only; open() resolves the
+            # real entries by name, so payload bytes stay real.
             return [FakeInfo(n) for n in super().namelist() if not n.endswith("/")]
 
-    monkeypatch.setattr(zf_mod, "ZipFile", LyingZip)
+        def open(self, name, *a, **k):
+            if not isinstance(name, str):
+                name = name.filename
+            return super().open(name, *a, **k)
+
     # Also patch bundle.zipfile.ZipFile reference (same module object)
     monkeypatch.setattr(bundle.zipfile, "ZipFile", LyingZip)
     try:
@@ -672,14 +676,15 @@ def test_import_payload_io_error_becomes_bundle_error(tmp_path, lib_dir, monkeyp
     pack = bundle.export_theme(theme.id, tmp_path / "p.atheme")
     import zipfile as zf_mod
 
-    orig_read = zf_mod.ZipFile.read
+    orig_open = zf_mod.ZipFile.open
 
     def _boom(self, name, *a, **k):
-        if name == "manifest.json":
-            return orig_read(self, name, *a, **k)
+        target = name if isinstance(name, str) else name.filename
+        if target == "manifest.json":
+            return orig_open(self, name, *a, **k)
         raise zlib.error("bad compressed data")
 
-    monkeypatch.setattr(zf_mod.ZipFile, "read", _boom)
+    monkeypatch.setattr(zf_mod.ZipFile, "open", _boom)
     try:
         bundle.import_bundle(pack)
     except bundle.BundleError as exc:
@@ -717,5 +722,5 @@ def test_addon_version_bad_manifest_returns_question_mark(tmp_path, monkeypatch)
     fake_addon = tmp_path / "addon"
     fake_addon.mkdir()
     (fake_addon / "manifest.json").write_bytes(b"\xff\xfe not utf-8")
-    monkeypatch.setattr(bmod, "ADDON_DIR", fake_addon)
+    monkeypatch.setattr("theme_store.const.ADDON_DIR", fake_addon)
     assert bmod.addon_version() == "?"

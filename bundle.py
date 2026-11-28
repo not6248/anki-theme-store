@@ -27,8 +27,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import library
-from .const import ADDON_DIR
-from .utils import atomic_write_bytes, is_safe_rel
+from .const import addon_version
+from .utils import atomic_write_bytes, is_safe_filename, is_safe_rel
 
 FORMAT = "theme-store-bundle"
 FORMAT_VERSION = 1
@@ -58,16 +58,6 @@ class ImportReport:
 
 
 MIGRATIONS: dict[int, Callable[[dict], dict]] = {}
-
-
-def addon_version() -> str:
-    """Installed add-on version from manifest.json ("?" when unreadable)."""
-    try:
-        data = json.loads((ADDON_DIR / "manifest.json").read_text())
-    except (OSError, ValueError):
-        # ValueError covers JSONDecodeError + UnicodeDecodeError (bad bytes).
-        return "?"
-    return str(data.get("version", "?"))
 
 
 def _sha256_bytes(data: bytes) -> str:
@@ -183,25 +173,36 @@ def _is_symlink_info(info: zipfile.ZipInfo) -> bool:
 
 
 def _read_payloads(
-    zf: zipfile.ZipFile, infos: list[zipfile.ZipInfo]
-) -> tuple[dict[str, bytes], set[str]]:
-    """Read entry bytes with cumulative size guard + symlink skip (S-02).
+    zf: zipfile.ZipFile, infos: list[zipfile.ZipInfo], staging: Path
+) -> tuple[dict[str, str], set[str]]:
+    """Stream entry bytes into `staging`, hashing on the fly (S-02).
 
-    Single I/O boundary is in import_bundle; this helper only holds the loop
-    so import_bundle stays under 50 lines. Raises BundleError on oversize.
+    Returns {rel: sha256} plus skipped symlink names. Unsafe rels never
+    touch disk (reported later by _collect_staged_files). Raises on oversize.
     """
-    payloads: dict[str, bytes] = {}
+    hashes: dict[str, str] = {}
     symlink_names = {i.filename for i in infos if _is_symlink_info(i)}
     total = 0
     for info in infos:
         if info.is_dir() or info.filename in symlink_names:
             continue
-        blob = zf.read(info.filename)
-        total += len(blob)
-        if total > MAX_TOTAL_BYTES:
-            raise BundleError("Bundle is too large (decompressed)")
-        payloads[info.filename] = blob
-    return payloads, symlink_names
+        if not is_safe_rel(info.filename):
+            continue
+        digest = hashlib.sha256()
+        target = staging / info.filename
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with zf.open(info, "r") as src, open(target, "wb") as dst:
+            while True:
+                chunk = src.read(1024 * 64)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_TOTAL_BYTES:
+                    raise BundleError("Bundle is too large (decompressed)")
+                digest.update(chunk)
+                dst.write(chunk)
+        hashes[info.filename] = digest.hexdigest()
+    return hashes, symlink_names
 
 
 def import_bundle(zip_path: Path) -> ImportReport:
@@ -237,9 +238,14 @@ def import_bundle(zip_path: Path) -> ImportReport:
                 raise BundleError("Bundle manifest 'themes' is not a list")
             # Single I/O boundary: any zip/decompression failure below becomes
             # BundleError (R1-P0-3), never an uncaught BadZipFile/zlib/EOFError.
-            payloads, symlink_names = _read_payloads(zf, infos)
-            for entry in entries:
-                _import_entry(entry, bundle_version, payloads, report, symlink_names)
+            with tempfile.TemporaryDirectory(prefix="stheme-import-") as tmp:
+                staging = Path(tmp)
+                hashes, symlink_names = _read_payloads(zf, infos, staging)
+                for entry in entries:
+                    _import_entry(
+                        entry, bundle_version, staging, hashes, report,
+                        symlink_names,
+                    )
     except BundleError:
         raise
     except (zipfile.BadZipFile, OSError, EOFError, zlib.error) as exc:
@@ -250,7 +256,8 @@ def import_bundle(zip_path: Path) -> ImportReport:
 def _import_entry(
     entry: Any,
     bundle_version: int,
-    payloads: dict[str, bytes],
+    staging: Path,
+    hashes: dict[str, str],
     report: ImportReport,
     symlink_names: set[str] | None = None,
 ) -> None:
@@ -271,7 +278,9 @@ def _import_entry(
         report.skipped.append((label, "no files listed"))
         return
 
-    staged = _collect_staged_files(label, files, payloads, report, symlink_names)
+    staged = _collect_staged_files(
+        label, files, staging, hashes, report, symlink_names
+    )
     if staged is None:
         return
     if not _require_declared_files(label, assets, staged, report):
@@ -285,12 +294,13 @@ def _import_entry(
 def _collect_staged_files(
     label: str,
     files: dict,
-    payloads: dict[str, bytes],
+    staging: Path,
+    hashes: dict[str, str],
     report: ImportReport,
     symlink_names: set[str] | None = None,
-) -> dict[str, bytes] | None:
-    """Collect + verify payload bytes first; touch nothing on disk until valid."""
-    staged: dict[str, bytes] = {}
+) -> dict[str, Path] | None:
+    """Verify checksums first; touch the library only when valid."""
+    staged: dict[str, Path] = {}
     symlinks = symlink_names or set()
     for rel, expected_sha in files.items():
         if not is_safe_rel(rel):
@@ -299,19 +309,18 @@ def _collect_staged_files(
         if rel in symlinks:
             report.skipped.append((label, f"symlink rejected: {rel}"))
             return None
-        blob = payloads.get(rel)
-        if blob is None:
+        if hashes.get(rel) is None:
             report.skipped.append((label, f"missing file: {rel}"))
             return None
-        if _sha256_bytes(blob) != expected_sha:
+        if hashes[rel] != expected_sha:
             report.skipped.append((label, f"checksum mismatch: {rel}"))
             return None
-        staged[rel] = blob
+        staged[rel] = staging / rel
     return staged
 
 
 def _require_declared_files(
-    label: str, assets: dict, staged: dict[str, bytes], report: ImportReport
+    label: str, assets: dict, staged: dict[str, Path], report: ImportReport
 ) -> bool:
     """Every file a slot declares must be inside the bundle. True when valid."""
     css = assets.get("css", [])
@@ -336,6 +345,9 @@ def _require_declared_files(
             return False
         if not filename:
             continue
+        if not is_safe_filename(filename):
+            report.skipped.append((label, f"{slot} file is not a bare filename"))
+            return False
         category = library.SLOT_DIRS.get(slot)
         if category is None:
             continue
@@ -348,7 +360,7 @@ def _require_declared_files(
 def _resolve_target_id(
     label: str,
     data: dict,
-    staged: dict[str, bytes],
+    staged: dict[str, Path],
     report: ImportReport,
 ) -> str | None:
     """Pick a fresh id for install, or None when already installed.
@@ -382,7 +394,7 @@ def _entry_version(data: dict) -> str:
 
 
 def _same_theme_content(
-    existing, settings: object, staged: dict[str, bytes]
+    existing, settings: object, staged: dict[str, Path]
 ) -> bool:
     """True when an installed theme already holds exactly this content.
 
@@ -401,16 +413,17 @@ def _install_staged_theme(
     data: dict,
     assets: dict,
     settings: dict,
-    staged: dict[str, bytes],
+    staged: dict[str, Path],
     report: ImportReport,
 ) -> None:
     """Write verified files under a fresh id and register the theme."""
     folder = library.LIBRARY_DIR / wanted_id
     folder.mkdir(parents=True, exist_ok=True)
     try:
-        for rel, blob in staged.items():
+        for rel, src in staged.items():
             target = folder / rel
-            atomic_write_bytes(target, blob)
+            # Peak memory is one file, not the whole bundle.
+            atomic_write_bytes(target, src.read_bytes())
     except OSError as exc:
         shutil.rmtree(folder, ignore_errors=True)
         report.skipped.append((label, f"cannot write files: {exc}"))
@@ -448,16 +461,30 @@ def _parse_version(value: object) -> tuple[int, ...]:
     return parts or (0,)
 
 
-def _same_files(folder: Path, staged: dict[str, bytes]) -> bool:
+def _sha256_file(path: Path) -> str:
+    """SHA-256 of a file, streamed (never fully in memory)."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        while True:
+            chunk = f.read(1024 * 64)
+            if not chunk:
+                break
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _same_files(folder: Path, staged: dict[str, Path]) -> bool:
     """True when a theme folder holds exactly the staged bundle files."""
-    current: dict[str, bytes] = {}
+    current: dict[str, Path] = {}
     for path in sorted(folder.rglob("*")):
         if not path.is_file() or path.name == library.THEME_JSON:
             continue
         rel = path.relative_to(folder).as_posix()
         if any(part.startswith(".") for part in Path(rel).parts):
             continue
-        current[rel] = path.read_bytes()
+        current[rel] = path
     if set(current) != set(staged):
         return False
-    return all(_sha256_bytes(current[rel]) == _sha256_bytes(staged[rel]) for rel in staged)
+    return all(
+        _sha256_file(current[rel]) == _sha256_file(staged[rel]) for rel in staged
+    )

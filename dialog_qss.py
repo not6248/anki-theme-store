@@ -49,13 +49,25 @@ NAV_IDLE_STYLE = _nav_style(False)
 # Borders and elevated cards follow Anki's own theme colors (resolved live
 # on every call so a day/night switch is picked up on reopen; falls back to
 # Qt palette tokens when Anki's theme manager is unavailable, e.g. in tests).
-def _anki_color_var(token_name: str, fallback: str) -> str:
+def _theme_manager():
+    """Anki's theme manager, or None when unavailable (e.g. unit tests)."""
     try:
-        from _aqt import colors as anki_colors
         from aqt.theme import theme_manager
 
-        return theme_manager.var(getattr(anki_colors, token_name))
-    except (ImportError, AttributeError, RuntimeError, KeyError, ValueError):
+        return theme_manager
+    except (ImportError, AttributeError, RuntimeError):
+        return None
+
+
+def _anki_color_var(token_name: str, fallback: str) -> str:
+    manager = _theme_manager()
+    if manager is None:
+        return fallback
+    try:
+        from _aqt import colors as anki_colors
+
+        return manager.var(getattr(anki_colors, token_name))
+    except (AttributeError, RuntimeError, KeyError, ValueError):
         return fallback
 
 
@@ -78,13 +90,12 @@ def _dot_on_color(selected: bool) -> str:
     """
     if selected:
         return "#ffffff"
+    manager = _theme_manager()
     try:
-        from aqt.theme import theme_manager
-        if theme_manager.night_mode:
-            return "#ffffff"
-    except (ImportError, AttributeError, RuntimeError):
-        pass
-    return "palette(highlight)"
+        night = bool(manager.night_mode) if manager is not None else False
+    except (AttributeError, RuntimeError):
+        night = False
+    return "#ffffff" if night else "palette(highlight)"
 
 
 # Section cards copy Anki's own containers (deck-browser .fancy table):

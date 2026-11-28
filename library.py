@@ -138,12 +138,7 @@ class Theme:
 
     @property
     def background_path(self) -> Path | None:
-        # Validated at load (_read_theme rejects bad/missing backgrounds),
-        # so this always points at a real file for listed themes.
-        bg = self.assets.get("background", "")
-        if not bg:
-            return None
-        return self.dir / SLOT_DIRS["background"] / str(bg)
+        return self.asset_path("background")
 
     @property
     def gear_path(self) -> Path | None:
@@ -225,7 +220,7 @@ class Theme:
         """Category-relative location for any image slot ('' when unset)."""
         category = SLOT_DIRS.get(slot)
         name = self.assets.get(slot, "")
-        if category is None or not name:
+        if category is None or not isinstance(name, str) or not is_safe_filename(name):
             return ""
         return f"{category}/{name}"
 
@@ -315,9 +310,11 @@ def _read_theme(folder: Path) -> Theme | None:
     settings = data.get("settings", {})
     version = data.get("version", "1.0")
     created_by = data.get("created_by", "")
+    theme_id = data.get("id", folder.name)
+    theme_name = data.get("name", folder.name)
     return Theme(
-        id=data.get("id", folder.name),
-        name=data.get("name", folder.name),
+        id=theme_id if isinstance(theme_id, str) and theme_id else folder.name,
+        name=theme_name if isinstance(theme_name, str) and theme_name else folder.name,
         dir=folder,
         assets=assets,
         settings=settings if isinstance(settings, dict) else {},
@@ -385,6 +382,11 @@ def _unique_display_name(base: str) -> str:
     return candidate
 
 
+def _clone_ignore(path: str, names: list[str]) -> list[str]:
+    """Skip hidden entries and symlinks (same guards as export, S-02)."""
+    return [n for n in names if n.startswith(".") or (Path(path) / n).is_symlink()]
+
+
 def clone_theme(theme_id: str, name: str | None = None) -> Theme | None:
     """Duplicate a theme package under a fresh id ("<name> copy").
 
@@ -407,9 +409,7 @@ def clone_theme(theme_id: str, name: str | None = None) -> Theme | None:
         new_name = _unique_display_name(text)
     folder = LIBRARY_DIR / new_id
     try:
-        shutil.copytree(
-            theme.dir, folder, ignore=shutil.ignore_patterns(".*")
-        )
+        shutil.copytree(theme.dir, folder, ignore=_clone_ignore)
     except OSError:
         shutil.rmtree(folder, ignore_errors=True)
         return None
@@ -440,8 +440,30 @@ def set_active_id(theme_id: str) -> None:
     config_store.set_cfg(active_theme=theme_id)
 
 
+_active_cache: Theme | None = None
+_active_cache_key: tuple | None = None
+
+
 def get_active() -> Theme | None:
-    return get_theme(get_active_id())
+    """Active theme, cached by id + manifest mtime (hot path for inject_css).
+
+    The key misses whenever the selection changes or the file is rewritten.
+    """
+    active_id = get_active_id()
+    if not active_id:
+        return None
+    try:
+        mtime = (LIBRARY_DIR / active_id / THEME_JSON).stat().st_mtime_ns
+    except OSError:
+        mtime = -1
+    key = (str(LIBRARY_DIR), active_id, mtime)
+    global _active_cache, _active_cache_key
+    if _active_cache is not None and _active_cache_key == key:
+        return _active_cache
+    theme = get_theme(active_id)
+    _active_cache = theme
+    _active_cache_key = key
+    return theme
 
 
 def create_theme(name: str, opacity: float = 1.0) -> Theme:

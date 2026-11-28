@@ -144,6 +144,7 @@ class SettingsDialog(QDialog):
         _set_style(self, _dialog_style())
         self._themes: list[Theme] = []
         self._detail_id = ""
+        self._icon_cache: dict = {}
         # Anki-theme-dependent chrome re-applied in refresh() so a day/night
         # switch is picked up when the window is reopened.
         self._section_cards: list = []
@@ -1033,6 +1034,36 @@ class SettingsDialog(QDialog):
         self.theme_list.blockSignals(False)
         self._apply_search_filter()
 
+    def _cached_thumb(self, img) -> QPixmap | None:
+        """Decoded image source, cached by path + mtime (refresh decodes all)."""
+        key = str(img)
+        try:
+            mtime = img.stat().st_mtime_ns
+        except OSError:
+            return None
+        hit = self._icon_cache.get(key)
+        if hit is not None and hit[0] == mtime:
+            return hit[1]
+        try:
+            pixmap = QPixmap(key)
+        except (AttributeError, RuntimeError, TypeError, MemoryError):
+            pixmap = None
+        if pixmap is not None and pixmap.isNull():
+            pixmap = None
+        self._icon_cache[key] = (mtime, pixmap)
+        return pixmap
+
+    def _prune_icon_cache(self) -> None:
+        """Drop cached images for themes no longer in the list."""
+        keep = {
+            str(t.display_image_path)
+            for t in self._themes
+            if t.display_image_path is not None
+        }
+        self._icon_cache = {
+            k: v for k, v in self._icon_cache.items() if k in keep
+        }
+
     def _update_library_icons(self, active: str = "") -> None:
         """NOTES shortcut: uniform status icons (dot lane + thumbnail).
 
@@ -1050,16 +1081,10 @@ class SettingsDialog(QDialog):
             brush = None
         rows: list[tuple[int, QPixmap | None, bool]] = [(0, None, not active)]
         for row, theme in enumerate(self._themes, start=1):
-            base: QPixmap | None = None
             img = theme.display_image_path
-            if img is not None:
-                try:
-                    pixmap = QPixmap(str(img))
-                except (AttributeError, RuntimeError, TypeError, MemoryError):
-                    pixmap = None
-                if pixmap is not None and not pixmap.isNull():
-                    base = pixmap
+            base = self._cached_thumb(img) if img is not None else None
             rows.append((row, base, theme.id == active))
+        self._prune_icon_cache()
         for row, base, is_active in rows:
             try:
                 item = self.theme_list.item(row)

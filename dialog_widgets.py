@@ -26,8 +26,7 @@ from aqt.qt import (
 )
 from aqt.utils import showInfo
 
-from .bundle import addon_version
-from .const import KOFI_SYMBOL, MAX_NAME_LEN, REPO_URL, SUPPORT_URL
+from .const import KOFI_SYMBOL, MAX_NAME_LEN, REPO_URL, SUPPORT_URL, addon_version
 from .dialog_consts import (
     ABOUT_WIDTH,
     BUTTON_H,

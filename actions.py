@@ -98,8 +98,14 @@ def _set_area_effect(theme_id: str, area: str, key: str, value) -> None:
     if area == AREA_MAIN:
         theme.settings[AREA_LEGACY_KEYS[key]] = value
     else:
-        areas = theme.settings.setdefault("areas", {})
-        blocks = areas.setdefault(area, {})
+        areas = theme.settings.get("areas")
+        if not isinstance(areas, dict):
+            areas = {}
+            theme.settings["areas"] = areas
+        blocks = areas.get(area)
+        if not isinstance(blocks, dict):
+            blocks = {}
+            areas[area] = blocks
         blocks[key] = value
     library.save_theme(theme)
     if library.get_active_id() == theme_id:

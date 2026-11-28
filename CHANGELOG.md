@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.2
+- Fixed: กัน `theme.json` เสีย (`id`/`name` ผิด type กลับไปใช้ชื่อโฟลเดอร์ ไม่ล้มทั้งลิสต์), import เข้มเท่าโหลด (slot ไม่ใช่ bare filename ปัดตกตั้งแต่ import ไม่หายล่องหลังรีสตาร์ท), `background_path`/`slot_rel` ใช้เกณฑ์เดียวกับ `asset_path` + URL กัน `/` ใน id, เขียน effect ข้าม area ไม่ล้มเมื่อ `areas` เพี้ยน
+- Changed: `get_active` จำค่าตาม id+mtime (วาดทุกหน้าไม่ต้องอ่านไฟล์ใหม่), ไอคอนห้องสมุด cache ตาม path+mtime (ล้างตัวที่ลบแล้ว), import สตรีมลง temp ทีละ chunk (peak เหลือไฟล์เดียว ไม่ใช่ทั้ง bundle), `clone` ข้าม symlink/hidden เหมือน export
+- Moved (NOTES f1/f3): `addon_version` ไป `const.py` (`dialog_widgets` เลิกพึ่ง `bundle`), รวมทางเข้า `theme_manager` เป็น `_theme_manager()` ตัวเดียวใน `dialog_qss.py`
+
 ## 0.7.1
 - หมายเหตุ: UI หลังแยก dialog ยังไม่ได้ทดสอบบน Anki จริง
 - Fixed: กัน config ผิด type (`active_theme` ไม่ใช่ string ไม่ล้ม), export ชน directory แจ้งเตือนแทน crash, save CSS ล้มแจ้งเตือน (ไม่เงียบ), กัน traversal `theme_id`, bundle ข้าม symlink + กัน header ปลอมด้วยขนาดหลังแกะจริง, รับเฉพาะไฟล์รูปใน image slot, เขียนไฟล์แบบ atomic (tmp+replace), clone ล้มล้างโฟลเดอร์ครึ่งก้อน, ไม่ redraw เมื่อ slot ไม่รู้จัก, `moveToState` กันพัง, slot mapping ชัดเจน (`ValueError` แทน `AttributeError`)

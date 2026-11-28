@@ -21,7 +21,8 @@ from .const import (
 def _addon_file_url(theme_id: str, rel: str) -> str:
     """Public /_addons URL for one file inside an installed theme."""
     prefix = LIBRARY_URL_PREFIX
-    return f"/_addons/{ADDON}/{prefix}/{quote(theme_id)}/{quote(rel)}"
+    quoted_rel = "/".join(quote(part, safe="") for part in rel.split("/"))
+    return f"/_addons/{ADDON}/{prefix}/{quote(str(theme_id), safe='')}/{quoted_rel}"
 
 
 # Top/bottom toolbar webviews render their own copy of the background,

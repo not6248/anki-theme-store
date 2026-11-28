@@ -1,10 +1,21 @@
 # Shared constants for the Theme Store add-on.
-# Keep only values here — no Anki imports, no side effects.
+# Only values and tiny stdlib-only helpers here — no Anki imports, no side effects.
 
+import json
 from pathlib import Path
 
 ADDON = "theme_store"
 ADDON_DIR = Path(__file__).parent
+
+
+def addon_version() -> str:
+    """Installed add-on version from manifest.json ("?" when unreadable)."""
+    try:
+        data = json.loads((ADDON_DIR / "manifest.json").read_text())
+    except (OSError, ValueError):
+        # ValueError covers JSONDecodeError + UnicodeDecodeError (bad bytes).
+        return "?"
+    return str(data.get("version", "?"))
 
 # v0.2+ layout: one folder per theme (Theme Store model).
 # User data lives under user_files/ — Anki wipes everything else in the
