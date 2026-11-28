@@ -39,6 +39,7 @@ from .const import (
     MAX_NAME_LEN,
 )
 from .utils import (
+    atomic_write_bytes,
     atomic_write_text,
     clamp_blur_px,
     clamp_opacity,
@@ -507,10 +508,12 @@ def set_slot_image(theme_id: str, slot: str, src: Path) -> Theme | None:
     theme = get_theme(theme_id)
     if theme is None or not src.is_file():
         return None
+    if not is_image_file(src, IMAGE_EXTS):
+        return None
     target_dir = theme.dir / category
     target_dir.mkdir(parents=True, exist_ok=True)
     dest = target_dir / unique_dest_name(target_dir, src.name)
-    dest.write_bytes(src.read_bytes())
+    atomic_write_bytes(dest, src.read_bytes())
     old = theme.assets.get(slot)
     theme.assets[slot] = dest.name
     save_theme(theme)

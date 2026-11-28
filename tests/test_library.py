@@ -709,3 +709,15 @@ def test_clone_cleans_partial_folder_on_copy_failure(
     monkeypatch.setattr(shutil, "copytree", _boom)
     assert library.clone_theme(theme.id) is None
     assert {p.name for p in lib_dir.iterdir()} == before
+
+
+def test_set_slot_image_rejects_non_image(lib_dir, tmp_path, addon_mgr):
+    # S-03: only image extensions may enter image slots (served via webExports).
+    note = tmp_path / "note.txt"
+    note.write_bytes(b"not an image")
+    theme = library.create_theme("Blank")
+    assert library.set_slot_image(theme.id, "background", note) is None
+    assert library.get_theme(theme.id).assets == {}
+    exe = tmp_path / "run.png.exe"
+    exe.write_bytes(b"x")
+    assert library.set_slot_image(theme.id, "gear", exe) is None
