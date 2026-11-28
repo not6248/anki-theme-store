@@ -1,12 +1,14 @@
 # Changelog
 
-## Unreleased
-- Fix: กัน config ผิด type (`active_theme` ไม่ใช่ string ไม่ล้ม), export ชน directory แจ้งเตือนแทน crash, save CSS ล้มแจ้งเตือน (ไม่เงียบ), กัน traversal `theme_id`, bundle ข้าม symlink + กัน header ปลอมด้วยขนาดหลังแกะจริง, รับเฉพาะไฟล์รูปใน image slot, เขียนไฟล์แบบ atomic (tmp+replace), clone ล้มล้างโฟลเดอร์ครึ่งก้อน, ไม่ redraw เมื่อ slot ไม่รู้จัก, `moveToState` กันพัง, slot mapping ชัดเจน (`ValueError` แทน `AttributeError`)
-- Refactor: แยก `dialog.py` เป็น `dialog_consts/qss/widgets/main` + shim re-export (verbatim move ทีละไฟล์), แตกฟังก์ชันยาวทุกตัวให้ไม่เกิน 50 บรรทัด, รวมศูนย์เช็ก path ใน `utils` (`is_safe_filename/is_safe_rel`), จำกัด `except` เฉพาะที่ต้องใช้กับ fake/Anki
-- Docs: `README` ตรงโครงไฟล์ใหม่ + เตือน legacy `theme` + ชี้แจง CSS webview
-- Refactor: รวมศูนย์รายการ `IMAGE_SLOTS` และ `KNOWN_SETTINGS` จาก `SLOT_DIRS`/`DEFAULT_SETTINGS` ใน `library.py` จุดเดียว — แก้ปัญหาที่ `bundle.py` เคยรายงาน `blur`, `background_fit`, `background_areas`, `toolbar_enabled`, `toolbar_bottom_enabled`, `areas` ว่าไม่รู้จักตอน import และตรวจไฟล์/ชื่อไฟล์ของทุก image slot (`toolbar`, `toolbar_bottom` ฯลฯ) ครบทั้งตอนโหลดและ import
-- Refactor: ลดความซ้ำซ้อนใน `dialog.py` (รวมการผูก signal ของ image slot เข้า `_build_image_section`, แยก helper สร้าง slider+spin / dropdown / debounce timer / slot preview / elided label / name prompt / Anki color token), `library.py`, `styling.py` (ส่ง `theme` ให้ `build_gear_css` ไม่ต้องอ่านดิสก์ซ้ำใน `inject_css`), และ `actions.py`
-- Typing & Tests: อัปเดต `typings/` ให้ครบตาม API ของ Qt และ `aqt.theme` ที่ใช้งานจริง และลบโค้ด fake ที่ประกาศซ้ำใน `tests/test_dialog.py`
+## 0.7.1
+- หมายเหตุ: UI หลังแยก dialog ยังไม่ได้ทดสอบบน Anki จริง
+- Fixed: กัน config ผิด type (`active_theme` ไม่ใช่ string ไม่ล้ม), export ชน directory แจ้งเตือนแทน crash, save CSS ล้มแจ้งเตือน (ไม่เงียบ), กัน traversal `theme_id`, bundle ข้าม symlink + กัน header ปลอมด้วยขนาดหลังแกะจริง, รับเฉพาะไฟล์รูปใน image slot, เขียนไฟล์แบบ atomic (tmp+replace), clone ล้มล้างโฟลเดอร์ครึ่งก้อน, ไม่ redraw เมื่อ slot ไม่รู้จัก, `moveToState` กันพัง, slot mapping ชัดเจน (`ValueError` แทน `AttributeError`)
+- Changed (refactor: แยก dialog เป็นโมดูลย่อย, ลดโค้ดซ้ำ):
+  - แยก `dialog.py` เป็น `dialog_consts/qss/widgets/main` + shim re-export (verbatim move ทีละไฟล์), แตกฟังก์ชันยาวทุกตัวให้ไม่เกิน 50 บรรทัด, รวมศูนย์เช็ก path ใน `utils` (`is_safe_filename/is_safe_rel`), จำกัด `except` เฉพาะที่ต้องใช้กับ fake/Anki
+  - `README` ตรงโครงไฟล์ใหม่ + เตือน legacy `theme` + ชี้แจง CSS webview
+  - รวมศูนย์รายการ `IMAGE_SLOTS` และ `KNOWN_SETTINGS` จาก `SLOT_DIRS`/`DEFAULT_SETTINGS` ใน `library.py` จุดเดียว — แก้ปัญหาที่ `bundle.py` เคยรายงาน `blur`, `background_fit`, `background_areas`, `toolbar_enabled`, `toolbar_bottom_enabled`, `areas` ว่าไม่รู้จักตอน import และตรวจไฟล์/ชื่อไฟล์ของทุก image slot (`toolbar`, `toolbar_bottom` ฯลฯ) ครบทั้งตอนโหลดและ import
+  - ลดความซ้ำซ้อนใน `dialog.py` (รวมการผูก signal ของ image slot เข้า `_build_image_section`, แยก helper สร้าง slider+spin / dropdown / debounce timer / slot preview / elided label / name prompt / Anki color token), `library.py`, `styling.py` (ส่ง `theme` ให้ `build_gear_css` ไม่ต้องอ่านดิสก์ซ้ำใน `inject_css`), และ `actions.py`
+  - อัปเดต `typings/` ให้ครบตาม API ของ Qt และ `aqt.theme` ที่ใช้งานจริง และลบโค้ด fake ที่ประกาศซ้ำใน `tests/test_dialog.py`
 
 ## 0.7.0
 - UI ใหม่ทั้งหน้าต่าง: หน้า Library เป็นแถบบน (search + Clear + Add + Import + Export) + กริดการ์ด theme (ป้าย `Active`, ช่อง `No background`) + แถบขวา (พรีวิวใหญ่ ชื่อ theme, Apply/Customize/Rename/Duplicate/Open Folder/Delete); หน้า Detail เป็น header (‹ Themes + ชื่อ + Active/Preview + Apply) + เมนูซ้าย 5 section (Background/Top toolbar/Bottom toolbar/Gear icon/CSS มีจุดสถานะ) + การ์ดตั้งค่าทีละ section — ฟีเจอร์ Top/Bottom toolbar เท่าเดิม
