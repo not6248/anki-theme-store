@@ -653,3 +653,12 @@ def test_unsafe_image_slots_reject_theme(lib_dir, addon_mgr):
         manifest.write_text(json.dumps(data))
         assert library.get_theme(theme.id) is None
         assert theme.id not in [t.id for t in library.list_themes()]
+
+
+def test_get_active_id_tolerates_non_string_config(lib_dir, addon_mgr):
+    # Characterization for F-02: manual config edit with non-str must not crash.
+    addon_mgr._configs[library.config_store.ADDON] = {"active_theme": 123}
+    assert library.get_active_id() == ""
+    assert library.get_active() is None
+    addon_mgr._configs[library.config_store.ADDON] = {"active_theme": ["x"]}
+    assert library.get_active_id() == ""

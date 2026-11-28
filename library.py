@@ -410,7 +410,8 @@ def clone_theme(theme_id: str, name: str | None = None) -> Theme | None:
 
 
 def get_active_id() -> str:
-    return (config_store.get_cfg().get("active_theme") or "").strip()
+    value = config_store.get_cfg().get("active_theme") or ""
+    return value.strip() if isinstance(value, str) else ""
 
 
 def set_active_id(theme_id: str) -> None:
