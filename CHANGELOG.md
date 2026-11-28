@@ -1,6 +1,7 @@
 # Changelog
 
-## 1.0.0
+## 1.0.1
+- Fixed: `ADDON` no longer hardcoded to `"theme_store"` — it now follows the installed folder name (`ADDON_DIR.name`), so AnkiWeb installs (numeric folder like `831568612`) can save config (`writeConfig`/`getConfig`), register web exports, and build `/_addons/...` URLs; previously pressing Apply crashed with `FileNotFoundError: .../theme_store/meta.json`
 - Changed: double-click opens a theme with the left button only (other buttons just select), keyboard `Delete` removes the selected theme like the Delete button, even sidebar gaps in the library
 - Fixed: ESC closes the window like the Close / `X` button (pending values flushed on every close path)
 - Fixed: section pages are `QWidget` instead of nested `QDialog`s — ESC used to land on the innermost dialog, hiding only that page and leaving a blank window (`refresh` never repaired it, restart required); now ESC closes the whole window

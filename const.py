@@ -4,8 +4,8 @@
 import json
 from pathlib import Path
 
-ADDON = "theme_store"
 ADDON_DIR = Path(__file__).parent
+ADDON = ADDON_DIR.name
 
 
 def addon_version() -> str:
