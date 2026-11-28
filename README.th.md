@@ -31,6 +31,32 @@ ln -s "$PWD/theme_store" ~/anki-sandbox/data/addons21/theme_store
 
 `Export...` บันทึก theme ที่เลือกเป็นไฟล์เดียว; `Import...` ติดตั้งไฟล์โดยยังไม่เปิดใช้ — กดดูตัวอย่างก่อนแล้วค่อยกด `Apply` ไม่เขียนทับของเดิม — เนื้อต่างกันลงเป็นตัวใหม่แยกให้
 
+## ภาพหน้าจอ
+
+ห้องสมุด:
+
+![ห้องสมุด Theme Store](screenshots/library.png)
+
+หน้ารายละเอียดธีม — Background:
+
+![ส่วน Background](screenshots/detail-background.png)
+
+หน้ารายละเอียดธีม — Top toolbar:
+
+![ส่วน Top toolbar](screenshots/detail-top-toolbar.png)
+
+หน้ารายละเอียดธีม — Bottom toolbar:
+
+![ส่วน Bottom toolbar](screenshots/detail-bottom-toolbar.png)
+
+หน้ารายละเอียดธีม — Gear icon:
+
+![ส่วน Gear icon](screenshots/detail-gear.png)
+
+หน้ารายละเอียดธีม — CSS:
+
+![ส่วน CSS](screenshots/detail-css.png)
+
 ## Config
 
 ตั้งค่าที่ `Tools > Add-ons > Theme Store > Config`: `active_theme` (`""` = ไม่ใส่พื้นหลัง), `opacity` (ความทึบตั้งต้นของ theme ใหม่)

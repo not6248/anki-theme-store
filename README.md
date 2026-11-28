@@ -31,6 +31,32 @@ Then restart Anki (`~/anki-sandbox/run.sh`).
 
 `Export...` saves the selected theme to one file; `Import...` installs a file without applying it — click the theme to preview, then press `Apply`. Imports never overwrite — different content installs as a copy.
 
+## Screenshots
+
+Library:
+
+![Theme Store library](screenshots/library.png)
+
+Theme detail — Background:
+
+![Background section](screenshots/detail-background.png)
+
+Theme detail — Top toolbar:
+
+![Top toolbar section](screenshots/detail-top-toolbar.png)
+
+Theme detail — Bottom toolbar:
+
+![Bottom toolbar section](screenshots/detail-bottom-toolbar.png)
+
+Theme detail — Gear icon:
+
+![Gear icon section](screenshots/detail-gear.png)
+
+Theme detail — CSS:
+
+![CSS section](screenshots/detail-css.png)
+
 ## Config
 
 Settings at `Tools > Add-ons > Theme Store > Config`: `active_theme` (`""` = no background), `opacity` (default opacity for new themes).
