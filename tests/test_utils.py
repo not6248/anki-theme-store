@@ -1,7 +1,5 @@
 # Pure helper tests — no Anki involved.
 
-from pathlib import Path
-
 import pytest
 
 from theme_store.utils import (

@@ -1,8 +1,6 @@
 # Action tests — state change -> redraw -> notify, with UI stubbed.
 # Theme packages are real (in tmp), Anki parts are stubbed.
 
-from pathlib import Path
-
 import pytest
 
 from theme_store import actions, config_store, library
@@ -420,8 +418,6 @@ def test_set_css_enabled_saves_and_redraws(addon_mgr, lib_dir, monkeypatch):
 
 
 def test_open_css_folder_opens_theme_css_dir(addon_mgr, lib_dir, monkeypatch):
-    from theme_store import library
-
     theme = _make_theme(lib_dir)
     opened = []
     monkeypatch.setattr(actions, "openFolder", lambda p: opened.append(p))

@@ -422,8 +422,6 @@ def test_export_entries_carry_version_and_created_by(tmp_path, lib_dir):
 def test_export_fills_missing_created_by(tmp_path, lib_dir):
     import zipfile
 
-    from theme_store import library
-
     theme = _make_theme(tmp_path)  # created_by == ""
     pack = bundle.export_theme(theme.id, tmp_path / "m.atheme")
 
@@ -473,8 +471,6 @@ def test_import_newer_theme_version_warns(tmp_path, lib_dir):
 
 
 def test_import_same_version_no_version_warning(tmp_path, lib_dir):
-    from theme_store import library
-
     theme = _make_theme(tmp_path)
     pack = bundle.export_theme(theme.id, tmp_path / "p.atheme")
     tampered = _replace_file(pack, "bg/sunset.jpg", b"different-bytes")

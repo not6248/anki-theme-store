@@ -11,7 +11,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from theme_store import actions, config_store, dialog, library
+from theme_store import actions, dialog, library
 
 
 class FakeSignal:

@@ -1,0 +1,24 @@
+[project]
+name = "theme-store"
+version = "0.7.0"
+requires-python = ">=3.9"
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["."]
+omit = ["tests/*", "typings/*", "__pycache__/*"]
+
+[tool.coverage.report]
+fail_under = 88
+show_missing = true
+
+[tool.ruff.lint]
+select = ["F", "E4", "E7", "E9"]
+exclude = ["__pycache__", ".mypy_cache", ".pytest_cache", "typings"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
