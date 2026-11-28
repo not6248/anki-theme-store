@@ -109,7 +109,6 @@ preserved, never dropped. Deletes move to `.trash/` instead of unlinking.
 python3 -m py_compile const.py utils.py config_store.py library.py bundle.py styling.py actions.py menu.py dialog.py dialog_consts.py dialog_qss.py dialog_widgets.py dialog_main.py
 python3 -m pytest tests/ -q   # unit tests, no Anki install needed (aqt is stubbed)
 ```
-เช็กลิสต์ UI ตัวจริง (Anki จริง, fake Qt จับ layout ไม่ได้): `MANUAL_TEST.md`
 
 แก้โค้ดแล้วรีสตาร์ท Anki ทุกครั้ง (Anki โหลด addon แค่ตอนเปิด)
 
