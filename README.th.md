@@ -70,10 +70,14 @@ theme_store/
 │   ├── bundle.py       # .atheme export / import bundles
 │   ├── styling.py      # background CSS generation + injection
 │   ├── actions.py      # user actions (apply/restore/add/delete/folder/settings)
-│   ├── dialog.py       # settings window (Qt only)
+│   ├── dialog.py       # shim re-export (real code in dialog_* below)
+│   ├── dialog_consts.py  # UI sizes/pages/spacing (no Qt)
+│   ├── dialog_qss.py     # QSS/style helpers (Anki theme colors)
+│   ├── dialog_widgets.py # small dialogs + preview/thumb helpers
+│   ├── dialog_main.py    # SettingsDialog (library/detail pages)
 │   ├── menu.py         # single Tools-menu entry opening the settings window
 │   ├── config_store.py # read/write Anki config (active_theme id + defaults)
-│   └── utils.py        # pure helpers (clamp, unique names)
+│   └── utils.py        # pure helpers (clamp, unique names, atomic write, path checks)
 ├── icons/              # bundled UI icons (e.g. Ko-fi symbol)
 ├── user_files/        # USER DATA, gitignored — survives add-on updates:
 │   ├── library/        #   one folder per theme:
@@ -102,9 +106,10 @@ preserved, never dropped. Deletes move to `.trash/` instead of unlinking.
 ## Dev
 
 ```bash
-python3 -m py_compile const.py utils.py config_store.py library.py bundle.py styling.py actions.py menu.py dialog.py
+python3 -m py_compile const.py utils.py config_store.py library.py bundle.py styling.py actions.py menu.py dialog.py dialog_consts.py dialog_qss.py dialog_widgets.py dialog_main.py
 python3 -m pytest tests/ -q   # unit tests, no Anki install needed (aqt is stubbed)
 ```
+เช็กลิสต์ UI ตัวจริง (Anki จริง, fake Qt จับ layout ไม่ได้): `MANUAL_TEST.md`
 
 แก้โค้ดแล้วรีสตาร์ท Anki ทุกครั้ง (Anki โหลด addon แค่ตอนเปิด)
 
