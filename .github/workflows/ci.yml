@@ -13,7 +13,7 @@ jobs:
       - name: Install deps
         run: |
           python -m pip install --upgrade pip
-          pip install pytest pytest-cov mypy ruff
+          pip install pytest pytest-cov "mypy==1.18.1" ruff
       - name: Tests + coverage (fail under 88, baseline Step 0)
         run: python -m pytest tests/ -q --cov=. --cov-report=term
       - name: Ruff (lint only, no format)
