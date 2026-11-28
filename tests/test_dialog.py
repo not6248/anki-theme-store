@@ -720,6 +720,7 @@ def fake_qt(monkeypatch):
 
     import theme_store.dialog as dlg_mod
     import theme_store.dialog_consts as consts_mod
+    import theme_store.dialog_main as main_mod
     import theme_store.dialog_qss as qss_mod
     import theme_store.dialog_widgets as widgets_mod
 
@@ -753,11 +754,12 @@ def fake_qt(monkeypatch):
     }
     for name, fake in fakes.items():
         monkeypatch.setattr(stub_qt, name, fake, raising=False)
-    # Reload submodules in dependency order (consts -> qss -> widgets -> dialog)
+    # Reload submodules in dependency order (consts -> qss -> widgets -> main -> shim)
     # so each binds the fakes above; verbatim moves only, no logic change.
     importlib.reload(consts_mod)
     importlib.reload(qss_mod)
     importlib.reload(widgets_mod)
+    importlib.reload(main_mod)
     importlib.reload(dlg_mod)
     return dlg_mod
 
@@ -777,9 +779,12 @@ def lib_dir(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def clean_singleton():
-    dialog._instance = None
+    # Singleton lives in dialog_main after the 4b split (dialog.py is a shim).
+    from theme_store import dialog_main as main_mod
+
+    main_mod._instance = None
     yield
-    dialog._instance = None
+    main_mod._instance = None
 
 
 def _open(addon_mgr, lib_dir, active=True, opacity=0.8):
@@ -1174,7 +1179,7 @@ def test_add_button_uses_name_dialog(addon_mgr, fake_qt, lib_dir, monkeypatch):
         def value(self):
             return "Fresh"
 
-    monkeypatch.setattr(dialog, "TextInputDialog", FakeNameDialog)
+    monkeypatch.setattr("theme_store.dialog_main.TextInputDialog", FakeNameDialog)
     dlg, _ = _open(addon_mgr, lib_dir)
     dlg.pages.setCurrentIndex(0)
 
@@ -1201,7 +1206,7 @@ def test_add_button_creates_and_opens_detail(addon_mgr, fake_qt, lib_dir, monkey
         def value(self):
             return "Fresh"
 
-    monkeypatch.setattr(dialog, "TextInputDialog", FakeNameDialog)
+    monkeypatch.setattr("theme_store.dialog_main.TextInputDialog", FakeNameDialog)
     real_create = library.create_theme
     monkeypatch.setattr(
         library, "create_theme", lambda *a, **k: created.append(True) or real_create(*a, **k)
@@ -1229,7 +1234,7 @@ def test_add_button_cancel_does_nothing(addon_mgr, fake_qt, lib_dir, monkeypatch
         def value(self):
             return "Should not save"
 
-    monkeypatch.setattr(dialog, "TextInputDialog", CancelNameDialog)
+    monkeypatch.setattr("theme_store.dialog_main.TextInputDialog", CancelNameDialog)
     library.set_active_id("")
     dlg = dialog.show_settings()
 
@@ -1319,7 +1324,7 @@ def test_rename_button_updates_name(addon_mgr, fake_qt, lib_dir, monkeypatch):
         def value(self):
             return "Renamed"
 
-    monkeypatch.setattr(dialog, "TextInputDialog", FakeNameDialog)
+    monkeypatch.setattr("theme_store.dialog_main.TextInputDialog", FakeNameDialog)
     monkeypatch.setattr(actions, "redraw", lambda: None)
     library.set_active_id("")
     dlg = dialog.show_settings()
@@ -1350,7 +1355,7 @@ def test_rename_dialog_cancel_keeps_name(
         def value(self):
             return "Should not save"
 
-    monkeypatch.setattr(dialog, "TextInputDialog", CancelNameDialog)
+    monkeypatch.setattr("theme_store.dialog_main.TextInputDialog", CancelNameDialog)
     library.set_active_id("")
     dlg = dialog.show_settings()
     dlg.theme_list.setCurrentRow(1)
@@ -1410,7 +1415,7 @@ def test_duplicate_button_prefills_name_and_creates(
         def value(self):
             return "B copy edited"
 
-    monkeypatch.setattr(dialog, "TextInputDialog", FakeNameDialog)
+    monkeypatch.setattr("theme_store.dialog_main.TextInputDialog", FakeNameDialog)
     monkeypatch.setattr(actions, "redraw", lambda: None)
     monkeypatch.setattr(actions, "showInfo", lambda *a, **k: None)
     library.set_active_id("")
@@ -1441,7 +1446,7 @@ def test_duplicate_button_cancel_creates_nothing(
         def value(self):
             return "Should not save"
 
-    monkeypatch.setattr(dialog, "TextInputDialog", CancelNameDialog)
+    monkeypatch.setattr("theme_store.dialog_main.TextInputDialog", CancelNameDialog)
     library.set_active_id("")
     dlg = dialog.show_settings()
     dlg.theme_list.setCurrentRow(1)
@@ -1503,9 +1508,11 @@ def test_singleton_reused_and_refreshed(addon_mgr, fake_qt, lib_dir, tmp_path):
 
 
 def test_destroyed_clears_singleton(addon_mgr, fake_qt, lib_dir):
+    from theme_store import dialog_main as main_mod
+
     dlg, _ = _open(addon_mgr, lib_dir)
     dlg.destroyed.emit()
-    assert dialog._instance is None
+    assert main_mod._instance is None
     assert dialog.show_settings() is not dlg
 
 
@@ -1621,7 +1628,7 @@ def test_css_edit_creates_file_and_saves(addon_mgr, fake_qt, lib_dir, monkeypatc
             created["opened"] = True
             return 0
 
-    monkeypatch.setattr(dialog, "CssEditorDialog", FakeEditor)
+    monkeypatch.setattr("theme_store.dialog_main.CssEditorDialog", FakeEditor)
     dlg, theme = _open_css(addon_mgr, fake_qt, lib_dir)
     dlg.css_list.setCurrentRow(3)  # reviewer
     redrawn = []
@@ -1660,7 +1667,7 @@ def test_css_edit_cancel_creates_nothing(addon_mgr, fake_qt, lib_dir, monkeypatc
         def exec(self):
             return 0
 
-    monkeypatch.setattr(dialog, "CssEditorDialog", CancelEditor)
+    monkeypatch.setattr("theme_store.dialog_main.CssEditorDialog", CancelEditor)
     redrawn = []
     monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
     dlg, theme = _open_css(addon_mgr, fake_qt, lib_dir)
@@ -1691,7 +1698,7 @@ def test_css_edit_opens_existing_content(addon_mgr, fake_qt, lib_dir, monkeypatc
         def exec(self):
             return 0
 
-    monkeypatch.setattr(dialog, "CssEditorDialog", FakeEditor)
+    monkeypatch.setattr("theme_store.dialog_main.CssEditorDialog", FakeEditor)
     dlg, theme = _open_css(addon_mgr, fake_qt, lib_dir)
     library.add_css_file(theme.id, "toolbar")
     (theme.dir / "css" / "toolbar.css").write_text("old")
@@ -2235,13 +2242,16 @@ def test_f2_opens_rename_for_selected_theme(addon_mgr, fake_qt, lib_dir, monkeyp
         def exec(self):
             return 0  # cancel: only the opening matters here
 
-    monkeypatch.setattr(dialog_mod, "TextInputDialog", FakeNameDialog)
+    monkeypatch.setattr("theme_store.dialog_main.TextInputDialog", FakeNameDialog)
     dlg, theme = _open(addon_mgr, lib_dir)
 
     assert dlg._shortcut_rename.key == "F2"
+    # Qt binding lives in dialog_main after the 4b split.
+    from theme_store import dialog_main as main_mod
+
     assert (
         dlg._shortcut_rename.context
-        == dialog_mod.Qt.ShortcutContext.WidgetWithChildrenShortcut
+        == main_mod.Qt.ShortcutContext.WidgetWithChildrenShortcut
     )
 
     dlg._shortcut_rename.activated.emit()
@@ -2325,9 +2335,7 @@ def test_toolbar_set_and_clear_use_their_own_slots(
     dlg.refresh_detail()
 
     calls = []
-    monkeypatch.setattr(
-        dialog, "actions", dialog.actions
-    )  # keep module identity for getattr
+    # F-06 uses explicit mapping (no getattr): patching actions.* is enough.
     monkeypatch.setattr(
         actions, "set_theme_toolbar", lambda tid: calls.append(("set", "toolbar"))
     )
@@ -2373,7 +2381,7 @@ def test_support_buttons_open_about(addon_mgr, fake_qt, lib_dir, monkeypatch):
             opened.append(self.parent)
             return 1
 
-    monkeypatch.setattr(dialog_mod, "AboutDialog", FakeAbout)
+    monkeypatch.setattr("theme_store.dialog_main.AboutDialog", FakeAbout)
     dlg, _ = _open(addon_mgr, lib_dir)
 
     dlg.btn_about.clicked.emit()
@@ -2463,10 +2471,11 @@ def test_save_css_write_failure_notifies(addon_mgr, fake_qt, lib_dir, monkeypatc
     def _boom(path, text):
         raise OSError("disk full")
 
-    monkeypatch.setattr(dialog_mod, "atomic_write_text", _boom)
+    monkeypatch.setattr("theme_store.dialog_main.atomic_write_text", _boom)
     noticed = []
     monkeypatch.setattr(
-        dialog_mod, "showInfo", lambda msg, parent=None: noticed.append(msg)
+        "theme_store.dialog_main.showInfo",
+        lambda msg, parent=None: noticed.append(msg),
     )
     redrawn = []
     monkeypatch.setattr(actions, "redraw", lambda: redrawn.append(True))
