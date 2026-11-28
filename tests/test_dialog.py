@@ -719,6 +719,9 @@ def fake_qt(monkeypatch):
     import sys
 
     import theme_store.dialog as dlg_mod
+    import theme_store.dialog_consts as consts_mod
+    import theme_store.dialog_qss as qss_mod
+    import theme_store.dialog_widgets as widgets_mod
 
     stub_qt = sys.modules["aqt.qt"]
     fakes = {
@@ -750,6 +753,11 @@ def fake_qt(monkeypatch):
     }
     for name, fake in fakes.items():
         monkeypatch.setattr(stub_qt, name, fake, raising=False)
+    # Reload submodules in dependency order (consts -> qss -> widgets -> dialog)
+    # so each binds the fakes above; verbatim moves only, no logic change.
+    importlib.reload(consts_mod)
+    importlib.reload(qss_mod)
+    importlib.reload(widgets_mod)
     importlib.reload(dlg_mod)
     return dlg_mod
 
@@ -1807,7 +1815,10 @@ def test_library_list_shows_thumbnails(addon_mgr, fake_qt, lib_dir):
     assert item.icon.pixmap.width() == dialog.STATUS_ICON_W
     assert item.icon.pixmap.height() == dialog.THUMB_SIZE
     # Thumbnail is blitted right of the lane.
-    assert item.icon.pixmap._blits[0][0] == dialog.INDICATOR_W
+    # INDICATOR_W lives in dialog_consts after the 4b split.
+    from theme_store import dialog_consts as consts_mod
+
+    assert item.icon.pixmap._blits[0][0] == consts_mod.INDICATOR_W
 
 
 def test_library_list_without_background_has_lane_only_icon(
@@ -2067,13 +2078,9 @@ def test_library_rows_have_uniform_height(addon_mgr, fake_qt, tmp_path, monkeypa
 
 
 def test_status_pill_marks_active_only(addon_mgr, fake_qt):
-    from theme_store.dialog import (
-        INDICATOR_W,
-        PILL_H,
-        PILL_W,
-        THUMB_SIZE,
-        _status_thumb,
-    )
+    # Imports follow the 4b split (consts -> dialog_consts, helpers -> dialog_widgets).
+    from theme_store.dialog_consts import INDICATOR_W, PILL_H, PILL_W, THUMB_SIZE
+    from theme_store.dialog_widgets import _status_thumb
 
     brush = FakeBrush("highlight")
 
@@ -2123,7 +2130,8 @@ def test_default_row_shows_pill_when_active(addon_mgr, fake_qt, lib_dir):
 
 def test_square_thumb_center_crops(fake_qt):
     # Use the dialog helper directly with the fake pixmap class.
-    from theme_store.dialog import _square_thumb
+    # Import follows the 4b split (helper now lives in dialog_widgets).
+    from theme_store.dialog_widgets import _square_thumb
 
     class P:
         def __init__(self, w, h):
@@ -2246,10 +2254,11 @@ def test_f2_opens_rename_for_selected_theme(addon_mgr, fake_qt, lib_dir, monkeyp
 
 def test_about_dialog_has_fixed_size(addon_mgr, fake_qt):
     import theme_store.dialog as dialog_mod
+    from theme_store import dialog_consts as consts_mod
 
     about = dialog_mod.AboutDialog(parent=None)
 
-    assert about.fixed_width == dialog_mod.ABOUT_WIDTH
+    assert about.fixed_width == consts_mod.ABOUT_WIDTH
     assert about.fixed_height == about.height()
 
 
@@ -2391,6 +2400,7 @@ def test_about_dialog_content(addon_mgr, fake_qt):
 
 def test_about_inner_support_shares_outer_style(addon_mgr, fake_qt, lib_dir):
     import theme_store.dialog as dialog_mod
+    from theme_store import dialog_qss as qss_mod
 
     dlg, _ = _open(addon_mgr, lib_dir)
     about = dialog_mod.AboutDialog(parent=dlg)
@@ -2399,19 +2409,21 @@ def test_about_inner_support_shares_outer_style(addon_mgr, fake_qt, lib_dir):
     inner = cast(FakeButton, about.btn_support_inner)
     assert inner.text == outer.text == "Support"
     assert inner.style_sheet == outer.style_sheet
-    assert inner.style_sheet == dialog_mod.SUPPORT_BUTTON_STYLE
+    assert inner.style_sheet == qss_mod.SUPPORT_BUTTON_STYLE
     # Real coffee-cup glyph on both (drawn in code, no asset file).
     assert outer.icon is not None and outer.icon.pixmap is not None
     assert inner.icon is not None and inner.icon.pixmap is not None
 
 
 def test_about_inner_support_without_url_shows_info(addon_mgr, fake_qt, monkeypatch):
+    # Patch where AboutDialog looks it up (dialog_widgets, 4b split).
     import theme_store.dialog as dialog_mod
+    import theme_store.dialog_widgets as widgets_mod
 
-    monkeypatch.setattr(dialog_mod, "SUPPORT_URL", "")
+    monkeypatch.setattr(widgets_mod, "SUPPORT_URL", "")
     noticed = []
     monkeypatch.setattr(
-        dialog_mod, "showInfo", lambda msg, parent=None: noticed.append(msg)
+        widgets_mod, "showInfo", lambda msg, parent=None: noticed.append(msg)
     )
     about = dialog_mod.AboutDialog(parent=None)
 
@@ -2423,16 +2435,18 @@ def test_about_inner_support_without_url_shows_info(addon_mgr, fake_qt, monkeypa
 def test_about_inner_support_with_url_opens_browser(
     addon_mgr, fake_qt, monkeypatch
 ):
+    # Patch where AboutDialog looks it up (dialog_widgets, 4b split).
     import theme_store.dialog as dialog_mod
+    import theme_store.dialog_widgets as widgets_mod
 
-    monkeypatch.setattr(dialog_mod, "SUPPORT_URL", "https://ko-fi.com/test")
+    monkeypatch.setattr(widgets_mod, "SUPPORT_URL", "https://ko-fi.com/test")
     about = dialog_mod.AboutDialog(parent=None)
 
     about.btn_support_inner.clicked.emit()
 
-    dialog_mod.QUrl.assert_called_once_with("https://ko-fi.com/test")
-    dialog_mod.QDesktopServices.openUrl.assert_called_once_with(
-        dialog_mod.QUrl.return_value
+    widgets_mod.QUrl.assert_called_once_with("https://ko-fi.com/test")
+    widgets_mod.QDesktopServices.openUrl.assert_called_once_with(
+        widgets_mod.QUrl.return_value
     )
 
 
