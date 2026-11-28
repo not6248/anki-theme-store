@@ -2231,8 +2231,6 @@ def test_open_folder_passes_selected_theme(addon_mgr, fake_qt, lib_dir, monkeypa
 
 
 def test_f2_opens_rename_for_selected_theme(addon_mgr, fake_qt, lib_dir, monkeypatch):
-    import theme_store.dialog as dialog_mod
-
     opened = []
 
     class FakeNameDialog:
@@ -2369,8 +2367,6 @@ def test_footer_has_about_and_support_buttons(addon_mgr, fake_qt, lib_dir):
 
 
 def test_support_buttons_open_about(addon_mgr, fake_qt, lib_dir, monkeypatch):
-    import theme_store.dialog as dialog_mod
-
     opened = []
 
     class FakeAbout:
@@ -2460,7 +2456,6 @@ def test_about_inner_support_with_url_opens_browser(
 
 def test_save_css_write_failure_notifies(addon_mgr, fake_qt, lib_dir, monkeypatch):
     # F-03: write failure must not be silent (was: return with no redraw/error).
-    import theme_store.dialog as dialog_mod
     from theme_store import library
 
     dlg, theme = _open(addon_mgr, lib_dir)

@@ -200,14 +200,7 @@ class AboutDialog(QDialog):
     one quiet line of text until opened.
     """
 
-    def __init__(self, parent=None) -> None:
-        super().__init__(parent)
-        self.setWindowTitle("About Theme Store")
-        layout = QVBoxLayout()
-        layout.setContentsMargins(PAD * 2, PAD * 2, PAD * 2, PAD)
-        layout.setSpacing(GAP)
-        self.setLayout(layout)
-
+    def _build_header(self, layout) -> None:
         self.icon_label = QLabel()
         try:
             logo = QPixmap(str(KOFI_SYMBOL))
@@ -238,6 +231,7 @@ class AboutDialog(QDialog):
         self.desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.desc)
 
+    def _build_body(self, layout) -> None:
         # Same look as the footer Support button (shared factory).
         support_row = QHBoxLayout()
         support_row.setContentsMargins(0, 0, 0, 0)
@@ -268,6 +262,15 @@ class AboutDialog(QDialog):
         buttons.addWidget(self.btn_close)
         self.btn_close.clicked.connect(self.accept)
 
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("About Theme Store")
+        layout = QVBoxLayout()
+        layout.setContentsMargins(PAD * 2, PAD * 2, PAD * 2, PAD)
+        layout.setSpacing(GAP)
+        self.setLayout(layout)
+        self._build_header(layout)
+        self._build_body(layout)
         # Fixed size like TextInputDialog: content decides the height,
         # width is set — no manual resizing for a simple About box.
         self.adjustSize()
@@ -426,6 +429,60 @@ def _square_thumb(pixmap: QPixmap, size: int) -> QPixmap:
         )
 
 
+def _draw_thumb_base(painter, base, real_qt) -> None:
+    """Draw thumbnail or 'No background' placeholder onto the canvas."""
+    if base is not None:
+        painter.drawPixmap(
+            INDICATOR_W,
+            0,
+            _rounded_pixmap(_square_thumb(base, THUMB_SIZE), 6),
+        )
+    elif real_qt:
+        # No custom background: let the Anki palette show through.
+        # Neutral gray text stays readable in light and dark mode.
+        painter.setPen(QColor("#888888"))
+        painter.drawText(
+            INDICATOR_W,
+            0,
+            THUMB_SIZE,
+            THUMB_SIZE,
+            int(Qt.AlignmentFlag.AlignCenter),
+            "No background",
+        )
+
+
+def _draw_active_badge(painter, brush, real_qt) -> None:
+    """Draw the green Active pill (real Qt) or lane pill (fakes)."""
+    if real_qt:
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor("#22c55e"))
+        painter.drawRoundedRect(INDICATOR_W + 6, 6, 48, 20, 10, 10)
+        painter.setPen(QColor("#052e16"))
+        font = painter.font()
+        font.setPixelSize(11)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.drawText(
+            INDICATOR_W + 6,
+            6,
+            48,
+            20,
+            int(Qt.AlignmentFlag.AlignCenter),
+            "Active",
+        )
+    else:
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(brush)
+        painter.drawRoundedRect(
+            (INDICATOR_W - PILL_W) // 2,
+            (THUMB_SIZE - PILL_H) // 2,
+            PILL_W,
+            PILL_H,
+            PILL_RADIUS,
+            PILL_RADIUS,
+        )
+
+
 def _status_thumb(base: QPixmap | None, active: bool, brush) -> QPixmap:
     """Square card thumbnail with an Active badge when active.
 
@@ -438,55 +495,9 @@ def _status_thumb(base: QPixmap | None, active: bool, brush) -> QPixmap:
         painter = QPainter(canvas)
         try:
             real_qt = hasattr(painter, "drawText")
-            if base is not None:
-                painter.drawPixmap(
-                    INDICATOR_W,
-                    0,
-                    _rounded_pixmap(_square_thumb(base, THUMB_SIZE), 6),
-                )
-            elif real_qt:
-                # No custom background: let the Anki palette show through.
-                # Neutral gray text stays readable in light and dark mode.
-                painter.setPen(QColor("#888888"))
-                painter.drawText(
-                    INDICATOR_W,
-                    0,
-                    THUMB_SIZE,
-                    THUMB_SIZE,
-                    int(Qt.AlignmentFlag.AlignCenter),
-                    "No background",
-                )
+            _draw_thumb_base(painter, base, real_qt)
             if active:
-                if real_qt:
-                    painter.setPen(Qt.PenStyle.NoPen)
-                    painter.setBrush(QColor("#22c55e"))
-                    painter.drawRoundedRect(
-                        INDICATOR_W + 6, 6, 48, 20, 10, 10
-                    )
-                    painter.setPen(QColor("#052e16"))
-                    font = painter.font()
-                    font.setPixelSize(11)
-                    font.setBold(True)
-                    painter.setFont(font)
-                    painter.drawText(
-                        INDICATOR_W + 6,
-                        6,
-                        48,
-                        20,
-                        int(Qt.AlignmentFlag.AlignCenter),
-                        "Active",
-                    )
-                else:
-                    painter.setPen(Qt.PenStyle.NoPen)
-                    painter.setBrush(brush)
-                    painter.drawRoundedRect(
-                        (INDICATOR_W - PILL_W) // 2,
-                        (THUMB_SIZE - PILL_H) // 2,
-                        PILL_W,
-                        PILL_H,
-                        PILL_RADIUS,
-                        PILL_RADIUS,
-                    )
+                _draw_active_badge(painter, brush, real_qt)
         finally:
             painter.end()
         return canvas

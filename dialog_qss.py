@@ -151,7 +151,7 @@ def _divider_style() -> str:
 
 # Dialog chrome follows Anki: no forced window/text/input backgrounds.
 # Selections and sliders use the system highlight color.
-def _dialog_style() -> str:
+def _dialog_list_style() -> str:
     return """
 QListWidget#themeGrid {
     background: transparent;
@@ -184,6 +184,11 @@ QListWidget#cssList::item:selected {
     background: palette(highlight);
     color: palette(highlighted-text);
 }
+""" % _subtle_border()
+
+
+def _dialog_slider_style() -> str:
+    return """
 QSlider::groove:horizontal {
     height: 6px;
     background: palette(mid);
@@ -204,7 +209,11 @@ QSlider::handle:horizontal {
     margin: -5px 0;
     border-radius: 8px;
 }
-""" % _subtle_border()
+"""
+
+
+def _dialog_style() -> str:
+    return _dialog_list_style() + _dialog_slider_style()
 
 
 def _set_style(widget, qss: str) -> None:

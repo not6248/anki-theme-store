@@ -183,14 +183,8 @@ class SettingsDialog(QDialog):
 
     # -- library page (outer) ------------------------------------------
 
-    def _build_library_page(self):
-        page = QDialog()
-        layout = QVBoxLayout()
-        layout.setContentsMargins(PAD, PAD, PAD, PAD)
-        layout.setSpacing(PAD)
-        page.setLayout(layout)
-
-        # Top bar: search + clear on the left, Add / Import / Export on the right.
+    def _build_library_topbar(self, layout) -> None:
+        """Top bar: search + Clear on the left, Add/Import/Export on the right."""
         top_row = QHBoxLayout()
         top_row.setContentsMargins(0, 0, 0, 0)
         top_row.setSpacing(GAP)
@@ -215,12 +209,8 @@ class SettingsDialog(QDialog):
         self.search_box.textChanged.connect(self._on_search_changed)
         self.btn_search_clear.clicked.connect(self._on_search_clear)
 
-        content = QHBoxLayout()
-        content.setContentsMargins(0, 0, 0, 0)
-        content.setSpacing(PAD)
-        layout.addLayout(content, 1)
-
-        # Left: the theme card grid, plus a hint while only Default exists.
+    def _build_library_list(self, content) -> None:
+        """Left: theme card grid plus empty hint (fixed row size)."""
         list_col = QVBoxLayout()
         list_col.setContentsMargins(0, 0, 0, 0)
         list_col.setSpacing(GAP)
@@ -264,15 +254,8 @@ class SettingsDialog(QDialog):
         )
         self._shortcut_rename.activated.connect(self._on_rename)
 
-        # Right: preview + actions for the selected theme.
-        side_widget = QWidget()
-        side = QVBoxLayout()
-        side.setContentsMargins(PAD, 0, 0, 0)
-        side.setSpacing(GAP)
-        side_widget.setLayout(side)
-        side_widget.setFixedWidth(SIDE_W)
-        content.addWidget(side_widget)
-
+    def _build_library_preview(self, side) -> None:
+        """Right sidebar top: large preview + selected theme name."""
         self.library_preview = QLabel()
         self.library_preview.setMinimumSize(
             LIBRARY_PREVIEW_SIZE, LIBRARY_PREVIEW_SIZE
@@ -293,6 +276,8 @@ class SettingsDialog(QDialog):
         )
         side.addWidget(self.library_selected_name)
 
+    def _build_library_actions(self, side) -> None:
+        """Right sidebar buttons: Apply/Customize/Rename/Duplicate/Folder/Delete."""
         self.btn_apply_list = QPushButton("Apply Theme")
         self.btn_customize = QPushButton("Customize...")
         self.btn_rename = QPushButton("Rename...")
@@ -318,6 +303,21 @@ class SettingsDialog(QDialog):
         side.addStretch(1)
         side.addWidget(self.btn_delete)
 
+    def _build_library_side(self, content) -> QVBoxLayout:
+        """Right: preview + actions for the selected theme."""
+        side_widget = QWidget()
+        side = QVBoxLayout()
+        side.setContentsMargins(PAD, 0, 0, 0)
+        side.setSpacing(GAP)
+        side_widget.setLayout(side)
+        side_widget.setFixedWidth(SIDE_W)
+        content.addWidget(side_widget)
+        self._build_library_preview(side)
+        self._build_library_actions(side)
+        return side
+
+    def _wire_library_signals(self, layout) -> None:
+        """Footer + button wiring for the library page."""
         # Footer holds entry points only; the version lives in About.
         self.btn_about, self.btn_support, self.btn_close = self._build_footer(
             layout
@@ -332,6 +332,24 @@ class SettingsDialog(QDialog):
         self.btn_export.clicked.connect(self._on_export)
         self.btn_import.clicked.connect(self._on_import)
         self.btn_folder.clicked.connect(self._on_open_folder)
+
+    def _build_library_page(self):
+        page = QDialog()
+        layout = QVBoxLayout()
+        layout.setContentsMargins(PAD, PAD, PAD, PAD)
+        layout.setSpacing(PAD)
+        page.setLayout(layout)
+
+        self._build_library_topbar(layout)
+
+        content = QHBoxLayout()
+        content.setContentsMargins(0, 0, 0, 0)
+        content.setSpacing(PAD)
+        layout.addLayout(content, 1)
+
+        self._build_library_list(content)
+        self._build_library_side(content)
+        self._wire_library_signals(layout)
         return page
 
     def _build_footer(self, layout) -> tuple[QPushButton, QPushButton, QPushButton]:
@@ -474,13 +492,8 @@ class SettingsDialog(QDialog):
 
     # -- detail page (inner) -------------------------------------------
 
-    def _build_detail_page(self):
-        page = QDialog()
-        layout = QVBoxLayout()
-        layout.setContentsMargins(PAD, PAD, PAD, PAD)
-        layout.setSpacing(PAD)
-        page.setLayout(layout)
-
+    def _build_detail_header(self, layout) -> None:
+        """Top row: back + name + status + Apply."""
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.setSpacing(GAP)
@@ -507,12 +520,51 @@ class SettingsDialog(QDialog):
         self.btn_back.clicked.connect(self._on_back)
         self.btn_apply.clicked.connect(self._on_apply)
 
-        # Middle split: left vertical section navigation + right stacked pages.
-        body = QHBoxLayout()
-        body.setContentsMargins(0, 0, 0, 0)
-        body.setSpacing(PAD)
-        layout.addLayout(body, 1)
+    def _make_nav_button(self, index: int, label: str):
+        """One fixed-height nav button with right-aligned status dot."""
+        # Fixed button height + identical active/idle metrics so switching
+        # sections never changes the button size. The status dot is a child
+        # of the button (right-aligned) so it renders inside it.
+        NAV_ROW_H = 34
+        btn = QPushButton(label)
+        try:
+            btn.setFixedHeight(NAV_ROW_H)
+        except Exception:
+            try:
+                btn.setMinimumHeight(NAV_ROW_H)
+                btn.setMaximumHeight(NAV_ROW_H)
+            except Exception:
+                pass
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        # Nav buttons only switch sections: they must never become the
+        # dialog's default button, otherwise the clicked button gains
+        # the default frame (looks bigger/shifted) and the frame jumps
+        # to whichever button was clicked last.
+        try:
+            btn.setAutoDefault(False)
+            btn.setDefault(False)
+        except Exception:
+            pass
+        dot = QLabel("\u25cf")
+        _set_style(
+            dot,
+            "QLabel { color: #888888; font-size: 10px; border: none; "
+            "background: transparent; }",
+        )
+        try:
+            inner = QHBoxLayout()
+            inner.setContentsMargins(0, 0, 8, 0)
+            inner.setSpacing(0)
+            inner.addStretch(1)
+            inner.addWidget(dot)
+            btn.setLayout(inner)
+        except Exception:
+            pass
+        btn.clicked.connect(partial(self._select_detail_section, index))
+        return btn, dot
 
+    def _build_detail_nav(self, body) -> QVBoxLayout:
+        """Left: vertical section navigation with status dots."""
         nav_widget = QWidget()
         nav_widget.setFixedWidth(NAV_W)
         _set_style(nav_widget, _nav_separator_style())
@@ -532,51 +584,16 @@ class SettingsDialog(QDialog):
             (DETAIL_GEAR, "\u2699  Gear icon"),
             (DETAIL_CSS, "{ }  CSS"),
         )
-        # Fixed button height + identical active/idle metrics so switching
-        # sections never changes the button size. The status dot is a child
-        # of the button (right-aligned) so it renders inside it.
-        NAV_ROW_H = 34
         for index, label in nav_specs:
-            btn = QPushButton(label)
-            try:
-                btn.setFixedHeight(NAV_ROW_H)
-            except Exception:
-                try:
-                    btn.setMinimumHeight(NAV_ROW_H)
-                    btn.setMaximumHeight(NAV_ROW_H)
-                except Exception:
-                    pass
-            btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            # Nav buttons only switch sections: they must never become the
-            # dialog's default button, otherwise the clicked button gains
-            # the default frame (looks bigger/shifted) and the frame jumps
-            # to whichever button was clicked last.
-            try:
-                btn.setAutoDefault(False)
-                btn.setDefault(False)
-            except Exception:
-                pass
-            dot = QLabel("\u25cf")
-            _set_style(
-                dot,
-                "QLabel { color: #888888; font-size: 10px; border: none; "
-                "background: transparent; }",
-            )
-            try:
-                inner = QHBoxLayout()
-                inner.setContentsMargins(0, 0, 8, 0)
-                inner.setSpacing(0)
-                inner.addStretch(1)
-                inner.addWidget(dot)
-                btn.setLayout(inner)
-            except Exception:
-                pass
-            btn.clicked.connect(partial(self._select_detail_section, index))
+            btn, dot = self._make_nav_button(index, label)
             nav_layout.addWidget(btn)
             self.detail_nav_buttons.append(btn)
             self.detail_nav_dots.append(dot)
         nav_layout.addStretch(1)
+        return nav_layout
 
+    def _build_detail_stack(self, body) -> None:
+        """Right: stacked section pages (Background/Toolbars/Gear/CSS)."""
         self.detail_stack = QStackedWidget()
         body.addWidget(self.detail_stack, 1)
         self.detail_stack.addWidget(self._build_bg_section_page())
@@ -586,6 +603,8 @@ class SettingsDialog(QDialog):
         self.detail_stack.addWidget(self._build_css_section_page())
         self._select_detail_section(DETAIL_BG)
 
+    def _wire_detail_signals(self, layout) -> None:
+        """Footer + control wiring for the detail page."""
         self.btn_about_detail, self.btn_support_detail, self.btn_detail_close = (
             self._build_footer(layout)
         )
@@ -602,6 +621,25 @@ class SettingsDialog(QDialog):
         self.btn_css_delete.clicked.connect(self._on_css_delete)
         self.btn_css_folder.clicked.connect(self._on_css_folder)
         self.btn_css_reset.clicked.connect(self._on_css_reset)
+
+    def _build_detail_page(self):
+        page = QDialog()
+        layout = QVBoxLayout()
+        layout.setContentsMargins(PAD, PAD, PAD, PAD)
+        layout.setSpacing(PAD)
+        page.setLayout(layout)
+
+        self._build_detail_header(layout)
+
+        # Middle split: left vertical section navigation + right stacked pages.
+        body = QHBoxLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(PAD)
+        layout.addLayout(body, 1)
+
+        self._build_detail_nav(body)
+        self._build_detail_stack(body)
+        self._wire_detail_signals(layout)
         return page
 
     def _select_detail_section(self, index: int) -> None:
@@ -656,6 +694,19 @@ class SettingsDialog(QDialog):
             row.addWidget(button, 1)
         return row
 
+    @staticmethod
+    def _make_image_preview(preview_w: int, preview_h: int):
+        """Square preview label on the left (Anki-style dotted box)."""
+        preview = QLabel()
+        preview.setMinimumSize(preview_w, preview_h)
+        _set_fixed_size(preview, preview_w, preview_h)
+        preview.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+        )
+        preview.setWordWrap(True)
+        _set_style(preview, _preview_box_style())
+        return preview
+
     def _build_image_section(
         self,
         layout,
@@ -671,14 +722,7 @@ class SettingsDialog(QDialog):
         row.setSpacing(PAD)
         layout.addLayout(row)
 
-        preview = QLabel()
-        preview.setMinimumSize(preview_w, preview_h)
-        _set_fixed_size(preview, preview_w, preview_h)
-        preview.setAlignment(
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
-        )
-        preview.setWordWrap(True)
-        _set_style(preview, _preview_box_style())
+        preview = self._make_image_preview(preview_w, preview_h)
         row.addWidget(preview)
 
         right_col = QVBoxLayout()
@@ -1040,12 +1084,8 @@ class SettingsDialog(QDialog):
             set_btn.setEnabled(True)
         clear_btn.setEnabled(has_file)
 
-    def refresh_detail(self) -> None:
-        theme = library.get_theme(self._detail_id)
-        if theme is None:
-            self.pages.setCurrentIndex(PAGE_LIBRARY)
-            self.refresh_library()
-            return
+    def _refresh_detail_header(self, theme) -> None:
+        """Header: name + Active/Preview status + Apply button state."""
         self._apply_detail_name(theme.name)
         is_active = theme.id == library.get_active_id()
         self.detail_status.setText("● Active" if is_active else "○ Preview")
@@ -1056,6 +1096,9 @@ class SettingsDialog(QDialog):
             else "QLabel { font-size: 12px; }",
         )
         self.btn_apply.setEnabled(not is_active)
+
+    def _refresh_detail_effects(self, theme) -> bool:
+        """Background effects + slot switch. Returns bg_on for widgets."""
         self._sync_opacity_widgets(int(theme.opacity * 100))
         self._sync_blur_widgets(theme.blur)
         self.fit_combo.blockSignals(True)
@@ -1078,6 +1121,10 @@ class SettingsDialog(QDialog):
             self.areas_combo,
         ):
             widget.setEnabled(bg_on)
+        return bg_on
+
+    def _refresh_detail_sections(self, theme) -> None:
+        """Toolbar/gear sections + previews + CSS + nav dots."""
         # Toolbar sections are always settable (NOTES #14): "Show on" only
         # controls whether the MAIN background spills into the toolbars.
         # An area's own image works even with "Show on = main".
@@ -1108,6 +1155,16 @@ class SettingsDialog(QDialog):
         self._update_gear_preview()
         self.refresh_css_list()
         self._update_detail_nav_dots(theme)
+
+    def refresh_detail(self) -> None:
+        theme = library.get_theme(self._detail_id)
+        if theme is None:
+            self.pages.setCurrentIndex(PAGE_LIBRARY)
+            self.refresh_library()
+            return
+        self._refresh_detail_header(theme)
+        self._refresh_detail_effects(theme)
+        self._refresh_detail_sections(theme)
 
     def _update_detail_nav_dots(self, theme: Theme) -> None:
         bg_on = theme.background_path is not None and theme.background_enabled
