@@ -322,6 +322,7 @@ class SettingsDialog(QDialog):
         content.addWidget(side_widget)
         self._build_library_preview(side)
         self._build_library_actions(side)
+        side.addStretch(1)
         return side
 
     def _wire_library_signals(self, layout) -> None:
