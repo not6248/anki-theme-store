@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.2
 - Fixed: library sidebar sticks to the top — preview and buttons stay packed under the theme name, leftover space goes below Delete
 - Changed: library sidebar has the same 2.5px left divider as the detail page (follows day/night); padding adjusted so whitespace stays even on both sides
 
