@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Fixed: library sidebar sticks to the top — preview and buttons stay packed under the theme name, leftover space goes below Delete
+- Changed: library sidebar has the same 2.5px left divider as the detail page (follows day/night); padding adjusted so whitespace stays even on both sides
 
 ## 1.0.1
 - Fixed: `ADDON` no longer hardcoded to `"theme_store"` — it now follows the installed folder name (`ADDON_DIR.name`), so AnkiWeb installs (numeric folder like `831568612`) can save config (`writeConfig`/`getConfig`), register web exports, and build `/_addons/...` URLs; previously pressing Apply crashed with `FileNotFoundError: .../theme_store/meta.json`

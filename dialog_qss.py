@@ -155,6 +155,13 @@ def _nav_separator_style() -> str:
     return "QWidget { border-right: 2.5px solid %s; }" % _elevated_bg()
 
 
+def _library_separator_style() -> str:
+    # Same 2.5px divider as the detail nav, mirrored for the right sidebar.
+    # Scoped to #librarySide: a bare `QWidget` selector would leak the
+    # border into the buttons (their style is empty/native).
+    return "QWidget#librarySide { border-left: 2.5px solid %s; }" % _elevated_bg()
+
+
 def _divider_style() -> str:
     # Anki's header rule inside the card (deck-browser `th`: 1px subtle).
     return "QWidget { background: %s; }" % _subtle_border()

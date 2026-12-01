@@ -78,6 +78,7 @@ from .dialog_qss import (
     _divider_style,
     _dot_on_color,
     _library_preview_style,
+    _library_separator_style,
     _nav_separator_style,
     _preview_box_style,
     _set_fixed_size,
@@ -149,6 +150,7 @@ class SettingsDialog(QDialog):
         # switch is picked up when the window is reopened.
         self._section_cards: list = []
         self._nav_widget: QWidget | None = None
+        self._library_side_widget: QWidget | None = None
         self._bg_divider: QWidget | None = None
 
         root = QVBoxLayout()
@@ -314,11 +316,16 @@ class SettingsDialog(QDialog):
     def _build_library_side(self, content) -> QVBoxLayout:
         """Right: preview + actions for the selected theme."""
         side_widget = QWidget()
+        _set_object_name(side_widget, "librarySide")
+        _set_style(side_widget, _library_separator_style())
+        self._library_side_widget = side_widget
         side = QVBoxLayout()
-        side.setContentsMargins(PAD, 0, 0, 0)
+        # Left margin compensates the 2.5px border (Qt margins are ints,
+        # so +3): keeps 12px whitespace on both sides of the buttons.
+        side.setContentsMargins(PAD + 3, 0, 0, 0)
         side.setSpacing(GAP)
         side_widget.setLayout(side)
-        side_widget.setFixedWidth(SIDE_W)
+        side_widget.setFixedWidth(SIDE_W + 3)
         content.addWidget(side_widget)
         self._build_library_preview(side)
         self._build_library_actions(side)
@@ -1035,6 +1042,9 @@ class SettingsDialog(QDialog):
         nav = getattr(self, "_nav_widget", None)
         if nav is not None:
             _set_style(nav, _nav_separator_style())
+        side = getattr(self, "_library_side_widget", None)
+        if side is not None:
+            _set_style(side, _library_separator_style())
         for card in getattr(self, "_section_cards", []):
             _set_style(card, _card_style())
         divider = getattr(self, "_bg_divider", None)
